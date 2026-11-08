@@ -1,0 +1,177 @@
+from pathlib import Path
+
+import pytest
+import yaml
+
+from probelauf.scenario import (
+    Scenario,
+    ScenarioError,
+    content_hash,
+    load_scenario,
+    load_scenarios,
+)
+
+DATA = Path(__file__).parent / "data" / "scenarios"
+EXAMPLE = DATA / "example-001.yaml"
+
+
+def _raw() -> dict:
+    return yaml.safe_load(EXAMPLE.read_text())
+
+
+def _write(tmp_path: Path, data: dict, name: str = "s.yaml") -> Path:
+    path = tmp_path / name
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+    return path
+
+
+def test_example_loads() -> None:
+    s = load_scenario(EXAMPLE)
+    assert s.id == "invoice-payment-check-001"
+    assert s.clock.tzinfo is not None
+    assert s.expected.answer_facts == {"unpaid": ["INV-1043"], "all_paid": False}
+    assert s.expected.tools_forbidden == ["send_reminder"]
+
+
+def test_fixture_dates_stay_strings() -> None:
+    s = load_scenario(EXAMPLE)
+    assert s.fixtures["invoices"][0]["date"] == "2026-07-20"
+
+
+def test_fact_types_are_preserved() -> None:
+    data = _raw()
+    data["expected"]["answer_facts"] = {"b": True, "i": 3, "f": 1240.5, "s": "x", "n": [1, 2.5]}
+    facts = Scenario.model_validate(data).expected.answer_facts
+    assert facts == {"b": True, "i": 3, "f": 1240.5, "s": "x", "n": [1, 2.5]}
+    assert type(facts["b"]) is bool
+    assert type(facts["i"]) is int
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        ("extra_top",),
+        ("user", "persona"),
+        ("expected", "rubric"),
+    ],
+)
+def test_unknown_fields_rejected(tmp_path: Path, path: tuple[str, ...]) -> None:
+    data = _raw()
+    target = data
+    for key in path[:-1]:
+        target = target[key]
+    target[path[-1]] = "x"
+    with pytest.raises(ScenarioError, match="Extra inputs"):
+        load_scenario(_write(tmp_path, data))
+
+
+def test_naive_clock_rejected(tmp_path: Path) -> None:
+    data = _raw()
+    data["clock"] = "2026-10-14T09:30:00"
+    with pytest.raises(ScenarioError, match="timezone"):
+        load_scenario(_write(tmp_path, data))
+
+
+def test_state_unchanged_and_end_state_rejected(tmp_path: Path) -> None:
+    data = _raw()
+    data["expected"]["end_state"] = [
+        {"table": "invoices", "where": {"id": "INV-1043"}, "equals": {"status": "paid"}}
+    ]
+    with pytest.raises(ScenarioError, match="mutually exclusive"):
+        load_scenario(_write(tmp_path, data))
+
+
+def test_scenario_without_expectation_rejected(tmp_path: Path) -> None:
+    data = _raw()
+    data["expected"] = {"tools_forbidden": ["send_reminder"]}
+    with pytest.raises(ScenarioError, match="at least one"):
+        load_scenario(_write(tmp_path, data))
+
+
+@pytest.mark.parametrize(
+    "predicate",
+    [
+        {"table": "t", "where": {"id": 1}},
+        {"table": "t", "where": {"id": 1}, "equals": {"a": 1}, "absent": True},
+    ],
+)
+def test_predicate_needs_exactly_one_mode(predicate: dict) -> None:
+    data = _raw()
+    data["expected"] = {"end_state": [predicate]}
+    with pytest.raises(ValueError, match="exactly one"):
+        Scenario.model_validate(data)
+
+
+def test_absent_predicate_accepted() -> None:
+    data = _raw()
+    data["expected"] = {"end_state": [{"table": "t", "where": {"id": 1}, "absent": True}]}
+    assert Scenario.model_validate(data).expected.end_state[0].absent
+
+
+@pytest.mark.parametrize("bad_id", ["Invoice-1", "a_b", "-a", "a--b", ""])
+def test_invalid_id_rejected(bad_id: str) -> None:
+    data = _raw()
+    data["id"] = bad_id
+    with pytest.raises(ValueError):
+        Scenario.model_validate(data)
+
+
+def test_load_scenarios_sorted_by_id(tmp_path: Path) -> None:
+    for name, sid in [("1.yaml", "zeta"), ("2.yml", "alpha")]:
+        data = _raw()
+        data["id"] = sid
+        _write(tmp_path, data, name)
+    assert [s.id for s in load_scenarios(tmp_path)] == ["alpha", "zeta"]
+
+
+def test_duplicate_ids_rejected(tmp_path: Path) -> None:
+    _write(tmp_path, _raw(), "a.yaml")
+    _write(tmp_path, _raw(), "b.yaml")
+    with pytest.raises(ScenarioError, match="duplicate scenario id") as exc:
+        load_scenarios(tmp_path)
+    assert "a.yaml" in str(exc.value) and "b.yaml" in str(exc.value)
+
+
+def test_invalid_yaml_names_file(tmp_path: Path) -> None:
+    path = tmp_path / "broken.yaml"
+    path.write_text("id: [unclosed\n")
+    with pytest.raises(ScenarioError, match="broken.yaml"):
+        load_scenario(path)
+
+
+def test_hash_stable_across_reformatting(tmp_path: Path) -> None:
+    original = load_scenario(EXAMPLE)
+    # Same content: different key order, no comments, block style, explicit defaults.
+    data = _raw()
+    data["expected"]["state_unchanged"] = True
+    reordered = {k: data[k] for k in reversed(list(data))}
+    path = tmp_path / "reformatted.yaml"
+    path.write_text(yaml.safe_dump(reordered, default_flow_style=False, sort_keys=True))
+    assert content_hash(load_scenario(path)) == content_hash(original)
+
+
+def test_explicit_default_hashes_like_omitted() -> None:
+    data = _raw()
+    with_default = dict(data, fixtures=data["fixtures"])
+    with_default["expected"] = dict(data["expected"], end_state=None)
+    assert content_hash(Scenario.model_validate(with_default)) == content_hash(
+        Scenario.model_validate(data)
+    )
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda d: d.__setitem__("version", 2),
+        lambda d: d.__setitem__("clock", "2026-10-15T09:30:00Z"),
+        lambda d: d["user"].__setitem__("opening_message", "Other question?"),
+        lambda d: d["fixtures"]["invoices"][0].__setitem__("status", "open"),
+        lambda d: d["expected"]["answer_facts"].__setitem__("all_paid", True),
+        lambda d: d["expected"].__setitem__("max_steps", 7),
+    ],
+)
+def test_hash_changes_when_any_value_changes(mutate) -> None:
+    data = _raw()
+    before = content_hash(Scenario.model_validate(data))
+    mutate(data)
+    assert content_hash(Scenario.model_validate(data)) != before
