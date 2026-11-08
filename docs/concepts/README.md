@@ -1,6 +1,6 @@
 # Probelauf documentation
 
-Probelauf is a regression-testing framework for tool-using LLM agents. Start with the overview for the big picture, then read about each concept, then how to use it on your own system.
+Probelauf is a regression-testing framework for tool-using LLM agents. Start with the overview for the big picture, then read about each concept, then how to use it on your own system. The reasons behind the design are in [decisions.md](../decisions.md).
 
 | # | Page | The question it answers |
 |---|---|---|

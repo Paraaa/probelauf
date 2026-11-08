@@ -16,11 +16,11 @@ Probelauf is a regression-testing harness for tool-using LLM agents. It runs an 
 
 Sources of truth:
 - [docs/concepts/README.md](docs/concepts/README.md): the documentation of the package as it is (in progress)
-- [docs/tasks/README.md](docs/tasks/README.md): the implementation plan, task status and agreed decisions
+- [docs/decisions.md](docs/decisions.md): the design decisions and why, plus what's deferred. Record new decisions there.
 
 ## Status
 
-Core v0.1 is complete: tasks 01–13 are done. The acceptance test passed on 2026-11-08: the gate blocks the degraded config (exit 2) and passes two baseline runs against each other (exit 0); results are in the invoicing README. The package is documented in `docs/concepts/`; keep those pages in sync with the code. When a task is finished, update its status in `docs/tasks/README.md` and in this section.
+Core v0.1 is complete. The acceptance test passed on 2026-11-08: the gate blocks the degraded config (exit 2) and passes two baseline runs against each other (exit 0); results are in the invoicing README. The package is documented in `docs/concepts/`; keep those pages in sync with the code, and record design decisions in `docs/decisions.md`.
 
 ## Layout
 
@@ -31,7 +31,7 @@ examples/<name>/        one system under test per folder, each its own uv worksp
   .probelauf/           everything Probelauf owns for that system: probelauf.toml,
                         scenarios/, configs/, benchmarks/ (committed), runs/ (gitignored)
 docs/concepts/          documentation, one page per concept
-docs/tasks/             numbered implementation tasks
+docs/decisions.md       design decisions
 ```
 
 A Probelauf project is a `.probelauf/` folder at the root of the system under test, kept separate from the system's code. `load_project` finds it by searching upwards from the current directory, like git. Relative paths in `probelauf.toml` resolve from `.probelauf/`.

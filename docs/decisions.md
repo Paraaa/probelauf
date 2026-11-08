@@ -1,0 +1,47 @@
+# Decisions
+
+Design decisions behind Probelauf core v0.1, and why. How things work is described in [concepts/](concepts/README.md); this page records the choices that shaped them. Add new decisions here when you make them.
+
+## Architecture
+
+- **Two adapters, as protocols.** A system under test connects through `Environment` and `AgentUnderTest`, both `typing.Protocol`s. Implementers don't depend on a Probelauf base class.
+- **Synchronous and sequential.** The core runs one attempt at a time on one environment instance. Parallel runs would need one environment per worker.
+- **Flat modules.** `src/probelauf/` has one module per concern, with the public API re-exported from `probelauf`. Built with Typer, pydantic, pytest and ruff.
+- **Files only.** Scenarios and configs are YAML, benchmark manifests and run results are JSON. There's no database or server.
+
+## Project and versioning
+
+- **One `.probelauf/` folder.** Everything Probelauf owns lives in `.probelauf/` at the root of the system under test: `probelauf.toml`, `scenarios/`, `configs/` and `benchmarks/` (committed), and `runs/` (gitignored). It's found by searching upwards from the current directory, like git.
+- **Wiring by name.** `probelauf.toml` references adapter factories as `module:function`. Agent configs are opaque YAML, passed to `make_agent(config)` as a dict.
+- **Three independent axes.** Every run records the benchmark, the agent config (name and hash) and the environment version. `compare` requires the same benchmark and reports which of the other two changed.
+- **The environment version covers only the code that runs.** Scenario, config and benchmark changes are separate axes, and tests and docs don't change behaviour, so none of them count as environment changes. In the invoicing example that's `src/` and `pyproject.toml`.
+- **Immutable releases, pinned by hash.** A manifest lists `(id, version, sha256)` per scenario. Content changed without a version bump, or a bump without a new release, is an error. `released_against_environment` is informational and never enforced.
+- **Drafts don't block releases.** `load_benchmark` ignores scenario files that aren't in the release, including broken ones. Broken files are named only if a released scenario is missing.
+
+## Running and grading
+
+- **Errors never count as agent failures.** Result statuses are `pass`, `fail`, `env_error` and `harness_error`. Errors are left out of comparisons; too many of them make a comparison invalid.
+- **Steps are tool calls**, so the count doesn't depend on how an agent is built inside.
+- **The environment decides what's volatile.** Snapshots leave out volatile fields in the adapter; the core has no diff-ignore rules.
+- **Ground truth from data, not from an LLM.** Hard checks are plain code. The only LLM use is fact extraction, and it never sees the expected values: it gets field names and types, and code compares the result.
+- **Extracted values are bare.** The extractor is told to give identifiers without labels or descriptions. Without that, a local model returned `"Invoice INV-1043"` and `"INV-1043 (899.00 EUR)"` for correct replies.
+- **No silent skips.** A scenario with `answer_facts` but no extractor is an error. The extractor is only created when a scenario needs it.
+- **Strict value comparison.** In checks, `1 == 1.0`, but a bool never equals a number (`True != 1`, unlike Python's `==`).
+- **Readable, crash-safe results.** `results.json` is an indented array, rewritten atomically after each attempt, instead of JSON Lines.
+
+## Comparing
+
+- **Only consistent flips count.** A scenario is `broke` or `fixed` only if it passed or failed every repeat on both sides. Anything mixed is `noise` and never fails the gate.
+- **Gate exit codes:** `0` pass, `1` review, `2` block (a forbidden tool was called), `3` invalid. CLI errors in `gate` also exit `3`, so CI never reads a broken setup as "review".
+- **Only complete runs are baselines.** `config@benchmark` resolves to the newest run that finished without being interrupted.
+- **Every failing attempt is findable.** The report lists each repeat that didn't pass, with its failed checks and the `probelauf show` command for its transcript.
+
+## The invoicing example
+
+- **Stack.** An `MCPServer` (official `mcp` SDK 2.x) on SQLite, served over streamable HTTP on localhost, and an agent using the OpenAI Chat Completions API with a configurable `base_url` and a hand-written MCP tool loop.
+- **Environment control.** The server runs for the whole run and opens a database connection per tool call, so in-place resets are visible at once. The clock is a `_probelauf_clock` table, read by a `get_current_date` tool. Side effects go to an `outbox` table, whose JSON payload the adapter flattens into columns.
+- **A last turn at the step limit.** When the agent hits `max_steps`, it gets one more model turn without tools, so a scenario solvable in exactly `max_steps` calls can still be answered.
+
+## Deferred
+
+Not in core v0.1: CI integration beyond the gate's exit code, a multi-turn user simulator, parallel runs, mock and replay environments, environment version pinning, a noise band for aggregate gating, rubrics and soft scores, categories, drafting scenarios from traces, prompt optimization, and further example systems.
