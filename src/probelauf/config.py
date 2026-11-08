@@ -1,4 +1,13 @@
-"""Project configuration: ``probelauf.toml``, adapter factories and agent configs."""
+"""Project configuration: ``.probelauf/probelauf.toml``, adapter factories and agent configs.
+
+Everything Probelauf owns lives in one ``.probelauf/`` folder at the root of the system
+under test, separate from the system's own code::
+
+    .probelauf/
+        probelauf.toml   adapters and run settings
+        scenarios/       scenario YAML files
+        configs/         agent config YAML files
+"""
 
 import hashlib
 import importlib
@@ -16,7 +25,12 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from probelauf.adapters import AgentUnderTest, Environment
 
+PROJECT_DIR = ".probelauf"
+"""Folder that holds everything Probelauf owns in a project."""
+
 PROJECT_FILE = "probelauf.toml"
+"""Project file inside :data:`PROJECT_DIR`."""
+
 _CONFIG_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
@@ -61,10 +75,11 @@ class AgentConfig:
 
 @dataclass(frozen=True)
 class Project:
-    """A loaded ``probelauf.toml``.
+    """A loaded ``.probelauf/probelauf.toml``.
 
     Attributes:
-        root (Path): Directory that contains ``probelauf.toml``.
+        root (Path): The ``.probelauf/`` directory. Relative paths in ``probelauf.toml``
+            resolve from here, and it's put on ``sys.path`` for factory imports.
         environment_factory (str): ``module:function`` that returns an
             :class:`~probelauf.adapters.Environment`.
         agent_factory (str): ``module:function`` that takes a config dict and returns an
@@ -122,21 +137,19 @@ class Project:
 
 
 def load_project(path: str | Path = ".") -> Project:
-    """Load ``probelauf.toml``.
+    """Load ``.probelauf/probelauf.toml``.
 
     Args:
-        path (str | Path): The project directory or the ``probelauf.toml`` file itself.
+        path (str | Path): A directory to search from, upwards like git does, or the
+            ``probelauf.toml`` file itself. The ``.probelauf/`` directory works too.
 
     Returns:
         Project: The loaded :class:`Project` with absolute paths.
 
     Raises:
-        ConfigError: The file is missing, isn't valid TOML or fails validation.
+        ConfigError: No project is found, or the file isn't valid TOML or fails validation.
     """
-    path = Path(path).resolve()
-    file = path if path.is_file() else path / PROJECT_FILE
-    if not file.is_file():
-        raise ConfigError(f"no {PROJECT_FILE} found in {path}")
+    file = _find_project_file(Path(path).resolve())
     try:
         parsed = _ProjectFile.model_validate(tomllib.loads(file.read_text(encoding="utf-8")))
     except tomllib.TOMLDecodeError as e:
@@ -153,6 +166,19 @@ def load_project(path: str | Path = ".") -> Project:
         scenarios_dir=root / parsed.run.scenarios_dir,
         configs_dir=root / parsed.run.configs_dir,
     )
+
+
+def _find_project_file(path: Path) -> Path:
+    """Resolve ``path`` to a ``probelauf.toml``, searching parent directories."""
+    if path.is_file():
+        return path
+    if path.name == PROJECT_DIR and (path / PROJECT_FILE).is_file():
+        return path / PROJECT_FILE
+    for directory in (path, *path.parents):
+        candidate = directory / PROJECT_DIR / PROJECT_FILE
+        if candidate.is_file():
+            return candidate
+    raise ConfigError(f"no {PROJECT_DIR}/{PROJECT_FILE} found in {path} or its parents")
 
 
 def import_factory(spec: str, root: Path | None = None) -> Callable[..., Any]:

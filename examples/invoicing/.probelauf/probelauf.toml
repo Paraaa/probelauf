@@ -1,0 +1,12 @@
+# Probelauf project for the invoicing example. Paths are relative to this .probelauf/ folder.
+# Probelauf finds it from anywhere inside examples/invoicing/.
+
+[adapters]
+environment = "invoicing_example.probelauf_adapter:make_environment"
+agent       = "invoicing_example.probelauf_adapter:make_agent"
+
+[run]
+k = 3
+max_steps_default = 10
+scenarios_dir = "scenarios"
+configs_dir = "configs"

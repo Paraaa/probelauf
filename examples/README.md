@@ -8,7 +8,7 @@ Examples integrate only through Probelauf's public API (`from probelauf import .
 
 | Example | Domain | Exercises | Status |
 |---|---|---|---|
-| `invoicing/` | Customers and invoices | Read-only lookups, mutations, captured side effects | in progress |
+| `invoicing/` | Customers and invoices | Read-only lookups, mutations, captured side effects | ready |
 | `ticketing/` | Support tickets | Mutation-heavy, state diffs | later |
 | `medical-advisory/` | Medical advice | Policy-gated answers, refusals, escalation | later |
 
@@ -21,5 +21,5 @@ Examples integrate only through Probelauf's public API (`from probelauf import .
    - an injectable clock
    - side effects captured in an outbox instead of executed
 4. Build the agent. It must not import `probelauf`.
-5. Implement the adapters (`make_environment`, `make_agent`) and reference them in `probelauf.toml`.
-6. Add `configs/` (agent configs) and `scenarios/` (YAML scenarios).
+5. Implement the adapters (`make_environment`, `make_agent`).
+6. Create `.probelauf/` with `probelauf.toml` (referencing the adapters), `configs/` (agent configs) and `scenarios/` (YAML scenarios). Everything Probelauf owns stays in that folder.

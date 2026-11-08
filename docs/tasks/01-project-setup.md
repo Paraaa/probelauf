@@ -17,7 +17,7 @@
   - dev group: `pytest`, `ruff`
   - `[tool.uv.workspace] members = ["examples/*"]`
   - ruff config with line length 100 and rules `E,F,I,UP,B`
-- `.gitignore`: add `.probelauf/` and `.env`.
+- `.gitignore`: add `.probelauf/runs/` and `.env`.
 - `.env.example` with documented variables:
   ```
   # Agent under test (example agents)
@@ -33,7 +33,7 @@
 - `examples/README.md`:
   - what an example is: a self-contained system under test with its own MCP server, agent and Probelauf adapters
   - list of examples (invoicing: planned)
-  - "Adding an example" checklist: workspace member, README, `probelauf.toml`, adapters, `scenarios/`, `configs/`
+  - "Adding an example" checklist: workspace member, README, adapters, and `.probelauf/` with `probelauf.toml`, `scenarios/`, `configs/`
 - `tests/test_smoke.py`: imports `probelauf` and checks `__version__`.
 - `README.md`: one paragraph with links to the concept and tasks docs.
 

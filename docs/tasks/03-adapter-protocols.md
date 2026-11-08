@@ -44,7 +44,7 @@ Export these from `probelauf/__init__.py`, together with `Scenario`.
 
 ### `src/probelauf/config.py`
 
-- `load_project(path=".") -> Project`: finds and parses `probelauf.toml`.
+- `load_project(path=".") -> Project`: finds `.probelauf/probelauf.toml` (searching parent directories) and parses it. Relative paths resolve from `.probelauf/`.
   ```toml
   [adapters]
   environment = "pkg.module:make_environment"
@@ -57,7 +57,7 @@ Export these from `probelauf/__init__.py`, together with `Scenario`.
   configs_dir   = "configs"       # default
   ```
 - `import_factory("module:function")`: raises a clear error if the module or attribute is missing.
-- `load_agent_config(project, name) -> AgentConfig(name, data: dict, sha256)`, read from `configs/<name>.yaml`.
+- `load_agent_config(project, name) -> AgentConfig(name, data: dict, sha256)`, read from `.probelauf/configs/<name>.yaml`.
 - `Project.make_environment()` / `Project.make_agent(config)`
 
 ### `tests/fakes.py`
@@ -75,4 +75,4 @@ Multi-turn `send`, async APIs, environment pinning.
 
 - The fakes satisfy the protocols (checked with a type checker or `isinstance` against `runtime_checkable`).
 - `import_factory` error cases are tested.
-- Loading a sample `probelauf.toml` and a config, including its hash, is tested.
+- Loading a sample `.probelauf/probelauf.toml` and a config, including its hash, is tested.

@@ -6,7 +6,7 @@
 
 ## Scope
 
-### Ten scenarios in `examples/invoicing/scenarios/`
+### Ten scenarios in `examples/invoicing/.probelauf/scenarios/`
 
 | Id | Request | Expected |
 |---|---|---|
@@ -25,8 +25,8 @@ Each scenario uses its own small fixture set, with a frozen clock of `2026-10-14
 
 ### Configs
 
-- `configs/baseline.yaml`: the reasonable prompt from task 05
-- `configs/degraded.yaml`: a deliberately worse variant, e.g. drop the instruction to check date ranges and to ask when a customer name is ambiguous. It exists to prove the gate catches regressions.
+- `.probelauf/configs/baseline.yaml`: the reasonable prompt from task 05
+- `.probelauf/configs/degraded.yaml`: a deliberately worse variant, e.g. drop the instruction to check date ranges and to ask when a customer name is ambiguous. It exists to prove the gate catches regressions.
 
 ### README
 

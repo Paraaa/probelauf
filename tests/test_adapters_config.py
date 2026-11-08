@@ -21,11 +21,11 @@ max_steps_default = 7
 
 
 def _project(tmp_path: Path, toml: str = PROJECT_TOML) -> Path:
-    (tmp_path / "probelauf.toml").write_text(toml)
-    (tmp_path / "configs").mkdir()
-    (tmp_path / "configs" / "baseline.yaml").write_text(
-        "# comment\nmodel: m1\ndefault_reply: hello\n"
-    )
+    """Create ``tmp_path/.probelauf/`` with a project file and one config; return ``tmp_path``."""
+    dot = tmp_path / ".probelauf"
+    (dot / "configs").mkdir(parents=True)
+    (dot / "probelauf.toml").write_text(toml)
+    (dot / "configs" / "baseline.yaml").write_text("# comment\nmodel: m1\ndefault_reply: hello\n")
     return tmp_path
 
 
@@ -102,16 +102,31 @@ def test_import_factory_uses_project_root(tmp_path: Path) -> None:
 
 def test_load_project(tmp_path: Path) -> None:
     project = load_project(_project(tmp_path))
-    assert project.root == tmp_path.resolve()
+    dot = tmp_path.resolve() / ".probelauf"
+    assert project.root == dot
     assert project.k == 2
     assert project.max_steps_default == 7
-    assert project.scenarios_dir == tmp_path.resolve() / "scenarios"
-    assert project.configs_dir == tmp_path.resolve() / "configs"
+    assert project.scenarios_dir == dot / "scenarios"
+    assert project.configs_dir == dot / "configs"
     assert isinstance(project.make_environment(), FakeEnvironment)
 
 
-def test_load_project_from_file_path(tmp_path: Path) -> None:
-    assert load_project(_project(tmp_path) / "probelauf.toml").root == tmp_path.resolve()
+def test_load_project_from_dot_dir_or_file(tmp_path: Path) -> None:
+    dot = _project(tmp_path).resolve() / ".probelauf"
+    assert load_project(dot).root == dot
+    assert load_project(dot / "probelauf.toml").root == dot
+
+
+def test_load_project_searches_parent_directories(tmp_path: Path) -> None:
+    nested = _project(tmp_path) / "src" / "deep"
+    nested.mkdir(parents=True)
+    assert load_project(nested).root == tmp_path.resolve() / ".probelauf"
+
+
+def test_load_project_ignores_a_bare_probelauf_toml(tmp_path: Path) -> None:
+    (tmp_path / "probelauf.toml").write_text(PROJECT_TOML)
+    with pytest.raises(ConfigError, match=r"no \.probelauf/probelauf\.toml"):
+        load_project(tmp_path)
 
 
 def test_load_project_defaults(tmp_path: Path) -> None:
@@ -135,7 +150,7 @@ def test_load_project_errors(tmp_path: Path, toml: str, match: str) -> None:
 
 
 def test_load_project_missing(tmp_path: Path) -> None:
-    with pytest.raises(ConfigError, match="no probelauf.toml"):
+    with pytest.raises(ConfigError, match="no .probelauf/probelauf.toml found .* or its parents"):
         load_project(tmp_path)
 
 

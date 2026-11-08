@@ -45,3 +45,5 @@ known-first-party = ["probelauf", "invoicing_example"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "examples/invoicing/tests"]
+addopts = "-m 'not e2e'"
+markers = ["e2e: needs a real model (run with `pytest -m e2e`)"]

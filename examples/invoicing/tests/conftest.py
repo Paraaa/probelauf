@@ -1,12 +1,14 @@
-"""Fixtures for the invoicing tests: a real server subprocess and a seeded database."""
+"""Fixtures for the invoicing tests: a real server subprocess, a seeded database and an
+OpenAI stub."""
 
 import asyncio
+import json
 import socket
 import sqlite3
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -14,6 +16,7 @@ from typing import Any
 import pytest
 from mcp import Client
 from mcp_types import CallToolResult, Tool
+from openai.types.chat import ChatCompletion
 
 from invoicing_example import db
 
@@ -163,3 +166,66 @@ def conn(server: RunningServer) -> Iterator[sqlite3.Connection]:
         yield c
     finally:
         c.close()
+
+
+# --- OpenAI stub ----------------------------------------------------------------------
+
+
+def completion(content: str | None = None, *calls: tuple[str, Any]) -> ChatCompletion:
+    """Build a chat completion with optional text and ``(tool name, args)`` tool calls.
+
+    ``args`` may be a dict (sent as JSON) or a raw string (sent as is).
+    """
+    tool_calls = [
+        {
+            "id": f"call_{i}",
+            "type": "function",
+            "function": {"name": name, "arguments": a if isinstance(a, str) else json.dumps(a)},
+        }
+        for i, (name, a) in enumerate(calls)
+    ]
+    message: dict[str, Any] = {"role": "assistant", "content": content}
+    if tool_calls:
+        message["tool_calls"] = tool_calls
+    return ChatCompletion.model_validate(
+        {
+            "id": "stub",
+            "object": "chat.completion",
+            "created": 0,
+            "model": "stub-model",
+            "choices": [
+                {
+                    "index": 0,
+                    "message": message,
+                    "finish_reason": "tool_calls" if tool_calls else "stop",
+                }
+            ],
+        }
+    )
+
+
+class StubOpenAI:
+    """Stands in for :class:`openai.AsyncOpenAI`; answers from a responder function.
+
+    Attributes:
+        requests (list[dict[str, Any]]): Keyword arguments of every ``create`` call, with
+            ``messages`` copied at call time.
+    """
+
+    def __init__(self, respond: Callable[[int, dict[str, Any]], ChatCompletion]) -> None:
+        """Create the stub.
+
+        Args:
+            respond (Callable[[int, dict[str, Any]], ChatCompletion]): Called with the
+                request index and the request kwargs; returns the completion.
+        """
+        self.requests: list[dict[str, Any]] = []
+        self.chat = self
+        self.completions = self
+        self._respond = respond
+
+    async def create(self, **kwargs: Any) -> ChatCompletion:
+        """Record the request and return the responder's completion."""
+        kwargs["messages"] = [dict(m) for m in kwargs["messages"]]
+        self.requests.append(kwargs)
+        return self._respond(len(self.requests) - 1, kwargs)

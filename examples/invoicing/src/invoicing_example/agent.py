@@ -23,8 +23,8 @@ from openai import AsyncOpenAI
 MAX_STEPS_REACHED = "[max_steps reached]"
 """Reply when the step budget is used up and the model gave no text."""
 
-DEFAULT_CONFIG = Path(__file__).resolve().parents[2] / "configs" / "baseline.yaml"
-"""``examples/invoicing/configs/baseline.yaml``, used by the CLI without ``--config``."""
+DEFAULT_CONFIG = Path(__file__).resolve().parents[2] / ".probelauf" / "configs" / "baseline.yaml"
+"""``examples/invoicing/.probelauf/configs/baseline.yaml``, used by the CLI without ``--config``."""
 
 
 class AgentConfigError(ValueError):

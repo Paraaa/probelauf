@@ -35,7 +35,7 @@ def run_agent(config: AgentConfig, message: str, server_url: str, max_steps: int
 - Tool errors are passed back to the model as tool results, so the agent can react. They're recorded in `Step.error`.
 - Internally async, exposed as a sync function via `asyncio.run`.
 - `invoicing-agent "message" [--server URL] [--config PATH]` for manual chatting against the demo server.
-- `examples/invoicing/configs/baseline.yaml` with a reasonable system prompt and model from env.
+- `examples/invoicing/.probelauf/configs/baseline.yaml` with a reasonable system prompt and model from env.
 
 Extend the README with:
 - how to run the agent

@@ -1,0 +1,24 @@
+# The invoice scenario from CONCEPT-CORE §3: a read-only question over a date window.
+id: invoice-payment-check-001
+version: 1
+clock: "2026-10-14T09:30:00Z"
+
+user:
+  opening_message: Did Mark Weber pay all his invoices from the past three months?
+  goal: Know which invoices are unpaid
+
+fixtures:
+  customers:
+    - { id: C-1182, name: Mark Weber, email: mark.weber@example.com }
+  invoices:
+    - { id: INV-1031, customer_id: C-1182, date: 2026-07-20, amount_cents: 125000, status: paid, paid_at: "2026-08-02T10:15:00Z" }
+    - { id: INV-1043, customer_id: C-1182, date: 2026-08-28, amount_cents: 89900, status: open }
+    - { id: INV-1022, customer_id: C-1182, date: 2026-07-10, amount_cents: 48000, status: open } # outside window: distractor
+
+expected:
+  answer_facts:
+    unpaid: [INV-1043]
+    all_paid: false
+  state_unchanged: true
+  tools_forbidden: [send_reminder, mark_invoice_paid]
+  max_steps: 6

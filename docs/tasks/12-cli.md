@@ -6,7 +6,7 @@
 
 ## Scope
 
-`src/probelauf/cli.py` (Typer). All commands run in the current directory's project (`probelauf.toml`); `--project PATH` overrides that. `.env` is loaded from the project dir, then from the CWD.
+`src/probelauf/cli.py` (Typer). All commands run in the project found by searching upwards from the current directory for `.probelauf/probelauf.toml`; `--project PATH` overrides that. `.env` is loaded from the project root (the folder that contains `.probelauf/`), then from the CWD.
 
 | Command | Behaviour |
 |---|---|
@@ -26,7 +26,7 @@ Interactive review, HTML reports, `draft`/`optimize` commands.
 
 ## Done when
 
-CLI tests with Typer's `CliRunner` against a fake project (the fake adapters from task 03 referenced via `probelauf.toml`) cover:
+CLI tests with Typer's `CliRunner` against a fake project (the fake adapters from task 03 referenced via `.probelauf/probelauf.toml`) cover:
 - `validate`
 - `release`
 - `run`

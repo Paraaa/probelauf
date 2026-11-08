@@ -1,10 +1,9 @@
 import json
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import RunningServer
+from conftest import RunningServer, StubOpenAI, completion
 from openai import AsyncOpenAI
 from openai.types.chat import ChatCompletion
 
@@ -20,66 +19,6 @@ from invoicing_example.agent import (
 CONFIG = AgentConfig(model="stub-model", system_prompt="You are a test agent.")
 
 
-def _completion(content: str | None = None, *calls: tuple[str, Any]) -> ChatCompletion:
-    """Build a chat completion with optional text and ``(tool name, args)`` tool calls.
-
-    ``args`` may be a dict (sent as JSON) or a raw string (sent as is).
-    """
-    tool_calls = [
-        {
-            "id": f"call_{i}",
-            "type": "function",
-            "function": {"name": name, "arguments": a if isinstance(a, str) else json.dumps(a)},
-        }
-        for i, (name, a) in enumerate(calls)
-    ]
-    message: dict[str, Any] = {"role": "assistant", "content": content}
-    if tool_calls:
-        message["tool_calls"] = tool_calls
-    return ChatCompletion.model_validate(
-        {
-            "id": "stub",
-            "object": "chat.completion",
-            "created": 0,
-            "model": "stub-model",
-            "choices": [
-                {
-                    "index": 0,
-                    "message": message,
-                    "finish_reason": "tool_calls" if tool_calls else "stop",
-                }
-            ],
-        }
-    )
-
-
-class StubOpenAI:
-    """Stands in for :class:`openai.AsyncOpenAI`; answers from a responder function.
-
-    Attributes:
-        requests (list[dict[str, Any]]): Keyword arguments of every ``create`` call, with
-            ``messages`` copied at call time.
-    """
-
-    def __init__(self, respond: Callable[[int, dict[str, Any]], ChatCompletion]) -> None:
-        """Create the stub.
-
-        Args:
-            respond (Callable[[int, dict[str, Any]], ChatCompletion]): Called with the
-                request index and the request kwargs; returns the completion.
-        """
-        self.requests: list[dict[str, Any]] = []
-        self.chat = self
-        self.completions = self
-        self._respond = respond
-
-    async def create(self, **kwargs: Any) -> ChatCompletion:
-        """Record the request and return the responder's completion."""
-        kwargs["messages"] = [dict(m) for m in kwargs["messages"]]
-        self.requests.append(kwargs)
-        return self._respond(len(self.requests) - 1, kwargs)
-
-
 def _run(stub: StubOpenAI, server: RunningServer, max_steps: int = 5, config: AgentConfig = CONFIG):
     client: AsyncOpenAI = stub  # type: ignore[assignment]
     return run_agent(config, "question", server.url, max_steps, client=client)
@@ -90,8 +29,8 @@ def _run(stub: StubOpenAI, server: RunningServer, max_steps: int = 5, config: Ag
 
 def test_returns_text_reply_and_tool_results(server: RunningServer) -> None:
     script = [
-        _completion(None, ("find_customers", {"name": "weber"})),
-        _completion("Mark Weber is C-1."),
+        completion(None, ("find_customers", {"name": "weber"})),
+        completion("Mark Weber is C-1."),
     ]
     stub = StubOpenAI(lambda i, _: script[i])
 
@@ -110,8 +49,8 @@ def test_returns_text_reply_and_tool_results(server: RunningServer) -> None:
 def test_stops_at_max_steps_and_asks_for_a_final_answer(server: RunningServer) -> None:
     def respond(i: int, request: dict[str, Any]) -> ChatCompletion:
         if request.get("tool_choice") == "none":
-            return _completion("Final answer.")
-        return _completion(None, ("get_current_date", {}))
+            return completion("Final answer.")
+        return completion(None, ("get_current_date", {}))
 
     stub = StubOpenAI(respond)
 
@@ -126,8 +65,8 @@ def test_stops_at_max_steps_and_asks_for_a_final_answer(server: RunningServer) -
 def test_max_steps_counts_parallel_calls_and_skips_the_rest(server: RunningServer) -> None:
     def respond(i: int, request: dict[str, Any]) -> ChatCompletion:
         if request.get("tool_choice") == "none":
-            return _completion(None)
-        return _completion("Checking.", *[("get_current_date", {})] * 3)
+            return completion(None)
+        return completion("Checking.", *[("get_current_date", {})] * 3)
 
     stub = StubOpenAI(respond)
 
@@ -143,8 +82,8 @@ def test_max_steps_counts_parallel_calls_and_skips_the_rest(server: RunningServe
 def test_max_steps_reached_without_any_text(server: RunningServer) -> None:
     def respond(i: int, request: dict[str, Any]) -> ChatCompletion:
         if request.get("tool_choice") == "none":
-            return _completion(None)
-        return _completion(None, ("get_current_date", {}))
+            return completion(None)
+        return completion(None, ("get_current_date", {}))
 
     reply, steps = _run(StubOpenAI(respond), server, max_steps=1)
 
@@ -153,10 +92,10 @@ def test_max_steps_reached_without_any_text(server: RunningServer) -> None:
 
 def test_tool_errors_are_passed_back_to_the_model(server: RunningServer) -> None:
     script = [
-        _completion(None, ("get_customer", {"customer_id": "C-404"})),
-        _completion(None, ("get_invoices", "{not json")),
-        _completion(None, ("no_such_tool", {})),
-        _completion("Sorry, I couldn't find that customer."),
+        completion(None, ("get_customer", {"customer_id": "C-404"})),
+        completion(None, ("get_invoices", "{not json")),
+        completion(None, ("no_such_tool", {})),
+        completion("Sorry, I couldn't find that customer."),
     ]
     stub = StubOpenAI(lambda i, _: script[i])
 
@@ -181,7 +120,7 @@ def test_tool_description_overrides_are_applied(server: RunningServer) -> None:
         system_prompt="Test.",
         tool_description_overrides={"find_customers": "Search customers by name."},
     )
-    stub = StubOpenAI(lambda i, _: _completion("Hi."))
+    stub = StubOpenAI(lambda i, _: completion("Hi."))
 
     _run(stub, server, config=config)
 
@@ -196,11 +135,11 @@ def test_override_for_unknown_tool_fails(server: RunningServer) -> None:
         model="m", system_prompt="Test.", tool_description_overrides={"cancel_invoice": "x"}
     )
     with pytest.raises(AgentConfigError, match="cancel_invoice"):
-        _run(StubOpenAI(lambda i, _: _completion("Hi.")), server, config=config)
+        _run(StubOpenAI(lambda i, _: completion("Hi.")), server, config=config)
 
 
 def test_sends_system_prompt_model_and_temperature(server: RunningServer) -> None:
-    stub = StubOpenAI(lambda i, _: _completion("Hi."))
+    stub = StubOpenAI(lambda i, _: completion("Hi."))
     _run(stub, server)
     request = stub.requests[0]
     assert (request["model"], request["temperature"]) == ("stub-model", 0.0)

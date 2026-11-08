@@ -13,7 +13,7 @@ def run(project: Project, config_name: str, benchmark: str | None = None,
         k: int | None = None, scenario_filter: str | None = None) -> str:   # returns run_id
 ```
 
-- `benchmark=None` → draft run over `scenarios/` (`benchmark: "draft"`).
+- `benchmark=None` → draft run over `.probelauf/scenarios/` (`benchmark: "draft"`).
 - `scenario_filter`: a glob on the scenario id, useful while writing scenarios.
 - Flow:
   ```

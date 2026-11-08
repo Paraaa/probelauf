@@ -21,7 +21,7 @@ Sources of truth:
 
 ## Status
 
-Core v0.1 is in progress. Tasks 01–05 are done (project setup, scenario model, adapter protocols and wiring, invoicing MCP server, invoicing agent). Next is task 06 (invoicing adapters). When a task is finished, update its status in `docs/tasks/README.md` and in this section.
+Core v0.1 is in progress. Tasks 01–06 are done (project setup, scenario model, adapter protocols and wiring, invoicing MCP server, agent and adapters). Next is task 07 (store and releases). When a task is finished, update its status in `docs/tasks/README.md` and in this section.
 
 ## Layout
 
@@ -29,9 +29,13 @@ Core v0.1 is in progress. Tasks 01–05 are done (project setup, scenario model,
 src/probelauf/          core library (flat modules, public API re-exported in __init__.py)
 tests/                  core tests; tests/fakes.py holds fake adapters
 examples/<name>/        one system under test per folder, each its own uv workspace member
+  .probelauf/           everything Probelauf owns for that system: probelauf.toml,
+                        scenarios/, configs/, benchmarks/ (committed), runs/ (gitignored)
 docs/concept/           concept documents
 docs/tasks/             numbered implementation tasks
 ```
+
+A Probelauf project is a `.probelauf/` folder at the root of the system under test, kept separate from the system's code. `load_project` finds it by searching upwards from the current directory, like git. Relative paths in `probelauf.toml` resolve from `.probelauf/`.
 
 Examples integrate **only** through the public API (`from probelauf import ...`). Example agents must not import `probelauf` at all.
 
@@ -39,11 +43,13 @@ Examples integrate **only** through the public API (`from probelauf import ...`)
 
 ```bash
 uv sync                         # install core, examples and dev tools
-uv run pytest                   # all tests (core + examples)
-uv run pytest -m e2e            # end-to-end tests that need a real model
+uv run pytest                   # all offline tests (core + examples); e2e is deselected by default
+uv run pytest -m e2e -s         # end-to-end tests against the real model from .env
 uv run ruff check . && uv run ruff format --check .
 uv run probelauf --help
 ```
+
+Local model for e2e tests and manual runs: LM Studio at `http://127.0.0.1:1234/v1` with `google/gemma-4-e4b`. Settings go in `.env` (gitignored; template in `.env.example`). The CLIs load it via python-dotenv.
 
 ## Stack
 

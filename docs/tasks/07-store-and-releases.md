@@ -8,7 +8,7 @@
 
 `src/probelauf/store.py`.
 
-### Releases: `benchmarks/<name>.json`
+### Releases: `.probelauf/benchmarks/<name>.json` (committed)
 
 ```json
 {
@@ -19,11 +19,11 @@
 }
 ```
 
-- `release(project, name, env_version) -> Manifest`: includes every scenario in `scenarios/`. Refuses if `<name>.json` already exists.
+- `release(project, name, env_version) -> Manifest`: includes every scenario in `.probelauf/scenarios/`. Refuses if `<name>.json` already exists.
 - `load_benchmark(project, name) -> list[Scenario]`. For every manifest entry, the scenario with that id must exist and match `version` and `sha256`. On a mismatch, the error says: "content changed without a version bump" or "version bumped — release a new benchmark". Scenarios that aren't in the manifest are ignored.
 - `released_against_environment` is informational only and never checked.
 
-### Runs: `.probelauf/runs/<run-id>/`
+### Runs: `.probelauf/runs/<run-id>/` (gitignored)
 
 - run id: `YYYYMMDD-HHMMSS-<config>-<4 hex>`
 - `run.json`:

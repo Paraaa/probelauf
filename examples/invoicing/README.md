@@ -56,7 +56,7 @@ uv run invoicing-server --db /tmp/invoicing.db --demo &
 uv run invoicing-agent "Which invoices of Mark Weber are unpaid?"
 ```
 
-It prints every tool call with its result, then the reply. Options: `--server URL` (default `http://127.0.0.1:8765/mcp`), `--config PATH` (default [`configs/baseline.yaml`](configs/baseline.yaml)) and `--max-steps N` (default 10).
+It prints every tool call with its result, then the reply. Options: `--server URL` (default `http://127.0.0.1:8765/mcp`), `--config PATH` (default [`.probelauf/configs/baseline.yaml`](.probelauf/configs/baseline.yaml)) and `--max-steps N` (default 10).
 
 An agent config has these keys:
 
@@ -72,7 +72,45 @@ The tool loop:
 - passes tool errors (unknown customer, invoice not open, invalid arguments) back to the model as `Error: ...`, so it can react
 - stops after `max_steps` tool calls. Tool calls beyond the budget aren't executed. The model then gets one last turn with tools disabled, so it can still answer with what it found. If that turn has no text, the reply is the last text the model wrote, or `[max_steps reached]`.
 
-**Local model.** For Ollama, a model with reliable tool calling is a good start, e.g. `qwen3:8b` (`OPENAI_BASE_URL=http://localhost:11434/v1`, `AGENT_MODEL=qwen3:8b`). This hasn't been verified against this repo yet; update this section once a model is confirmed.
+**Local model.** Tested with `google/gemma-4-e4b` in LM Studio:
+
+```bash
+OPENAI_BASE_URL=http://127.0.0.1:1234/v1
+OPENAI_API_KEY=lm-studio
+AGENT_MODEL=google/gemma-4-e4b
+```
+
+On the demo data it answers the "past three months" question correctly: it calls `get_current_date`, filters by date and ignores the out-of-window invoice. It also asks which customer is meant when "Weber" matches two, and it reports tool errors instead of retrying. A turn takes about 10–20 s. With Ollama, use `OPENAI_BASE_URL=http://localhost:11434/v1` and a model with reliable tool calling.
+
+## Running with Probelauf
+
+[`probelauf_adapter.py`](src/invoicing_example/probelauf_adapter.py) connects the server and the agent to Probelauf. Everything else Probelauf needs lives in [`.probelauf/`](.probelauf/), apart from the example's own code:
+
+```
+.probelauf/
+  probelauf.toml     adapters and run settings
+  configs/           agent configs (baseline.yaml)
+  scenarios/         scenario YAML files
+  benchmarks/        released benchmarks (task 07)
+  runs/              run results (gitignored)
+```
+
+[`probelauf.toml`](.probelauf/probelauf.toml) points at the two factories:
+
+```toml
+[adapters]
+environment = "invoicing_example.probelauf_adapter:make_environment"
+agent       = "invoicing_example.probelauf_adapter:make_agent"
+```
+
+- **`InvoicingEnvironment`** starts one `invoicing-server` on a temporary database and a free port for the whole run. Between scenarios it resets the database in place: `clear`, then `seed(scenario.fixtures)`, then `set_clock(scenario.clock)`. Its snapshot holds `customers`, `invoices` and `outbox`, sorted by id, with `outbox.id` left out and `outbox.payload` decoded from JSON. Its version is the git commit of `examples/invoicing/`, with `-dirty` if there are uncommitted changes there.
+- **`InvoicingAgent`** wraps `run_agent` and converts each `Step` into a Probelauf `ToolCall`. `make_agent(config)` takes the YAML from `.probelauf/configs/` as a dict.
+
+The first scenario is the CONCEPT-CORE example: [`invoice-payment-check-001.yaml`](.probelauf/scenarios/invoice-payment-check-001.yaml). The `probelauf run` / `compare` / `gate` commands come with the Probelauf CLI (task 12). Until then, the e2e test drives one full `setup → reset → send → snapshot → teardown` cycle:
+
+```bash
+uv run pytest -m e2e -s        # needs the model from .env; prints the reply and tool calls
+```
 
 ## Tests
 

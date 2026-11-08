@@ -11,7 +11,7 @@ Implementation plan for [CONCEPT-CORE.md](../concept/CONCEPT-CORE.md). Work thro
 | 03 | [Adapter protocols and wiring](03-adapter-protocols.md) | 02 | done |
 | 04 | [Invoicing MCP server](04-invoicing-mcp-server.md) | 01 | done |
 | 05 | [Invoicing agent](05-invoicing-agent.md) | 04 | done |
-| 06 | [Invoicing adapters](06-invoicing-adapters.md) | 03, 05 | todo |
+| 06 | [Invoicing adapters](06-invoicing-adapters.md) | 03, 05 | done |
 | 07 | [Store and releases](07-store-and-releases.md) | 02 | todo |
 | 08 | [Runner](08-runner.md) | 03, 07 | todo |
 | 09 | [Hard-check grading](09-grading-hard-checks.md) | 08 | todo |
@@ -43,7 +43,8 @@ Agreed while planning (2026-11-08):
 - **Fact extraction.** A separate extractor model config. The JSON schema is derived from `expected.answer_facts`, and the extractor never sees the expected values. Comparison happens in code.
 - **Storage.** Files only. Scenarios are YAML. A release manifest lists `(id, version, sha256)` plus an informational `released_against_environment`. Run results go to `.probelauf/runs/`.
 - **Three axes per run.** Benchmark version, agent config (name + hash) and environment version are recorded independently. `compare` requires the same benchmark only and reports which other axis changed.
-- **Wiring.** `probelauf.toml` references adapter factories as `module:function`. Configs are opaque YAML files passed to `make_agent(config)`.
+- **Project folder.** Everything Probelauf owns lives in `.probelauf/` at the root of the system under test, separate from its code: `probelauf.toml`, `scenarios/`, `configs/`, `benchmarks/` (committed) and `runs/` (gitignored). Probelauf finds it by searching upwards from the current directory, like git. Decided 2026-11-08, after tasks 01–06.
+- **Wiring.** `.probelauf/probelauf.toml` references adapter factories as `module:function`. Configs are opaque YAML files passed to `make_agent(config)`.
 - **Layout.** Flat modules in `src/probelauf/` with a public API in `__init__.py`. Typer, pytest and ruff. The core is synchronous and runs sequentially.
 - **Gate exit codes.** `0` pass, `1` review, `2` block, `3` invalid comparison.
 

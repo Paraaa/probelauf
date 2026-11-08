@@ -26,8 +26,8 @@ Wraps `run_agent` and converts `Step` → `ToolCall`. It uses the first server f
 ### Factories and project files
 
 - `make_environment() -> InvoicingEnvironment` and `make_agent(config: dict) -> InvoicingAgent`
-- `examples/invoicing/probelauf.toml` pointing at both factories
-- `examples/invoicing/scenarios/invoice-payment-check-001.yaml`, the CONCEPT-CORE example
+- `examples/invoicing/.probelauf/probelauf.toml` pointing at both factories
+- `examples/invoicing/.probelauf/scenarios/invoice-payment-check-001.yaml`, the CONCEPT-CORE example
 
 Extend the README with "Running with Probelauf".
 

@@ -227,9 +227,24 @@ def main(argv: list[str] | None = None) -> None:
             db.clear(conn)
             db.seed(conn, DEMO_FIXTURES)
             db.set_clock(conn, DEMO_CLOCK)
+        counts = {
+            t: conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
+            for t in ("customers", "invoices", "outbox")
+        }
+        frozen = conn.execute("SELECT now FROM _probelauf_clock").fetchone()
     finally:
         conn.close()
 
+    data = ", ".join(f"{n} {t}" for t, n in counts.items())
+    clock = f"frozen at {frozen['now']}" if frozen else "real time"
+    print(
+        f"invoicing-server listening on http://{args.host}:{args.port}/mcp\n"
+        f"  db:    {args.db}{' (demo data loaded)' if args.demo else ''}\n"
+        f"  data:  {data}\n"
+        f"  clock: {clock}\n"
+        "Press Ctrl+C to stop.",
+        flush=True,
+    )
     build_server(args.db).run("streamable-http", host=args.host, port=args.port)
 
 
