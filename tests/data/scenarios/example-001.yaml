@@ -1,4 +1,4 @@
-# The invoice scenario from CONCEPT-CORE §3.
+# The original example scenario: unpaid invoices in a date window.
 id: invoice-payment-check-001
 version: 1
 clock: "2026-10-14T09:30:00Z"

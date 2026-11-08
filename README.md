@@ -4,7 +4,7 @@
 
 Probelauf runs your tool-using agent against versioned, fixture-seeded scenarios, grades the end state deterministically, and tells you per scenario what a change broke or fixed.
 
-Status: early development. See the [core concept](docs/concept/CONCEPT-CORE.md), the [full concept](docs/concept/CONCEPT.md) and the [implementation tasks](docs/tasks/README.md). Example systems under test live in [examples/](examples/README.md).
+Status: early development. See the [documentation](docs/concepts/README.md), the [implementation tasks](docs/tasks/README.md) and the [example systems under test](examples/README.md).
 
 ```bash
 uv sync

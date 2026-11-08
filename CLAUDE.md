@@ -15,8 +15,7 @@ Probelauf is a regression-testing harness for tool-using LLM agents. It runs an 
 - **Versioning:** released benchmarks are immutable. Each run records three axes: benchmark version, agent config (name + hash), environment version.
 
 Sources of truth:
-- [docs/concept/CONCEPT-CORE.md](docs/concept/CONCEPT-CORE.md): the core concept (v0.1 scope)
-- [docs/concept/CONCEPT.md](docs/concept/CONCEPT.md): the full concept, including deferred extensions
+- [docs/concepts/README.md](docs/concepts/README.md): the documentation of the package as it is (in progress)
 - [docs/tasks/README.md](docs/tasks/README.md): the implementation plan, task status and agreed decisions
 
 ## Status
@@ -31,7 +30,7 @@ tests/                  core tests; tests/fakes.py holds fake adapters
 examples/<name>/        one system under test per folder, each its own uv workspace member
   .probelauf/           everything Probelauf owns for that system: probelauf.toml,
                         scenarios/, configs/, benchmarks/ (committed), runs/ (gitignored)
-docs/concept/           concept documents
+docs/concepts/          documentation, one page per concept
 docs/tasks/             numbered implementation tasks
 ```
 

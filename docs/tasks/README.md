@@ -1,6 +1,6 @@
 # Tasks — Core v0.1
 
-Implementation plan for [CONCEPT-CORE.md](../concept/CONCEPT-CORE.md). Work through the tasks in order; each one lists its dependencies.
+Implementation plan for core v0.1. The package as built is documented in [../concepts/](../concepts/README.md). Work through the tasks in order; each one lists its dependencies.
 
 ## Order
 
