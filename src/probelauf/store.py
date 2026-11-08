@@ -4,7 +4,7 @@ Layout inside ``.probelauf/``::
 
     benchmarks/<name>.json              release manifest (committed)
     runs/<run-id>/run.json              run metadata: the three axes, k, timestamps
-    runs/<run-id>/results.jsonl         one :class:`Result` per scenario and repeat
+    runs/<run-id>/results.json          every :class:`Result`, one per scenario and repeat
     runs/<run-id>/transcripts/*.json    one :class:`Transcript` per scenario and repeat
 """
 
@@ -19,7 +19,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import Any, Literal, Self
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 from probelauf.adapters import Snapshot, ToolCall
 from probelauf.config import AgentConfig, Project
@@ -280,7 +280,7 @@ class Check(_Model):
 
 
 class Result(_Model):
-    """The outcome of one scenario repeat, one line of ``results.jsonl``.
+    """The outcome of one scenario repeat, one entry in ``results.json``.
 
     Attributes:
         scenario_id (str): :attr:`~probelauf.scenario.Scenario.id`.
@@ -396,7 +396,9 @@ class RunWriter:
             probelauf_version=_package_version("probelauf"),
             extractor_model=extractor_model,
         )
+        self._results: list[Result] = []
         self._write_info()
+        self._write_results()
         self._closed = False
 
     @property
@@ -405,7 +407,10 @@ class RunWriter:
         return self.info.run_id
 
     def write(self, result: Result, transcript: Transcript | None = None) -> None:
-        """Append a result to ``results.jsonl`` and save its transcript.
+        """Add a result to ``results.json`` and save its transcript.
+
+        ``results.json`` is rewritten atomically each time, so it stays valid if the run
+        crashes.
 
         Args:
             result (Result): The outcome.
@@ -417,13 +422,11 @@ class RunWriter:
         """
         if self._closed:
             raise StoreError(f"run {self.run_id} is closed")
-        with (self.path / "results.jsonl").open("a", encoding="utf-8") as f:
-            f.write(result.model_dump_json() + "\n")
+        self._results.append(result)
+        self._write_results()
         if transcript is not None:
             name = f"{transcript.scenario_id}-{transcript.repeat}.json"
-            (self.path / "transcripts" / name).write_text(
-                transcript.model_dump_json(indent=2) + "\n", encoding="utf-8"
-            )
+            _write_atomic(self.path / "transcripts" / name, transcript.model_dump_json(indent=2))
 
     def close(self, interrupted: bool = False) -> RunInfo:
         """Record the end time. Calling it again does nothing.
@@ -454,10 +457,12 @@ class RunWriter:
         self.close(interrupted=exc_type is not None and issubclass(exc_type, KeyboardInterrupt))
 
     def _write_info(self) -> None:
-        """Replace ``run.json`` atomically."""
-        tmp = self.path / "run.json.tmp"
-        tmp.write_text(self.info.model_dump_json(indent=2) + "\n", encoding="utf-8")
-        os.replace(tmp, self.path / "run.json")
+        _write_atomic(self.path / "run.json", self.info.model_dump_json(indent=2))
+
+    def _write_results(self) -> None:
+        _write_atomic(
+            self.path / "results.json", _RESULTS.dump_json(self._results, indent=2).decode()
+        )
 
 
 def load_run(project: Project, run_id: str) -> Run:
@@ -478,16 +483,13 @@ def load_run(project: Project, run_id: str) -> Run:
     if not (path / "run.json").is_file():
         raise StoreError(f"run {run_id!r} not found in {project.runs_dir}")
     info = _read_model(RunInfo, path / "run.json")
+    results_file = path / "results.json"
     results: list[Result] = []
-    results_file = path / "results.jsonl"
     if results_file.is_file():
-        for n, line in enumerate(results_file.read_text(encoding="utf-8").splitlines(), 1):
-            if not line.strip():
-                continue
-            try:
-                results.append(Result.model_validate_json(line))
-            except ValidationError as e:
-                raise StoreError(f"{results_file}:{n}: {e}") from e
+        try:
+            results = _RESULTS.validate_json(results_file.read_text(encoding="utf-8"))
+        except ValidationError as e:
+            raise StoreError(f"{results_file}: {e}") from e
     return Run(info=info, results=results, path=path)
 
 
@@ -558,6 +560,16 @@ def latest_run(project: Project, config: str, benchmark: str) -> RunInfo | None:
 
 
 # --- helpers ---------------------------------------------------------------------------
+
+
+_RESULTS = TypeAdapter(list[Result])
+
+
+def _write_atomic(path: Path, text: str) -> None:
+    """Write via a temp file and rename, so readers never see a half-written file."""
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(text + "\n", encoding="utf-8")
+    os.replace(tmp, path)
 
 
 def _check_name(name: str, what: str) -> None:

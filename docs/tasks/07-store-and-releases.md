@@ -29,7 +29,7 @@
 - `run.json`:
   - `run_id`, `benchmark` (name or `"draft"`), `config` `{name, sha256}`, `environment_version`, `k`, `started_at`, `finished_at`
   - `probelauf_version`, `extractor_model`
-- `results.jsonl`, one line per (scenario, repeat):
+- `results.json`, an indented JSON array with one entry per (scenario, repeat), rewritten atomically after each result:
   - `scenario_id`, `scenario_version`, `repeat`, `status` (`pass|fail|env_error|harness_error`)
   - `checks: [{name, passed, detail}]`, `error`, `duration_s`
 - `transcripts/<scenario-id>-<repeat>.json`: opening message, reply, tool calls, snapshot before and after
