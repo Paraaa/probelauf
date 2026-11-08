@@ -1,0 +1,572 @@
+"""Files on disk: immutable benchmark releases and run results.
+
+Layout inside ``.probelauf/``::
+
+    benchmarks/<name>.json              release manifest (committed)
+    runs/<run-id>/run.json              run metadata: the three axes, k, timestamps
+    runs/<run-id>/results.jsonl         one :class:`Result` per scenario and repeat
+    runs/<run-id>/transcripts/*.json    one :class:`Transcript` per scenario and repeat
+"""
+
+import json
+import os
+import re
+import secrets
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
+from importlib.metadata import version as _package_version
+from pathlib import Path
+from types import TracebackType
+from typing import Any, Literal, Self
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
+
+from probelauf.adapters import Snapshot, ToolCall
+from probelauf.config import AgentConfig, Project
+from probelauf.scenario import (
+    Scenario,
+    ScenarioError,
+    content_hash,
+    load_scenario,
+    load_scenarios,
+)
+
+DRAFT = "draft"
+"""Benchmark name of a run over the current scenarios instead of a release."""
+
+Status = Literal["pass", "fail", "env_error", "harness_error"]
+"""Outcome of one scenario repeat. Errors never count as agent failures."""
+
+_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+
+
+class StoreError(ValueError):
+    """A benchmark or run is missing, invalid or would be overwritten."""
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+# --- benchmarks ------------------------------------------------------------------------
+
+
+class ScenarioRef(_Model):
+    """One scenario in a release, pinned by version and content hash.
+
+    Attributes:
+        id (str): :attr:`~probelauf.scenario.Scenario.id`.
+        version (int): :attr:`~probelauf.scenario.Scenario.version` at release time.
+        sha256 (str): :func:`~probelauf.scenario.content_hash` at release time.
+    """
+
+    id: str
+    version: int
+    sha256: str
+
+
+class Manifest(_Model):
+    """A released benchmark, stored as ``.probelauf/benchmarks/<name>.json``.
+
+    Attributes:
+        name (str): Benchmark name, e.g. ``"v1"``.
+        created_at (datetime): Release time, UTC.
+        released_against_environment (str): Environment version at release time.
+            Informational only; never enforced.
+        scenarios (list[ScenarioRef]): The pinned scenarios, sorted by id.
+    """
+
+    name: str
+    created_at: AwareDatetime
+    released_against_environment: str
+    scenarios: list[ScenarioRef]
+
+
+def release(project: Project, name: str, env_version: str) -> Manifest:
+    """Freeze every scenario in the scenarios directory as a new benchmark.
+
+    Args:
+        project (Project): Provides :attr:`~probelauf.config.Project.scenarios_dir` and
+            :attr:`~probelauf.config.Project.benchmarks_dir`.
+        name (str): Benchmark name. ``"draft"`` is reserved.
+        env_version (str): From :meth:`~probelauf.adapters.Environment.version`.
+
+    Returns:
+        Manifest: The written :class:`Manifest`.
+
+    Raises:
+        StoreError: The name is invalid or already released, or there are no scenarios.
+        ScenarioError: A scenario file is invalid.
+    """
+    _check_name(name, "benchmark")
+    if name == DRAFT:
+        raise StoreError(f"{DRAFT!r} is reserved for runs over unreleased scenarios")
+    scenarios = load_scenarios(project.scenarios_dir)
+    if not scenarios:
+        raise StoreError(f"no scenarios in {project.scenarios_dir}")
+    manifest = Manifest(
+        name=name,
+        created_at=datetime.now(UTC),
+        released_against_environment=env_version,
+        scenarios=[
+            ScenarioRef(id=s.id, version=s.version, sha256=content_hash(s)) for s in scenarios
+        ],
+    )
+    path = _manifest_path(project, name)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with path.open("x", encoding="utf-8") as f:
+            f.write(manifest.model_dump_json(indent=2) + "\n")
+    except FileExistsError:
+        raise StoreError(f"benchmark {name!r} is already released ({path})") from None
+    return manifest
+
+
+def load_manifest(project: Project, name: str) -> Manifest:
+    """Read a release manifest.
+
+    Args:
+        project (Project): Provides :attr:`~probelauf.config.Project.benchmarks_dir`.
+        name (str): Benchmark name.
+
+    Returns:
+        Manifest: The parsed :class:`Manifest`.
+
+    Raises:
+        StoreError: The benchmark doesn't exist or its manifest is invalid.
+    """
+    _check_name(name, "benchmark")
+    path = _manifest_path(project, name)
+    if not path.is_file():
+        raise StoreError(f"benchmark {name!r} not found in {project.benchmarks_dir}")
+    return _read_model(Manifest, path)
+
+
+def list_benchmarks(project: Project) -> list[str]:
+    """Return the names of all released benchmarks.
+
+    Args:
+        project (Project): Provides :attr:`~probelauf.config.Project.benchmarks_dir`.
+
+    Returns:
+        list[str]: Benchmark names, sorted.
+    """
+    if not project.benchmarks_dir.is_dir():
+        return []
+    return sorted(p.stem for p in project.benchmarks_dir.glob("*.json"))
+
+
+def load_benchmark(project: Project, name: str) -> list[Scenario]:
+    """Load the scenarios of a released benchmark, exactly as released.
+
+    Scenarios that aren't in the manifest are ignored, and so are invalid scenario files,
+    unless a scenario of the benchmark can't be found.
+
+    Args:
+        project (Project): Provides the scenarios and benchmarks directories.
+        name (str): Benchmark name.
+
+    Returns:
+        list[Scenario]: The scenarios, in manifest order.
+
+    Raises:
+        StoreError: The benchmark doesn't exist, or a scenario is missing, was edited
+            without a version bump, or was bumped after the release.
+    """
+    manifest = load_manifest(project, name)
+    available, broken = _load_scenarios_lenient(project.scenarios_dir)
+    scenarios: list[Scenario] = []
+    for ref in manifest.scenarios:
+        scenario = available.get(ref.id)
+        if scenario is None:
+            hint = f"; unreadable scenario files: {'; '.join(broken)}" if broken else ""
+            raise StoreError(f"benchmark {name!r}: scenario {ref.id!r} not found{hint}")
+        if scenario.version != ref.version:
+            raise StoreError(
+                f"benchmark {name!r}: scenario {ref.id!r} is version {scenario.version}, "
+                f"released as {ref.version}: version bumped — release a new benchmark"
+            )
+        if content_hash(scenario) != ref.sha256:
+            raise StoreError(
+                f"benchmark {name!r}: scenario {ref.id!r} version {ref.version}: "
+                "content changed without a version bump"
+            )
+        scenarios.append(scenario)
+    return scenarios
+
+
+def _manifest_path(project: Project, name: str) -> Path:
+    return project.benchmarks_dir / f"{name}.json"
+
+
+def _load_scenarios_lenient(directory: Path) -> tuple[dict[str, Scenario], list[str]]:
+    """Valid scenarios by id, plus one error message per unreadable file."""
+    scenarios: dict[str, Scenario] = {}
+    broken: list[str] = []
+    if not directory.is_dir():
+        return scenarios, [f"{directory}: not a directory"]
+    for path in sorted([*directory.glob("*.yaml"), *directory.glob("*.yml")]):
+        try:
+            scenario = load_scenario(path)
+        except ScenarioError as e:
+            broken.append(str(e).splitlines()[0])
+            continue
+        if scenario.id in scenarios:
+            raise StoreError(f"{path}: duplicate scenario id {scenario.id!r}")
+        scenarios[scenario.id] = scenario
+    return scenarios, broken
+
+
+# --- runs ------------------------------------------------------------------------------
+
+
+class ConfigRef(_Model):
+    """The agent config a run used.
+
+    Attributes:
+        name (str): :attr:`~probelauf.config.AgentConfig.name`.
+        sha256 (str): :attr:`~probelauf.config.AgentConfig.sha256`.
+    """
+
+    name: str
+    sha256: str
+
+
+class RunInfo(_Model):
+    """Run metadata, stored as ``run.json``.
+
+    Attributes:
+        run_id (str): ``YYYYMMDD-HHMMSS-<config>-<4 hex>``, UTC.
+        benchmark (str): Benchmark name, or :data:`DRAFT`.
+        config (ConfigRef): The agent config, see :class:`ConfigRef`.
+        environment_version (str): From :meth:`~probelauf.adapters.Environment.version`.
+        k (int): Repeats per scenario.
+        started_at (datetime): Start time, UTC.
+        finished_at (datetime | None): End time, ``None`` while running or after a crash.
+        interrupted (bool): The run was stopped early, e.g. by Ctrl-C.
+        probelauf_version (str): Version of Probelauf that ran it.
+        extractor_model (str | None): Fact extraction model, if any (task 10).
+    """
+
+    run_id: str
+    benchmark: str
+    config: ConfigRef
+    environment_version: str
+    k: int = Field(ge=1)
+    started_at: AwareDatetime
+    finished_at: AwareDatetime | None = None
+    interrupted: bool = False
+    probelauf_version: str
+    extractor_model: str | None = None
+
+    @property
+    def complete(self) -> bool:
+        """bool: The run finished without being interrupted."""
+        return self.finished_at is not None and not self.interrupted
+
+
+class Check(_Model):
+    """One grading check of one result.
+
+    Attributes:
+        name (str): Check name, e.g. ``"tools_forbidden"``.
+        passed (bool): Whether the check passed.
+        detail (str | None): Why it failed, or what was compared.
+    """
+
+    name: str
+    passed: bool
+    detail: str | None = None
+
+
+class Result(_Model):
+    """The outcome of one scenario repeat, one line of ``results.jsonl``.
+
+    Attributes:
+        scenario_id (str): :attr:`~probelauf.scenario.Scenario.id`.
+        scenario_version (int): :attr:`~probelauf.scenario.Scenario.version`.
+        repeat (int): 1-based repeat number.
+        status (Status): See :data:`Status`.
+        checks (list[Check]): Every :class:`Check`, empty for errors.
+        error (str | None): Error message for ``env_error`` and ``harness_error``.
+        duration_s (float): Wall time of the repeat in seconds.
+    """
+
+    scenario_id: str
+    scenario_version: int
+    repeat: int = Field(ge=1)
+    status: Status
+    checks: list[Check] = []
+    error: str | None = None
+    duration_s: float = Field(ge=0)
+
+
+class Transcript(_Model):
+    """Everything that happened in one scenario repeat, for debugging and review.
+
+    Attributes:
+        scenario_id (str): :attr:`~probelauf.scenario.Scenario.id`.
+        repeat (int): 1-based repeat number.
+        opening_message (str): The message sent to the agent.
+        reply (str | None): The agent's reply, ``None`` if it failed.
+        tool_calls (list[dict[str, Any]]): Every :class:`~probelauf.adapters.ToolCall` as
+            a dict.
+        snapshot_before (Snapshot | None): State after reset.
+        snapshot_after (Snapshot | None): State after the agent's turn.
+    """
+
+    scenario_id: str
+    repeat: int = Field(ge=1)
+    opening_message: str
+    reply: str | None = None
+    tool_calls: list[dict[str, Any]] = []
+    snapshot_before: Snapshot | None = None
+    snapshot_after: Snapshot | None = None
+
+    @staticmethod
+    def tool_calls_from(calls: list[ToolCall]) -> list[dict[str, Any]]:
+        """Convert tool calls for :attr:`tool_calls`.
+
+        Args:
+            calls (list[ToolCall]): From :attr:`~probelauf.adapters.AgentTurn.tool_calls`.
+
+        Returns:
+            list[dict[str, Any]]: One dict per call.
+        """
+        return [asdict(c) for c in calls]
+
+
+@dataclass(frozen=True)
+class Run:
+    """A run loaded from disk.
+
+    Attributes:
+        info (RunInfo): The run's metadata.
+        results (list[Result]): Every :class:`Result`, in write order.
+        path (Path): The run directory.
+    """
+
+    info: RunInfo
+    results: list[Result]
+    path: Path
+
+
+class RunWriter:
+    """Create a run directory and record results as they come in.
+
+    Use it as a context manager: leaving the block closes the run, and a
+    :exc:`KeyboardInterrupt` inside it marks the run as interrupted. Results already written
+    stay on disk either way.
+
+    Attributes:
+        info (RunInfo): The run's current metadata.
+        path (Path): The run directory.
+    """
+
+    def __init__(
+        self,
+        project: Project,
+        benchmark: str,
+        config: AgentConfig,
+        environment_version: str,
+        k: int,
+        extractor_model: str | None = None,
+    ) -> None:
+        """Create ``.probelauf/runs/<run-id>/`` and write ``run.json``.
+
+        Args:
+            project (Project): Provides :attr:`~probelauf.config.Project.runs_dir`.
+            benchmark (str): Benchmark name, or :data:`DRAFT`.
+            config (AgentConfig): From :func:`~probelauf.config.load_agent_config`.
+            environment_version (str): From :meth:`~probelauf.adapters.Environment.version`.
+            k (int): Repeats per scenario.
+            extractor_model (str | None): Fact extraction model, if any.
+        """
+        started_at = datetime.now(UTC)
+        run_id = f"{started_at:%Y%m%d-%H%M%S}-{config.name}-{secrets.token_hex(2)}"
+        self.path = project.runs_dir / run_id
+        (self.path / "transcripts").mkdir(parents=True)
+        self.info = RunInfo(
+            run_id=run_id,
+            benchmark=benchmark,
+            config=ConfigRef(name=config.name, sha256=config.sha256),
+            environment_version=environment_version,
+            k=k,
+            started_at=started_at,
+            probelauf_version=_package_version("probelauf"),
+            extractor_model=extractor_model,
+        )
+        self._write_info()
+        self._closed = False
+
+    @property
+    def run_id(self) -> str:
+        """str: The run id, also the directory name."""
+        return self.info.run_id
+
+    def write(self, result: Result, transcript: Transcript | None = None) -> None:
+        """Append a result to ``results.jsonl`` and save its transcript.
+
+        Args:
+            result (Result): The outcome.
+            transcript (Transcript | None): What happened, saved as
+                ``transcripts/<scenario-id>-<repeat>.json``.
+
+        Raises:
+            StoreError: The run is already closed.
+        """
+        if self._closed:
+            raise StoreError(f"run {self.run_id} is closed")
+        with (self.path / "results.jsonl").open("a", encoding="utf-8") as f:
+            f.write(result.model_dump_json() + "\n")
+        if transcript is not None:
+            name = f"{transcript.scenario_id}-{transcript.repeat}.json"
+            (self.path / "transcripts" / name).write_text(
+                transcript.model_dump_json(indent=2) + "\n", encoding="utf-8"
+            )
+
+    def close(self, interrupted: bool = False) -> RunInfo:
+        """Record the end time. Calling it again does nothing.
+
+        Args:
+            interrupted (bool): The run was stopped early.
+
+        Returns:
+            RunInfo: The final metadata.
+        """
+        if not self._closed:
+            self.info = self.info.model_copy(
+                update={"finished_at": datetime.now(UTC), "interrupted": interrupted}
+            )
+            self._write_info()
+            self._closed = True
+        return self.info
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        self.close(interrupted=exc_type is not None and issubclass(exc_type, KeyboardInterrupt))
+
+    def _write_info(self) -> None:
+        """Replace ``run.json`` atomically."""
+        tmp = self.path / "run.json.tmp"
+        tmp.write_text(self.info.model_dump_json(indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp, self.path / "run.json")
+
+
+def load_run(project: Project, run_id: str) -> Run:
+    """Load a run's metadata and results.
+
+    Args:
+        project (Project): Provides :attr:`~probelauf.config.Project.runs_dir`.
+        run_id (str): The run id.
+
+    Returns:
+        Run: The :class:`Run`.
+
+    Raises:
+        StoreError: The run doesn't exist or its files are invalid.
+    """
+    _check_name(run_id, "run id")
+    path = project.runs_dir / run_id
+    if not (path / "run.json").is_file():
+        raise StoreError(f"run {run_id!r} not found in {project.runs_dir}")
+    info = _read_model(RunInfo, path / "run.json")
+    results: list[Result] = []
+    results_file = path / "results.jsonl"
+    if results_file.is_file():
+        for n, line in enumerate(results_file.read_text(encoding="utf-8").splitlines(), 1):
+            if not line.strip():
+                continue
+            try:
+                results.append(Result.model_validate_json(line))
+            except ValidationError as e:
+                raise StoreError(f"{results_file}:{n}: {e}") from e
+    return Run(info=info, results=results, path=path)
+
+
+def load_transcript(project: Project, run_id: str, scenario_id: str, repeat: int) -> Transcript:
+    """Load one transcript of a run.
+
+    Args:
+        project (Project): Provides :attr:`~probelauf.config.Project.runs_dir`.
+        run_id (str): The run id.
+        scenario_id (str): The scenario id.
+        repeat (int): 1-based repeat number.
+
+    Returns:
+        Transcript: The :class:`Transcript`.
+
+    Raises:
+        StoreError: The transcript doesn't exist or is invalid.
+    """
+    _check_name(run_id, "run id")
+    path = project.runs_dir / run_id / "transcripts" / f"{scenario_id}-{repeat}.json"
+    if not path.is_file():
+        raise StoreError(f"no transcript for {scenario_id} #{repeat} in run {run_id!r}")
+    return _read_model(Transcript, path)
+
+
+def list_runs(project: Project) -> list[RunInfo]:
+    """Return the metadata of all runs, oldest first.
+
+    Run directories without a readable ``run.json`` are skipped.
+
+    Args:
+        project (Project): Provides :attr:`~probelauf.config.Project.runs_dir`.
+
+    Returns:
+        list[RunInfo]: Sorted by start time, then run id.
+    """
+    if not project.runs_dir.is_dir():
+        return []
+    infos: list[RunInfo] = []
+    for path in project.runs_dir.iterdir():
+        try:
+            infos.append(_read_model(RunInfo, path / "run.json"))
+        except StoreError:
+            continue
+    return sorted(infos, key=lambda i: (i.started_at, i.run_id))
+
+
+def latest_run(project: Project, config: str, benchmark: str) -> RunInfo | None:
+    """Return the newest complete run of a config on a benchmark.
+
+    Runs that are still going, crashed or were interrupted are skipped, so a partial run
+    never becomes a baseline.
+
+    Args:
+        project (Project): Provides :attr:`~probelauf.config.Project.runs_dir`.
+        config (str): Agent config name.
+        benchmark (str): Benchmark name, or :data:`DRAFT`.
+
+    Returns:
+        RunInfo | None: The newest matching :class:`RunInfo`, or ``None``.
+    """
+    matching = [
+        i
+        for i in list_runs(project)
+        if i.config.name == config and i.benchmark == benchmark and i.complete
+    ]
+    return matching[-1] if matching else None
+
+
+# --- helpers ---------------------------------------------------------------------------
+
+
+def _check_name(name: str, what: str) -> None:
+    if not _NAME.match(name):
+        raise StoreError(f"invalid {what} {name!r}")
+
+
+def _read_model[M: BaseModel](model: type[M], path: Path) -> M:
+    try:
+        return model.model_validate_json(path.read_text(encoding="utf-8"))
+    except (OSError, ValidationError, json.JSONDecodeError) as e:
+        raise StoreError(f"{path}: {e}") from e

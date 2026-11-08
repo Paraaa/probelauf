@@ -98,6 +98,16 @@ class Project:
     scenarios_dir: Path
     configs_dir: Path
 
+    @property
+    def benchmarks_dir(self) -> Path:
+        """Path: ``.probelauf/benchmarks/``, the released benchmark manifests."""
+        return self.root / "benchmarks"
+
+    @property
+    def runs_dir(self) -> Path:
+        """Path: ``.probelauf/runs/``, the run results (gitignored)."""
+        return self.root / "runs"
+
     def make_environment(self) -> Environment:
         """Call the environment factory.
 
