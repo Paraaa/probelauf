@@ -1,0 +1,59 @@
+# Tasks — Core v0.1
+
+Implementation plan for [CONCEPT-CORE.md](../concept/CONCEPT-CORE.md). Work through the tasks in order; each one lists its dependencies.
+
+## Order
+
+| # | Task | Depends on | Status |
+|---|---|---|---|
+| 01 | [Project setup](01-project-setup.md) | – | done |
+| 02 | [Scenario model](02-scenario-model.md) | 01 | todo |
+| 03 | [Adapter protocols and wiring](03-adapter-protocols.md) | 02 | todo |
+| 04 | [Invoicing MCP server](04-invoicing-mcp-server.md) | 01 | todo |
+| 05 | [Invoicing agent](05-invoicing-agent.md) | 04 | todo |
+| 06 | [Invoicing adapters](06-invoicing-adapters.md) | 03, 05 | todo |
+| 07 | [Store and releases](07-store-and-releases.md) | 02 | todo |
+| 08 | [Runner](08-runner.md) | 03, 07 | todo |
+| 09 | [Hard-check grading](09-grading-hard-checks.md) | 08 | todo |
+| 10 | [Fact extraction](10-fact-extraction.md) | 09 | todo |
+| 11 | [Compare and gate](11-compare-and-gate.md) | 09 | todo |
+| 12 | [CLI](12-cli.md) | 07, 08, 11 | todo |
+| 13 | [Invoicing scenarios and first benchmark](13-invoicing-scenarios.md) | 06, 10, 12 | todo |
+
+```
+01 ─┬─ 02 ─┬─ 03 ─────────┬─ 06 ─┐
+    │      └─ 07 ─┐       │      │
+    └─ 04 ─ 05 ───┼───────┘      │
+                  └─ 08 ─ 09 ─┬─ 10 ─┐
+                              └─ 11 ─┴─ 12 ─ 13
+```
+
+Tasks 01–08 produce a runnable `reset → agent → snapshot` loop on the invoicing example as early as possible. You'll see real agent behaviour before the evaluation side is polished.
+
+Task 13 is the end-to-end acceptance test for the whole core: a deliberately worse config must be caught by the gate.
+
+## Decisions
+
+Agreed while planning (2026-11-08):
+
+- **Examples.** Each system under test lives in `examples/<name>/` as its own uv workspace member with its own README. Invoicing comes first; ticketing and medical advisory come later.
+- **Example stack.** FastMCP (official `mcp` SDK) + SQLite, served over streamable HTTP on localhost.
+- **Environment control.** The server runs for the whole run. `reset()` clears and seeds the DB in place. The clock comes from a `_probelauf_clock` table, and side effects go to an `outbox` table. `snapshot()` reads the tables directly.
+- **Agent.** The OpenAI Python SDK with a configurable `base_url` (works with OpenAI, Ollama, vLLM and LM Studio) and a hand-written tool loop over a local MCP client. The agent adapter reports tool calls.
+- **Fact extraction.** A separate extractor model config. The JSON schema is derived from `expected.answer_facts`, and the extractor never sees the expected values. Comparison happens in code.
+- **Storage.** Files only. Scenarios are YAML. A release manifest lists `(id, version, sha256)` plus an informational `released_against_environment`. Run results go to `.probelauf/runs/`.
+- **Three axes per run.** Benchmark version, agent config (name + hash) and environment version are recorded independently. `compare` requires the same benchmark only and reports which other axis changed.
+- **Wiring.** `probelauf.toml` references adapter factories as `module:function`. Configs are opaque YAML files passed to `make_agent(config)`.
+- **Layout.** Flat modules in `src/probelauf/` with a public API in `__init__.py`. Typer, pytest and ruff. The core is synchronous and runs sequentially.
+- **Gate exit codes.** `0` pass, `1` review, `2` block, `3` invalid comparison.
+
+Defaults chosen during task writing (open to change):
+
+- `steps` = number of tool calls, so it's independent of the agent's internals.
+- Snapshots exclude volatile fields; the environment adapter handles this, so there are no diff-ignore rules in the core.
+- Result statuses: `pass`, `fail`, `env_error`, `harness_error`. Errors never count as agent failures.
+- The frozen clock reaches the agent via a `get_current_date` tool on the server, not via the agent's prompt.
+
+## Deferred
+
+CI integration, multi-turn user simulator, parallel runs, mock and replay environments, environment version pinning, noise band, rubrics, categories, trace-based drafting, optimizer, and the ticketing and medical examples.

@@ -1,0 +1,3 @@
+- Im concept.md ganz einfach definieren
+  - Was braucht man?
+  - Was muss man implementieren?
