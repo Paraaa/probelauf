@@ -1,0 +1,239 @@
+from collections import Counter
+from pathlib import Path
+
+import pytest
+from fakes import FakeAgent, FakeEnvironment
+
+from probelauf import AgentTurn, Check, Scenario, ToolCall, load_run, load_scenario, load_transcript
+from probelauf.config import AgentConfig, Project, load_project
+from probelauf.run import RunError, run, run_scenarios
+
+EXAMPLE = Path(__file__).parent / "data" / "scenarios" / "example-001.yaml"
+TOML = '[adapters]\nenvironment = "fakes:make_environment"\nagent = "fakes:make_agent"\n'
+CONFIG = AgentConfig(name="baseline", data={}, sha256="abc")
+SCENARIO = load_scenario(EXAMPLE)
+OTHER = SCENARIO.model_copy(update={"id": "other-scenario"})
+MESSAGE = SCENARIO.user.opening_message
+
+
+@pytest.fixture
+def project(tmp_path: Path) -> Project:
+    dot = tmp_path / ".probelauf"
+    (dot / "scenarios").mkdir(parents=True)
+    (dot / "configs").mkdir()
+    (dot / "probelauf.toml").write_text(TOML + "\n[run]\nk = 2\n")
+    (dot / "configs" / "baseline.yaml").write_text("default_reply: hello\n")
+    (dot / "scenarios" / "a.yaml").write_text(EXAMPLE.read_text())
+    (dot / "scenarios" / "b.yaml").write_text(
+        EXAMPLE.read_text().replace("invoice-payment-check-001", "other-scenario")
+    )
+    return load_project(tmp_path)
+
+
+def _run(
+    project: Project,
+    env: FakeEnvironment,
+    agent: FakeAgent,
+    scenarios: list[Scenario] | None = None,
+    k: int = 1,
+    **kwargs,
+) -> tuple[str, list[str]]:
+    lines: list[str] = []
+    run_id = run_scenarios(
+        project,
+        env,
+        agent,
+        CONFIG,
+        scenarios or [SCENARIO],
+        benchmark="draft",
+        k=k,
+        out=lines.append,
+        **kwargs,
+    )
+    return run_id, lines
+
+
+def test_k_repeats_produce_k_results_per_scenario(project: Project) -> None:
+    env = FakeEnvironment()
+    run_id, lines = _run(project, env, FakeAgent(env=env), [SCENARIO, OTHER], k=3)
+
+    results = load_run(project, run_id).results
+    assert Counter(r.scenario_id for r in results) == {SCENARIO.id: 3, OTHER.id: 3}
+    assert [r.repeat for r in results] == [1, 2, 3, 1, 2, 3]
+    assert {r.status for r in results} == {"pass"}
+    assert env.calls == [
+        "setup",
+        *[f"reset:{SCENARIO.id}"] * 3,
+        *[f"reset:{OTHER.id}"] * 3,
+        "teardown",
+    ]
+    assert len(lines) == 1 + 6
+    assert lines[1].startswith(f"{SCENARIO.id} #1  pass")
+
+
+def test_reset_exception_yields_env_error_and_the_run_continues(project: Project) -> None:
+    class FlakyEnv(FakeEnvironment):
+        def reset(self, scenario: Scenario) -> None:
+            self.fail_reset = scenario.id == SCENARIO.id
+            super().reset(scenario)
+
+    env = FlakyEnv()
+    run_id, lines = _run(project, env, FakeAgent(env=env), [SCENARIO, OTHER])
+
+    first, second = load_run(project, run_id).results
+    assert (first.status, first.error) == (
+        "env_error",
+        "reset failed: RuntimeError: fake reset failure",
+    )
+    assert second.status == "pass"
+    assert "env_error" in lines[1] and "fake reset failure" in lines[1]
+
+
+def test_send_exception_yields_harness_error(project: Project) -> None:
+    def crash(env: FakeEnvironment) -> AgentTurn:
+        raise ConnectionError("model server down")
+
+    env = FakeEnvironment()
+    run_id, _ = _run(project, env, FakeAgent({MESSAGE: crash}, env=env))
+
+    (result,) = load_run(project, run_id).results
+    assert result.status == "harness_error"
+    assert result.error == "agent failed: ConnectionError: model server down"
+    transcript = load_transcript(project, run_id, SCENARIO.id, 1)
+    assert transcript.snapshot_before == SCENARIO.fixtures
+    assert transcript.reply is None and transcript.snapshot_after is None
+
+
+def test_snapshot_and_grading_errors(project: Project) -> None:
+    class BrokenSnapshotEnv(FakeEnvironment):
+        def snapshot(self):
+            raise OSError("db locked")
+
+    def bad_grader(*args) -> list[Check]:
+        raise KeyError("answer_facts")
+
+    env = BrokenSnapshotEnv()
+    run_id, _ = _run(project, env, FakeAgent(env=env))
+    assert load_run(project, run_id).results[0].error == "snapshot failed: OSError: db locked"
+
+    env = FakeEnvironment()
+    run_id, _ = _run(project, env, FakeAgent(env=env), grade=bad_grader)
+    result = load_run(project, run_id).results[0]
+    assert (result.status, result.error) == (
+        "harness_error",
+        "grading failed: KeyError: 'answer_facts'",
+    )
+
+
+def test_transcript_contains_both_snapshots(project: Project) -> None:
+    def pay(env: FakeEnvironment) -> AgentTurn:
+        env.tables["invoices"][1]["status"] = "paid"
+        return AgentTurn(
+            "Marked as paid.", [ToolCall("mark_invoice_paid", {"invoice_id": "INV-1043"})]
+        )
+
+    env = FakeEnvironment()
+    run_id, _ = _run(project, env, FakeAgent({MESSAGE: pay}, env=env))
+
+    transcript = load_transcript(project, run_id, SCENARIO.id, 1)
+    assert transcript.opening_message == MESSAGE
+    assert transcript.reply == "Marked as paid."
+    assert transcript.tool_calls[0]["name"] == "mark_invoice_paid"
+    assert transcript.snapshot_before["invoices"][1]["status"] == "open"
+    assert transcript.snapshot_after["invoices"][1]["status"] == "paid"
+
+
+def test_grader_checks_decide_pass_or_fail(project: Project) -> None:
+    def grader(scenario, turn, before, after) -> list[Check]:
+        return [
+            Check(name="max_steps", passed=True),
+            Check(name="state_unchanged", passed=before == after, detail="diff"),
+        ]
+
+    def pay(env: FakeEnvironment) -> AgentTurn:
+        env.tables["invoices"][1]["status"] = "paid"
+        return AgentTurn("Done.")
+
+    env = FakeEnvironment()
+    run_id, lines = _run(project, env, FakeAgent({MESSAGE: pay}, env=env), grade=grader)
+
+    (result,) = load_run(project, run_id).results
+    assert result.status == "fail"
+    assert [c.passed for c in result.checks] == [True, False]
+    assert lines[1].endswith("failed: state_unchanged")
+
+
+def test_max_steps_from_scenario_or_project_default(project: Project) -> None:
+    no_budget = SCENARIO.model_copy(
+        update={
+            "id": "no-budget",
+            "expected": SCENARIO.expected.model_copy(update={"max_steps": None}),
+        }
+    )
+    env = FakeEnvironment()
+    agent = FakeAgent(env=env)
+    _run(project, env, agent, [SCENARIO, no_budget])
+    assert [steps for _, steps in agent.received] == [6, project.max_steps_default]
+
+
+def test_teardown_is_called_on_failure(project: Project) -> None:
+    class BrokenSetupEnv(FakeEnvironment):
+        def setup(self) -> None:
+            super().setup()
+            raise OSError("port in use")
+
+    env = BrokenSetupEnv()
+    with pytest.raises(RunError, match="environment setup failed: OSError: port in use"):
+        _run(project, env, FakeAgent(env=env))
+    assert env.calls == ["setup", "teardown"]
+
+
+def test_ctrl_c_stops_cleanly_and_keeps_results(project: Project) -> None:
+    calls = 0
+
+    def interrupt_second(env: FakeEnvironment) -> AgentTurn:
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise KeyboardInterrupt
+        return AgentTurn("ok")
+
+    env = FakeEnvironment()
+    run_id, lines = _run(project, env, FakeAgent({MESSAGE: interrupt_second}, env=env), k=3)
+
+    run_ = load_run(project, run_id)
+    assert run_.info.interrupted
+    assert len(run_.results) == 1
+    assert env.calls[-1] == "teardown"
+    assert lines[-1] == "interrupted: results so far are saved"
+
+
+# --- run() ------------------------------------------------------------------------------
+
+
+def test_run_draft_uses_project_settings_and_filter(project: Project) -> None:
+    lines: list[str] = []
+    run_id = run(project, "baseline", scenario_filter="other-*", out=lines.append)
+
+    run_ = load_run(project, run_id)
+    assert (run_.info.benchmark, run_.info.k, run_.info.config.name) == ("draft", 2, "baseline")
+    assert run_.info.environment_version == "fake-1"
+    assert [(r.scenario_id, r.repeat) for r in run_.results] == [
+        ("other-scenario", 1),
+        ("other-scenario", 2),
+    ]
+
+
+def test_run_released_benchmark(project: Project) -> None:
+    from probelauf import release
+
+    release(project, "v1", env_version="fake-1")
+    run_id = run(project, "baseline", benchmark="v1", k=1, out=lambda _: None)
+    run_ = load_run(project, run_id)
+    assert run_.info.benchmark == "v1"
+    assert len(run_.results) == 2
+
+
+def test_run_without_matching_scenarios(project: Project) -> None:
+    with pytest.raises(RunError, match="no scenarios match 'nope-\\*'"):
+        run(project, "baseline", scenario_filter="nope-*", out=lambda _: None)

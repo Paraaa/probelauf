@@ -17,7 +17,7 @@
   - dev group: `pytest`, `ruff`
   - `[tool.uv.workspace] members = ["examples/*"]`
   - ruff config with line length 100 and rules `E,F,I,UP,B`
-- `.gitignore`: add `.probelauf/runs/` and `.env`.
+- `.gitignore`: add `**/.probelauf/runs/` and `.env`.
 - `.env.example` with documented variables:
   ```
   # Agent under test (example agents)

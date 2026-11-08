@@ -13,4 +13,4 @@ wheels/
 .env
 
 # Probelauf run results
-.probelauf/runs/
+**/.probelauf/runs/

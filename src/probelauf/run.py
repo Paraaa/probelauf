@@ -1,0 +1,245 @@
+"""The runner: execute scenarios k times against an agent config and record everything.
+
+Per scenario and repeat::
+
+    env.reset(scenario)          exception → env_error
+    before = env.snapshot()      exception → env_error
+    turn = agent.send(...)       exception → harness_error
+    after = env.snapshot()       exception → env_error
+    checks = grade(...)          exception → harness_error
+
+Errors are recorded and the run continues with the next repeat.
+"""
+
+import fnmatch
+import time
+from collections.abc import Callable
+
+from probelauf.adapters import AgentTurn, AgentUnderTest, Environment, Snapshot
+from probelauf.config import AgentConfig, Project, load_agent_config
+from probelauf.scenario import Scenario, load_scenarios
+from probelauf.store import DRAFT, Check, Result, RunWriter, Status, Transcript, load_benchmark
+
+type Grader = Callable[[Scenario, AgentTurn, Snapshot, Snapshot], list[Check]]
+"""Grades one repeat: ``(scenario, turn, before, after) -> checks``."""
+
+type Output = Callable[[str], None]
+"""Receives one progress line at a time."""
+
+
+class RunError(RuntimeError):
+    """A run couldn't start: no matching scenarios, or the environment failed to set up."""
+
+
+def no_checks(
+    scenario: Scenario, turn: AgentTurn, before: Snapshot, after: Snapshot
+) -> list[Check]:
+    """Placeholder :data:`Grader` until hard-check grading exists (task 09).
+
+    Args:
+        scenario (Scenario): Unused.
+        turn (AgentTurn): Unused.
+        before (Snapshot): Unused.
+        after (Snapshot): Unused.
+
+    Returns:
+        list[Check]: Always empty, so every repeat without errors passes.
+    """
+    return []
+
+
+def run(
+    project: Project,
+    config_name: str,
+    benchmark: str | None = None,
+    k: int | None = None,
+    scenario_filter: str | None = None,
+    *,
+    grade: Grader = no_checks,
+    out: Output = print,
+) -> str:
+    """Run a benchmark, or the current scenarios, with one agent config.
+
+    Args:
+        project (Project): From :func:`~probelauf.config.load_project`.
+        config_name (str): Agent config in :attr:`~probelauf.config.Project.configs_dir`.
+        benchmark (str | None): Released benchmark name. ``None`` runs the current
+            scenarios as a :data:`~probelauf.store.DRAFT` run.
+        k (int | None): Repeats per scenario, defaults to
+            :attr:`~probelauf.config.Project.k`.
+        scenario_filter (str | None): Glob on the scenario id, e.g. ``"invoice-*"``.
+        grade (Grader): Grades each repeat, see :data:`Grader`.
+        out (Output): Receives the progress lines.
+
+    Returns:
+        str: The run id, see :class:`~probelauf.store.RunWriter`.
+
+    Raises:
+        ConfigError: The config or an adapter factory is invalid.
+        ScenarioError: A scenario file is invalid (draft runs).
+        StoreError: The benchmark doesn't exist or doesn't match its scenarios.
+        RunError: No scenario matches ``scenario_filter``, or the environment setup failed.
+    """
+    config = load_agent_config(project, config_name)
+    if benchmark is None:
+        scenarios = load_scenarios(project.scenarios_dir)
+    else:
+        scenarios = load_benchmark(project, benchmark)
+    if scenario_filter is not None:
+        scenarios = [s for s in scenarios if fnmatch.fnmatchcase(s.id, scenario_filter)]
+    if not scenarios:
+        raise RunError(
+            f"no scenarios match {scenario_filter!r}" if scenario_filter else "no scenarios"
+        )
+
+    return run_scenarios(
+        project,
+        project.make_environment(),
+        project.make_agent(config),
+        config,
+        scenarios,
+        benchmark=benchmark or DRAFT,
+        k=k or project.k,
+        grade=grade,
+        out=out,
+    )
+
+
+def run_scenarios(
+    project: Project,
+    env: Environment,
+    agent: AgentUnderTest,
+    config: AgentConfig,
+    scenarios: list[Scenario],
+    *,
+    benchmark: str,
+    k: int,
+    grade: Grader = no_checks,
+    out: Output = print,
+) -> str:
+    """Run the given scenarios k times with ready-made adapters.
+
+    :func:`run` loads everything and calls this. ``env.teardown()`` is always called once
+    ``env.setup()`` has started, also on errors and Ctrl-C. Ctrl-C stops the run cleanly:
+    results written so far stay, and ``run.json`` gets ``"interrupted": true``.
+
+    Args:
+        project (Project): Provides :attr:`~probelauf.config.Project.runs_dir` and
+            :attr:`~probelauf.config.Project.max_steps_default`.
+        env (Environment): The system under test.
+        agent (AgentUnderTest): The agent, built from ``config``.
+        config (AgentConfig): Recorded in ``run.json``.
+        scenarios (list[Scenario]): What to run, in order.
+        benchmark (str): Benchmark name, or :data:`~probelauf.store.DRAFT`.
+        k (int): Repeats per scenario.
+        grade (Grader): Grades each repeat.
+        out (Output): Receives the progress lines.
+
+    Returns:
+        str: The run id.
+
+    Raises:
+        RunError: ``env.setup()`` failed.
+    """
+    width = max(len(s.id) for s in scenarios)
+    try:
+        try:
+            env.setup()
+        except Exception as e:
+            raise RunError(f"environment setup failed: {_describe(e)}") from e
+
+        with RunWriter(project, benchmark, config, env.version(), k) as writer:
+            out(f"run {writer.run_id}: {len(scenarios)} scenario(s) × {k}, config {config.name}")
+            try:
+                for scenario in scenarios:
+                    max_steps = scenario.expected.max_steps or project.max_steps_default
+                    for repeat in range(1, k + 1):
+                        result, transcript = _run_once(
+                            env, agent, scenario, repeat, max_steps, grade
+                        )
+                        writer.write(result, transcript)
+                        out(_progress_line(result, width))
+            except KeyboardInterrupt:
+                writer.close(interrupted=True)
+                out("interrupted: results so far are saved")
+        return writer.run_id
+    finally:
+        try:
+            env.teardown()
+        except Exception as e:
+            out(f"warning: environment teardown failed: {_describe(e)}")
+
+
+def _run_once(
+    env: Environment,
+    agent: AgentUnderTest,
+    scenario: Scenario,
+    repeat: int,
+    max_steps: int,
+    grade: Grader,
+) -> tuple[Result, Transcript]:
+    """Run one repeat. Every exception becomes an error result."""
+    start = time.monotonic()
+    transcript = Transcript(
+        scenario_id=scenario.id, repeat=repeat, opening_message=scenario.user.opening_message
+    )
+
+    def finish(status: Status, checks: list[Check] | None = None, error: str | None = None):
+        result = Result(
+            scenario_id=scenario.id,
+            scenario_version=scenario.version,
+            repeat=repeat,
+            status=status,
+            checks=checks or [],
+            error=error,
+            duration_s=round(time.monotonic() - start, 3),
+        )
+        return result, transcript
+
+    try:
+        env.reset(scenario)
+    except Exception as e:
+        return finish("env_error", error=f"reset failed: {_describe(e)}")
+    try:
+        before = env.snapshot()
+    except Exception as e:
+        return finish("env_error", error=f"snapshot failed: {_describe(e)}")
+    transcript = transcript.model_copy(update={"snapshot_before": before})
+
+    try:
+        turn = agent.send(scenario.user.opening_message, env.mcp_servers(), max_steps)
+    except Exception as e:
+        return finish("harness_error", error=f"agent failed: {_describe(e)}")
+    transcript = transcript.model_copy(
+        update={"reply": turn.reply, "tool_calls": Transcript.tool_calls_from(turn.tool_calls)}
+    )
+
+    try:
+        after = env.snapshot()
+    except Exception as e:
+        return finish("env_error", error=f"snapshot failed: {_describe(e)}")
+    transcript = transcript.model_copy(update={"snapshot_after": after})
+
+    try:
+        checks = grade(scenario, turn, before, after)
+    except Exception as e:
+        return finish("harness_error", error=f"grading failed: {_describe(e)}")
+    return finish("pass" if all(c.passed for c in checks) else "fail", checks)
+
+
+def _progress_line(result: Result, width: int) -> str:
+    line = (
+        f"{result.scenario_id:<{width}} #{result.repeat}  "
+        f"{result.status:<13} {result.duration_s:.1f}s"
+    )
+    if result.error:
+        line += f"  {result.error}"
+    else:
+        failed = [c.name for c in result.checks if not c.passed]
+        if failed:
+            line += f"  failed: {', '.join(failed)}"
+    return line
+
+
+def _describe(e: BaseException) -> str:
+    return f"{type(e).__name__}: {e}"

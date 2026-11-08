@@ -13,7 +13,7 @@ Implementation plan for [CONCEPT-CORE.md](../concept/CONCEPT-CORE.md). Work thro
 | 05 | [Invoicing agent](05-invoicing-agent.md) | 04 | done |
 | 06 | [Invoicing adapters](06-invoicing-adapters.md) | 03, 05 | done |
 | 07 | [Store and releases](07-store-and-releases.md) | 02 | done |
-| 08 | [Runner](08-runner.md) | 03, 07 | todo |
+| 08 | [Runner](08-runner.md) | 03, 07 | done |
 | 09 | [Hard-check grading](09-grading-hard-checks.md) | 08 | todo |
 | 10 | [Fact extraction](10-fact-extraction.md) | 09 | todo |
 | 11 | [Compare and gate](11-compare-and-gate.md) | 09 | todo |
@@ -55,6 +55,7 @@ Defaults chosen during task writing (open to change):
 - Snapshots exclude volatile fields; the environment adapter handles this, so there are no diff-ignore rules in the core.
 - Result statuses: `pass`, `fail`, `env_error`, `harness_error`. Errors never count as agent failures.
 - `load_benchmark` ignores scenario files that aren't in the release, including broken ones, so a half-written draft doesn't block runs of released benchmarks. Broken files are named only if a released scenario is missing.
+- The runner's loop is the public `run_scenarios(project, env, agent, config, scenarios, ...)`. `run()` only loads the config and scenarios and builds the adapters, so tests pass fakes straight in. Until task 09, the grader returns no checks, so every repeat without errors counts as `pass`.
 - `latest_run` returns only complete runs (finished, not interrupted), so a partial run never becomes a baseline.
 - The frozen clock reaches the agent via a `get_current_date` tool on the server, not via the agent's prompt.
 
