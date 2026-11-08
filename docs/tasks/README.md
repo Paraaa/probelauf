@@ -8,7 +8,7 @@ Implementation plan for [CONCEPT-CORE.md](../concept/CONCEPT-CORE.md). Work thro
 |---|---|---|---|
 | 01 | [Project setup](01-project-setup.md) | – | done |
 | 02 | [Scenario model](02-scenario-model.md) | 01 | done |
-| 03 | [Adapter protocols and wiring](03-adapter-protocols.md) | 02 | todo |
+| 03 | [Adapter protocols and wiring](03-adapter-protocols.md) | 02 | done |
 | 04 | [Invoicing MCP server](04-invoicing-mcp-server.md) | 01 | todo |
 | 05 | [Invoicing agent](05-invoicing-agent.md) | 04 | todo |
 | 06 | [Invoicing adapters](06-invoicing-adapters.md) | 03, 05 | todo |

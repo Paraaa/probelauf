@@ -1,0 +1,188 @@
+from pathlib import Path
+
+import pytest
+from fakes import FakeAgent, FakeEnvironment
+
+from probelauf.adapters import AgentTurn, AgentUnderTest, Environment, ToolCall
+from probelauf.config import ConfigError, import_factory, load_agent_config, load_project
+from probelauf.scenario import load_scenario
+
+EXAMPLE = Path(__file__).parent / "data" / "scenarios" / "example-001.yaml"
+
+PROJECT_TOML = """
+[adapters]
+environment = "fakes:make_environment"
+agent       = "fakes:make_agent"
+
+[run]
+k = 2
+max_steps_default = 7
+"""
+
+
+def _project(tmp_path: Path, toml: str = PROJECT_TOML) -> Path:
+    (tmp_path / "probelauf.toml").write_text(toml)
+    (tmp_path / "configs").mkdir()
+    (tmp_path / "configs" / "baseline.yaml").write_text(
+        "# comment\nmodel: m1\ndefault_reply: hello\n"
+    )
+    return tmp_path
+
+
+# --- protocols and fakes ---------------------------------------------------------------
+
+
+def test_fakes_satisfy_protocols() -> None:
+    assert isinstance(FakeEnvironment(), Environment)
+    assert isinstance(FakeAgent(), AgentUnderTest)
+
+
+def test_non_implementations_fail_protocols() -> None:
+    assert not isinstance(object(), Environment)
+    assert not isinstance(object(), AgentUnderTest)
+
+
+def test_fake_env_reset_seeds_and_isolates() -> None:
+    scenario = load_scenario(EXAMPLE)
+    env = FakeEnvironment()
+    env.reset(scenario)
+    env.tables["invoices"][0]["status"] = "changed"
+    assert scenario.fixtures["invoices"][0]["status"] == "paid"
+    env.reset(scenario)
+    assert env.snapshot() == scenario.fixtures
+    assert env.clock == scenario.clock
+
+
+def test_fake_agent_script_can_mutate_env() -> None:
+    env = FakeEnvironment()
+    env.tables = {"t": [{"id": 1, "v": "a"}]}
+
+    def act(e: FakeEnvironment) -> AgentTurn:
+        e.tables["t"][0]["v"] = "b"
+        return AgentTurn("done", [ToolCall("update", {"id": 1}, {"ok": True})])
+
+    agent = FakeAgent({"do it": act, "hi": AgentTurn("hello")}, env=env)
+    turn = agent.send("do it", env.mcp_servers(), max_steps=5)
+    assert turn.steps == 1 and env.tables["t"][0]["v"] == "b"
+    assert agent.send("hi", [], 5).reply == "hello"
+    assert agent.send("unknown", [], 5).reply == "I don't know."
+    assert agent.received[0] == ("do it", 5)
+
+
+# --- import_factory ----------------------------------------------------------------------
+
+
+def test_import_factory_ok() -> None:
+    assert import_factory("fakes:make_environment")() is not None
+
+
+@pytest.mark.parametrize(
+    ("spec", "match"),
+    [
+        ("fakes.make_environment", "expected 'module:function'"),
+        ("fakes:", "expected 'module:function'"),
+        (":make_environment", "expected 'module:function'"),
+        ("no_such_module_xyz:f", "cannot import module"),
+        ("fakes:missing", "has no attribute"),
+        ("fakes:NOT_CALLABLE", "not callable"),
+    ],
+)
+def test_import_factory_errors(spec: str, match: str) -> None:
+    with pytest.raises(ConfigError, match=match):
+        import_factory(spec)
+
+
+def test_import_factory_uses_project_root(tmp_path: Path) -> None:
+    (tmp_path / "local_adapter_xyz.py").write_text("def make():\n    return 'local'\n")
+    assert import_factory("local_adapter_xyz:make", tmp_path)() == "local"
+
+
+# --- load_project ------------------------------------------------------------------------
+
+
+def test_load_project(tmp_path: Path) -> None:
+    project = load_project(_project(tmp_path))
+    assert project.root == tmp_path.resolve()
+    assert project.k == 2
+    assert project.max_steps_default == 7
+    assert project.scenarios_dir == tmp_path.resolve() / "scenarios"
+    assert project.configs_dir == tmp_path.resolve() / "configs"
+    assert isinstance(project.make_environment(), FakeEnvironment)
+
+
+def test_load_project_from_file_path(tmp_path: Path) -> None:
+    assert load_project(_project(tmp_path) / "probelauf.toml").root == tmp_path.resolve()
+
+
+def test_load_project_defaults(tmp_path: Path) -> None:
+    toml = '[adapters]\nenvironment = "fakes:make_environment"\nagent = "fakes:make_agent"\n'
+    project = load_project(_project(tmp_path, toml))
+    assert project.k == 3 and project.max_steps_default == 10
+
+
+@pytest.mark.parametrize(
+    ("toml", "match"),
+    [
+        ("[adapters]\nenvironment = 'fakes:make_environment'\n", "agent"),
+        ("[adapters\n", "probelauf.toml"),
+        (PROJECT_TOML + "unknown = 1\n", "Extra inputs"),
+        (PROJECT_TOML.replace("k = 2", "k = 0"), "greater than or equal"),
+    ],
+)
+def test_load_project_errors(tmp_path: Path, toml: str, match: str) -> None:
+    with pytest.raises(ConfigError, match=match):
+        load_project(_project(tmp_path, toml))
+
+
+def test_load_project_missing(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="no probelauf.toml"):
+        load_project(tmp_path)
+
+
+def test_make_agent_validates_protocol(tmp_path: Path) -> None:
+    project = load_project(
+        _project(tmp_path, PROJECT_TOML.replace("fakes:make_agent", "fakes:not_an_agent"))
+    )
+    with pytest.raises(ConfigError, match="does not implement AgentUnderTest"):
+        project.make_agent(load_agent_config(project, "baseline"))
+
+
+# --- agent configs -----------------------------------------------------------------------
+
+
+def test_load_agent_config_and_make_agent(tmp_path: Path) -> None:
+    project = load_project(_project(tmp_path))
+    config = load_agent_config(project, "baseline")
+    assert config.name == "baseline"
+    assert config.data == {"model": "m1", "default_reply": "hello"}
+    assert len(config.sha256) == 64
+    agent = project.make_agent(config)
+    assert agent.send("anything", [], 3).reply == "hello"
+
+
+def test_config_hash_ignores_formatting_but_not_values(tmp_path: Path) -> None:
+    project = load_project(_project(tmp_path))
+    base = load_agent_config(project, "baseline").sha256
+    (project.configs_dir / "reordered.yaml").write_text("default_reply: hello\nmodel: m1\n")
+    (project.configs_dir / "changed.yml").write_text("model: m2\ndefault_reply: hello\n")
+    assert load_agent_config(project, "reordered").sha256 == base
+    assert load_agent_config(project, "changed").sha256 != base
+
+
+@pytest.mark.parametrize(
+    ("name", "content", "match"),
+    [
+        ("missing", None, "not found"),
+        ("../etc", None, "invalid config name"),
+        ("listy", "- a\n- b\n", "mapping"),
+        ("broken", "a: [\n", "broken.yaml"),
+    ],
+)
+def test_load_agent_config_errors(
+    tmp_path: Path, name: str, content: str | None, match: str
+) -> None:
+    project = load_project(_project(tmp_path))
+    if content is not None:
+        (project.configs_dir / f"{name}.yaml").write_text(content)
+    with pytest.raises(ConfigError, match=match):
+        load_agent_config(project, name)

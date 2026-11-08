@@ -2,6 +2,14 @@
 
 from importlib.metadata import version as _version
 
+from probelauf.adapters import (
+    AgentTurn,
+    AgentUnderTest,
+    Environment,
+    McpServer,
+    Snapshot,
+    ToolCall,
+)
 from probelauf.scenario import (
     Expected,
     Scenario,
@@ -16,6 +24,12 @@ from probelauf.scenario import (
 __version__ = _version("probelauf")
 
 __all__ = [
+    "AgentTurn",
+    "AgentUnderTest",
+    "Environment",
+    "McpServer",
+    "Snapshot",
+    "ToolCall",
     "Expected",
     "Scenario",
     "ScenarioError",
