@@ -5,7 +5,7 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
-from probelauf.adapters import AgentTurn, McpServer, Snapshot
+from probelauf.adapters import AgentTurn, McpServer, Snapshot, ToolCall
 from probelauf.scenario import Scenario
 
 type ScriptEntry = AgentTurn | Callable[[FakeEnvironment], AgentTurn]
@@ -79,6 +79,7 @@ class FakeAgent:
         env (FakeEnvironment | None): Passed to callable script entries, which may mutate
             ``env.tables``.
         default (str): Reply for messages that aren't in the script.
+        default_tool_calls (list[str]): Tool names the default reply claims to have called.
         received (list[tuple[str, int]]): Every ``(message, max_steps)`` received.
     """
 
@@ -87,6 +88,7 @@ class FakeAgent:
         script: dict[str, ScriptEntry] | None = None,
         env: FakeEnvironment | None = None,
         default: str = "I don't know.",
+        default_tool_calls: list[str] | None = None,
     ) -> None:
         """Create a scripted agent.
 
@@ -94,10 +96,12 @@ class FakeAgent:
             script (dict[str, ScriptEntry] | None): Opening message to :data:`ScriptEntry`.
             env (FakeEnvironment | None): Required if the script has callable entries.
             default (str): Reply for unscripted messages.
+            default_tool_calls (list[str] | None): Tool names added to the default reply.
         """
         self.script = script or {}
         self.env = env
         self.default = default
+        self.default_tool_calls = default_tool_calls or []
         self.received: list[tuple[str, int]] = []
 
     def send(self, message: str, mcp_servers: list[McpServer], max_steps: int) -> AgentTurn:
@@ -117,7 +121,8 @@ class FakeAgent:
         self.received.append((message, max_steps))
         entry = self.script.get(message)
         if entry is None:
-            return AgentTurn(reply=self.default)
+            calls = [ToolCall(name, {}) for name in self.default_tool_calls]
+            return AgentTurn(reply=self.default, tool_calls=calls)
         if callable(entry):
             if self.env is None:
                 raise RuntimeError("callable script entries need an env")
@@ -164,12 +169,16 @@ def make_agent(config: dict[str, Any]) -> FakeAgent:
     """Return a :class:`FakeAgent`. Referenced as ``fakes:make_agent``.
 
     Args:
-        config (dict[str, Any]): Agent config; ``default_reply`` sets the default reply.
+        config (dict[str, Any]): Agent config. ``default_reply`` sets the default reply,
+            ``tool_calls`` (list of tool names) the tool calls it claims.
 
     Returns:
         FakeAgent: An agent with an empty script.
     """
-    return FakeAgent(default=config.get("default_reply", "I don't know."))
+    return FakeAgent(
+        default=config.get("default_reply", "I don't know."),
+        default_tool_calls=config.get("tool_calls"),
+    )
 
 
 def not_an_agent(config: dict[str, Any]) -> object:

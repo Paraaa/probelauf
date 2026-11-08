@@ -21,7 +21,7 @@ Sources of truth:
 
 ## Status
 
-Core v0.1 is in progress. Tasks 01–11 are done (project setup, scenario model, adapter protocols and wiring, invoicing MCP server, agent and adapters, store and releases, runner, hard-check grading, fact extraction, compare and gate). Next is task 12 (CLI). When a task is finished, update its status in `docs/tasks/README.md` and in this section.
+Core v0.1 is in progress. Tasks 01–12 are done (project setup, scenario model, adapter protocols and wiring, invoicing MCP server, agent and adapters, store and releases, runner, hard-check grading, fact extraction, compare and gate, CLI). Next is task 13 (invoicing scenarios and first benchmark), the end-to-end acceptance test. When a task is finished, update its status in `docs/tasks/README.md` and in this section.
 
 ## Layout
 
@@ -47,6 +47,14 @@ uv run pytest                   # all offline tests (core + examples); e2e is de
 uv run pytest -m e2e -s         # end-to-end tests against the real model from .env
 uv run ruff check . && uv run ruff format --check .
 uv run probelauf --help
+
+# inside a project (e.g. cd examples/invoicing)
+uv run probelauf validate
+uv run probelauf run -c baseline [-b v1] [-k 3] [--only 'invoice-*']
+uv run probelauf runs
+uv run probelauf show baseline@draft [SCENARIO]
+uv run probelauf release v1
+uv run probelauf gate baseline@v1 candidate@v1      # exit 0 pass, 1 review, 2 block, 3 invalid
 ```
 
 Local model for e2e tests and manual runs: LM Studio at `http://127.0.0.1:1234/v1` with `google/gemma-4-e4b`. Settings go in `.env` (gitignored; template in `.env.example`). The CLIs load it via python-dotenv.
