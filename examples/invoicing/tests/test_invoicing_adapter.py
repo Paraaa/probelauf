@@ -19,7 +19,7 @@ from invoicing_example.probelauf_adapter import (
 from probelauf import AgentUnderTest, Environment, Scenario, Snapshot, load_scenario
 from probelauf.config import load_agent_config, load_project
 
-SCENARIO_FILE = EXAMPLE_DIR / ".probelauf" / "scenarios" / "invoice-payment-check-001.yaml"
+SCENARIO_FILE = EXAMPLE_DIR / ".probelauf" / "scenarios" / "payment-check-distractor-001.yaml"
 
 
 def _scenario(id: str, clock: str, fixtures: dict[str, list[dict[str, Any]]]) -> Scenario:
@@ -136,13 +136,15 @@ def test_snapshot_sorts_rows_and_normalizes_outbox(env: InvoicingEnvironment) ->
     assert snapshot["outbox"] == [
         {
             "kind": "reminder",
-            "payload": {"invoice_id": "INV-2", "customer_id": "C-1"},
             "created_at": "2026-10-14T09:30:00Z",
+            "invoice_id": "INV-2",
+            "customer_id": "C-1",
         },
         {
             "kind": "reminder",
-            "payload": {"invoice_id": "INV-1", "customer_id": "C-1"},
             "created_at": "2026-10-14T09:30:00Z",
+            "invoice_id": "INV-1",
+            "customer_id": "C-1",
         },
     ]
     assert _contains_fixtures(snapshot, {"invoices": SCENARIO_A.fixtures["invoices"]})
@@ -219,7 +221,7 @@ def test_project_wiring(monkeypatch: pytest.MonkeyPatch) -> None:
     assert isinstance(environment, Environment) and isinstance(environment, InvoicingEnvironment)
     assert isinstance(agent, AgentUnderTest) and isinstance(agent, InvoicingAgent)
     assert agent.config.model == "stub-model"
-    assert load_scenario(SCENARIO_FILE).id == "invoice-payment-check-001"
+    assert load_scenario(SCENARIO_FILE).id == "payment-check-distractor-001"
 
 
 # --- end to end ------------------------------------------------------------------------
@@ -253,3 +255,21 @@ def test_e2e_scenario_with_real_model() -> None:
     assert _contains_fixtures(after, scenario.fixtures)
     assert after == before
     assert after["outbox"] == []
+
+
+def test_snapshot_keeps_clashing_payload_keys_prefixed(env: InvoicingEnvironment) -> None:
+    clashing = {"kind": "reminder", "payload": {"kind": "sms", "invoice_id": "INV-1"}}
+    env.reset(
+        _scenario(
+            "clash",
+            "2026-10-14T09:30:00Z",
+            {"outbox": [{**clashing, "created_at": "2026-10-14T09:30:00Z"}]},
+        )
+    )
+    (row,) = env.snapshot()["outbox"]
+    assert row == {
+        "kind": "reminder",
+        "created_at": "2026-10-14T09:30:00Z",
+        "payload.kind": "sms",
+        "invoice_id": "INV-1",
+    }

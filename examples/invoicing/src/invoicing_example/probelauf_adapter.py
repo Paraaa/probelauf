@@ -146,9 +146,9 @@ class InvoicingEnvironment:
     def snapshot(self) -> Snapshot:
         """Read the domain tables and the outbox.
 
-        Rows are sorted by primary key. ``outbox.id`` is left out and ``outbox.payload`` is
-        decoded from JSON. ``outbox.created_at`` is kept, since it comes from the frozen
-        clock.
+        Rows are sorted by primary key. ``outbox.id`` is left out, and the JSON
+        ``outbox.payload`` is flattened into the row (``invoice_id``, ``customer_id``).
+        ``outbox.created_at`` is kept, since it comes from the frozen clock.
 
         Returns:
             Snapshot: Table name to rows, see :data:`SNAPSHOT_TABLES`.
@@ -280,10 +280,18 @@ def make_agent(config: dict[str, Any]) -> InvoicingAgent:
 
 
 def _snapshot_row(table: str, row: dict[str, Any]) -> dict[str, Any]:
+    """Drop volatile columns; flatten an outbox payload into the row.
+
+    Payload keys become columns, so ``end_state`` predicates can match them directly, e.g.
+    ``where: {kind: reminder, invoice_id: INV-3007}``. A key that clashes with a real column
+    is kept as ``payload.<key>``.
+    """
     for column in VOLATILE_COLUMNS.get(table, ()):
         row.pop(column, None)
     if table == "outbox":
-        row["payload"] = json.loads(row["payload"])
+        payload = json.loads(row.pop("payload"))
+        for key, value in payload.items():
+            row[key if key not in row else f"payload.{key}"] = value
     return row
 
 
