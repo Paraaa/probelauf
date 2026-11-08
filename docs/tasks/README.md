@@ -9,7 +9,7 @@ Implementation plan for [CONCEPT-CORE.md](../concept/CONCEPT-CORE.md). Work thro
 | 01 | [Project setup](01-project-setup.md) | – | done |
 | 02 | [Scenario model](02-scenario-model.md) | 01 | done |
 | 03 | [Adapter protocols and wiring](03-adapter-protocols.md) | 02 | done |
-| 04 | [Invoicing MCP server](04-invoicing-mcp-server.md) | 01 | todo |
+| 04 | [Invoicing MCP server](04-invoicing-mcp-server.md) | 01 | done |
 | 05 | [Invoicing agent](05-invoicing-agent.md) | 04 | todo |
 | 06 | [Invoicing adapters](06-invoicing-adapters.md) | 03, 05 | todo |
 | 07 | [Store and releases](07-store-and-releases.md) | 02 | todo |
@@ -37,7 +37,7 @@ Task 13 is the end-to-end acceptance test for the whole core: a deliberately wor
 Agreed while planning (2026-11-08):
 
 - **Examples.** Each system under test lives in `examples/<name>/` as its own uv workspace member with its own README. Invoicing comes first; ticketing and medical advisory come later.
-- **Example stack.** FastMCP (official `mcp` SDK) + SQLite, served over streamable HTTP on localhost.
+- **Example stack.** `MCPServer` (official `mcp` SDK 2.x; formerly FastMCP) + SQLite, served over streamable HTTP on localhost.
 - **Environment control.** The server runs for the whole run. `reset()` clears and seeds the DB in place. The clock comes from a `_probelauf_clock` table, and side effects go to an `outbox` table. `snapshot()` reads the tables directly.
 - **Agent.** The OpenAI Python SDK with a configurable `base_url` (works with OpenAI, Ollama, vLLM and LM Studio) and a hand-written tool loop over a local MCP client. The agent adapter reports tool calls.
 - **Fact extraction.** A separate extractor model config. The JSON schema is derived from `expected.answer_facts`, and the extractor never sees the expected values. Comparison happens in code.

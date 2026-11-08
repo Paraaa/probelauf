@@ -1,7 +1,5 @@
 """Scenario model: start state + user goal + expected end state."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 from pathlib import Path
@@ -11,7 +9,10 @@ import yaml
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 Scalar = str | int | float | bool | None
+"""A single column value in a :class:`StatePredicate`."""
+
 Fact = bool | int | float | str | list[str] | list[int | float]
+"""A value in :attr:`Expected.answer_facts`."""
 
 _ID_PATTERN = r"^[a-z0-9]+(-[a-z0-9]+)*$"
 
@@ -25,6 +26,14 @@ class _Model(BaseModel):
 
 
 class UserSpec(_Model):
+    """The simulated user's side of a scenario.
+
+    Attributes:
+        opening_message (str): The message sent to the agent via
+            :meth:`~probelauf.adapters.AgentUnderTest.send`.
+        goal (str): What the user wants to achieve. Documentation for scenario authors only.
+    """
+
     opening_message: str = Field(min_length=1)
     goal: str = Field(min_length=1)
 
@@ -34,6 +43,12 @@ class StatePredicate(_Model):
 
     With ``equals``: exactly one row in ``table`` matches ``where`` and has these values.
     With ``absent: true``: no row in ``table`` matches ``where``.
+
+    Attributes:
+        table (str): Table name in the :data:`~probelauf.adapters.Snapshot`.
+        where (dict[str, Scalar]): Column values that select the rows.
+        equals (dict[str, Scalar] | None): Values the single matching row must have.
+        absent (bool): Require that no row matches ``where``.
     """
 
     table: str
@@ -49,6 +64,18 @@ class StatePredicate(_Model):
 
 
 class Expected(_Model):
+    """The expected outcome of a scenario. All set checks must pass.
+
+    Attributes:
+        answer_facts (dict[str, Fact] | None): Facts the final reply must state.
+        state_unchanged (bool): The snapshot after the run must equal the seeded state.
+        end_state (list[StatePredicate] | None): Predicates on the snapshot after the run,
+            see :class:`StatePredicate`. Mutually exclusive with ``state_unchanged``.
+        tools_forbidden (list[str]): Tool names the agent must not call.
+        max_steps (int | None): Maximum number of tool calls, see
+            :attr:`~probelauf.adapters.AgentTurn.steps`.
+    """
+
     answer_facts: dict[str, Fact] | None = None
     state_unchanged: bool = False
     end_state: list[StatePredicate] | None = None
@@ -67,6 +94,18 @@ class Expected(_Model):
 
 
 class Scenario(_Model):
+    """A start state plus a user goal plus the expected end state.
+
+    Attributes:
+        id (str): Stable kebab-case id, unchanged across benchmark versions.
+        version (int): Bumped whenever the scenario's content changes.
+        clock (datetime): Frozen "now" for the run. Must be timezone-aware.
+        user (UserSpec): The user's opening message and goal, see :class:`UserSpec`.
+        fixtures (dict[str, list[dict[str, Any]]]): Table name to rows, seeded by
+            :meth:`~probelauf.adapters.Environment.reset`.
+        expected (Expected): The checks a run must pass, see :class:`Expected`.
+    """
+
     id: str = Field(pattern=_ID_PATTERN)
     version: int = Field(ge=1)
     clock: AwareDatetime
@@ -90,6 +129,17 @@ _Loader.yaml_implicit_resolvers = {
 
 
 def load_scenario(path: str | Path) -> Scenario:
+    """Load and validate one scenario YAML file.
+
+    Args:
+        path (str | Path): The YAML file.
+
+    Returns:
+        Scenario: The validated :class:`Scenario`.
+
+    Raises:
+        ScenarioError: The file can't be read, isn't valid YAML or fails validation.
+    """
     path = Path(path)
     try:
         data = yaml.load(path.read_text(encoding="utf-8"), Loader=_Loader)
@@ -104,7 +154,18 @@ def load_scenario(path: str | Path) -> Scenario:
 
 
 def load_scenarios(directory: str | Path) -> list[Scenario]:
-    """Load all ``*.yaml`` / ``*.yml`` files in ``directory`` (not recursive), sorted by id."""
+    """Load all ``*.yaml`` and ``*.yml`` files in a directory, not recursively.
+
+    Args:
+        directory (str | Path): The scenarios directory.
+
+    Returns:
+        list[Scenario]: The scenarios, sorted by :attr:`Scenario.id`.
+
+    Raises:
+        ScenarioError: ``directory`` isn't a directory, a file is invalid (see
+            :func:`load_scenario`), or two files share an id.
+    """
     directory = Path(directory)
     if not directory.is_dir():
         raise ScenarioError(f"{directory}: not a directory")
@@ -122,10 +183,16 @@ def load_scenarios(directory: str | Path) -> list[Scenario]:
 
 
 def content_hash(scenario: Scenario) -> str:
-    """sha256 over the canonical JSON of the scenario's content.
+    """Hash the scenario's content as canonical JSON.
 
     Comments, key order and formatting in the YAML don't affect it. Fields left at their
     default are excluded, so writing a default explicitly or omitting it hashes the same.
+
+    Args:
+        scenario (Scenario): The scenario to hash.
+
+    Returns:
+        str: Hex-encoded sha256 digest.
     """
     data = scenario.model_dump(mode="json", exclude_defaults=True)
     canonical = json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False)

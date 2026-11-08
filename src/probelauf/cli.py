@@ -12,6 +12,7 @@ app = typer.Typer(
 
 
 def _version_callback(value: bool) -> None:
+    """Print the version and exit when ``--version`` is set."""
     if value:
         typer.echo(f"probelauf {__version__}")
         raise typer.Exit()

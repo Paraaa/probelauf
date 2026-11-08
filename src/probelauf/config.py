@@ -1,7 +1,5 @@
 """Project configuration: ``probelauf.toml``, adapter factories and agent configs."""
 
-from __future__ import annotations
-
 import hashlib
 import importlib
 import json
@@ -48,6 +46,14 @@ class _ProjectFile(BaseModel):
 
 @dataclass(frozen=True)
 class AgentConfig:
+    """An agent config file. Its content is opaque to Probelauf.
+
+    Attributes:
+        name (str): File name without extension, e.g. ``"baseline"``.
+        data (dict[str, Any]): Parsed YAML, passed to the agent factory.
+        sha256 (str): Hash of ``data``, recorded with every run.
+    """
+
     name: str
     data: dict[str, Any]
     sha256: str
@@ -55,6 +61,20 @@ class AgentConfig:
 
 @dataclass(frozen=True)
 class Project:
+    """A loaded ``probelauf.toml``.
+
+    Attributes:
+        root (Path): Directory that contains ``probelauf.toml``.
+        environment_factory (str): ``module:function`` that returns an
+            :class:`~probelauf.adapters.Environment`.
+        agent_factory (str): ``module:function`` that takes a config dict and returns an
+            :class:`~probelauf.adapters.AgentUnderTest`.
+        k (int): Runs per scenario.
+        max_steps_default (int): Step budget for scenarios that don't set ``max_steps``.
+        scenarios_dir (Path): Absolute path of the scenarios directory.
+        configs_dir (Path): Absolute path of the agent configs directory.
+    """
+
     root: Path
     environment_factory: str
     agent_factory: str
@@ -64,6 +84,14 @@ class Project:
     configs_dir: Path
 
     def make_environment(self) -> Environment:
+        """Call the environment factory.
+
+        Returns:
+            Environment: The new :class:`~probelauf.adapters.Environment`.
+
+        Raises:
+            ConfigError: The factory can't be imported or returns a non-implementation.
+        """
         env = import_factory(self.environment_factory, self.root)()
         if not isinstance(env, Environment):
             raise ConfigError(
@@ -73,6 +101,17 @@ class Project:
         return env
 
     def make_agent(self, config: AgentConfig) -> AgentUnderTest:
+        """Call the agent factory with the config's data.
+
+        Args:
+            config (AgentConfig): From :func:`load_agent_config`.
+
+        Returns:
+            AgentUnderTest: The new :class:`~probelauf.adapters.AgentUnderTest`.
+
+        Raises:
+            ConfigError: The factory can't be imported or returns a non-implementation.
+        """
         agent = import_factory(self.agent_factory, self.root)(config.data)
         if not isinstance(agent, AgentUnderTest):
             raise ConfigError(
@@ -83,7 +122,17 @@ class Project:
 
 
 def load_project(path: str | Path = ".") -> Project:
-    """Load ``probelauf.toml`` from a project directory (or the file path itself)."""
+    """Load ``probelauf.toml``.
+
+    Args:
+        path (str | Path): The project directory or the ``probelauf.toml`` file itself.
+
+    Returns:
+        Project: The loaded :class:`Project` with absolute paths.
+
+    Raises:
+        ConfigError: The file is missing, isn't valid TOML or fails validation.
+    """
     path = Path(path).resolve()
     file = path if path.is_file() else path / PROJECT_FILE
     if not file.is_file():
@@ -107,10 +156,19 @@ def load_project(path: str | Path = ".") -> Project:
 
 
 def import_factory(spec: str, root: Path | None = None) -> Callable[..., Any]:
-    """Import ``"package.module:function"``.
+    """Import a factory from a ``"package.module:function"`` spec.
 
-    If ``root`` is given, it is put on ``sys.path`` first, so an adapter module next to
-    ``probelauf.toml`` can be referenced without installing it.
+    Args:
+        spec (str): The ``module:function`` reference.
+        root (Path | None): Put on ``sys.path`` first, so an adapter module next to
+            ``probelauf.toml`` can be referenced without installing it.
+
+    Returns:
+        Callable[..., Any]: The factory.
+
+    Raises:
+        ConfigError: The spec is malformed, the module or attribute is missing, or the
+            attribute isn't callable.
     """
     module_name, sep, attr = spec.partition(":")
     if not sep or not module_name or not attr:
@@ -131,7 +189,18 @@ def import_factory(spec: str, root: Path | None = None) -> Callable[..., Any]:
 
 
 def load_agent_config(project: Project, name: str) -> AgentConfig:
-    """Load ``<configs_dir>/<name>.yaml``. The content is opaque to Probelauf."""
+    """Load ``<configs_dir>/<name>.yaml`` (or ``.yml``).
+
+    Args:
+        project (Project): Provides :attr:`Project.configs_dir`.
+        name (str): Config name without extension.
+
+    Returns:
+        AgentConfig: The parsed :class:`AgentConfig`, with its hash.
+
+    Raises:
+        ConfigError: The name is invalid, the file is missing or isn't a YAML mapping.
+    """
     if not _CONFIG_NAME.match(name):
         raise ConfigError(f"invalid config name {name!r}")
     candidates = [project.configs_dir / f"{name}.yaml", project.configs_dir / f"{name}.yml"]
@@ -150,5 +219,6 @@ def load_agent_config(project: Project, name: str) -> AgentConfig:
 
 
 def _hash(data: dict[str, Any]) -> str:
+    """sha256 over the canonical JSON of ``data``."""
     canonical = json.dumps(data, sort_keys=True, separators=(",", ":"), default=str)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()

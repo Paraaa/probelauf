@@ -8,7 +8,7 @@ Examples integrate only through Probelauf's public API (`from probelauf import .
 
 | Example | Domain | Exercises | Status |
 |---|---|---|---|
-| `invoicing/` | Customers and invoices | Read-only lookups, mutations, captured side effects | planned |
+| `invoicing/` | Customers and invoices | Read-only lookups, mutations, captured side effects | in progress |
 | `ticketing/` | Support tickets | Mutation-heavy, state diffs | later |
 | `medical-advisory/` | Medical advice | Policy-gated answers, refusals, escalation | later |
 
