@@ -233,15 +233,21 @@ def gate(comparison: Comparison) -> Decision:
     if invalid:
         return Decision(3, invalid)
 
-    forbidden = sorted(
-        {
-            r.scenario_id
-            for r in comparison.candidate.results
-            if any(c.name == "tools_forbidden" and not c.passed for c in r.checks)
-        }
-    )
+    forbidden: dict[str, list[tuple[int, str]]] = {}
+    for r in comparison.candidate.results:
+        for c in r.checks:
+            if c.name == "tools_forbidden" and not c.passed:
+                forbidden.setdefault(r.scenario_id, []).append((r.repeat, c.detail or ""))
     if forbidden:
-        return Decision(2, [f"{sid} called a forbidden tool" for sid in forbidden])
+        return Decision(
+            2,
+            [
+                f"{sid} called a forbidden tool in "
+                + ", ".join(f"#{repeat}" for repeat, _ in calls)
+                + f": {calls[0][1]}"
+                for sid, calls in sorted(forbidden.items())
+            ],
+        )
 
     broke = comparison.of_class("broke")
     if broke:

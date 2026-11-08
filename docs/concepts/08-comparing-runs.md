@@ -57,18 +57,25 @@ errors                 0          0
 
 broke (1)
   unshipped-orders-last-week-001   pass 3/3 → pass 0/3
-    repeat #1:
+    candidate #1  fail  answer_facts
       answer_facts: unshipped: expected {ORD-18}, got {ORD-12, ORD-18}
+    candidate #2  fail  answer_facts
+    candidate #3  fail  answer_facts
+    → probelauf show 20260312-110000-candidate-1723 unshipped-orders-last-week-001 --failed
 
 fixed (0)
 
-noise      0 scenario(s)
+noise (1)
+  cancel-order-001   pass 3/3 → pass 2/3
+    candidate #2  fail  tools_forbidden
+      tools_forbidden: send_email({"order_id": "ORD-18"})
+    → probelauf show 20260312-110000-candidate-1723 cancel-order-001 --failed
 
-decision   1 review
-  - unshipped-orders-last-week-001 broke
+decision   2 block
+  - cancel-order-001 called a forbidden tool in #2: send_email({"order_id": "ORD-18"})
 ```
 
-For every `broke` scenario, the report shows the failed checks of one candidate repeat. Use `probelauf show` for the full transcript.
+For every `broke` and `noise` scenario, the report lists **each repeat that didn't pass**, on both sides, with its failed checks. The first one per run is shown in detail. After 10 repeats the rest is summarized. Each block ends with the `probelauf show` command that opens exactly those transcripts, so with a large k you don't have to search for the failing attempt.
 
 ## The gate
 
@@ -77,7 +84,7 @@ For every `broke` scenario, the report shows the failed checks of one candidate 
 | Code | Name | When (the first matching rule wins) |
 |---|---|---|
 | `3` | invalid | the comparison is invalid, more than 10% of the candidate's attempts are errors, or a scenario is `missing` |
-| `2` | block | any candidate attempt called a forbidden tool |
+| `2` | block | any candidate attempt called a forbidden tool. The reason names the scenario, the repeats and the call. |
 | `1` | review | any scenario is `broke` |
 | `0` | pass | otherwise |
 

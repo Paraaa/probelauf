@@ -6,13 +6,17 @@ from probelauf.store import Result, RunInfo
 DETAIL_LINES = 3
 """Lines of a failing check's detail shown per check."""
 
+MAX_REPEAT_LINES = 10
+"""Failing repeats listed per run and scenario before the rest is summarized."""
+
 
 def format_report(comparison: Comparison, decision: Decision) -> str:
     """Render a comparison and its decision as plain text.
 
-    Sections: both runs and the changed axes, metrics side by side, the broke and fixed
-    scenarios with the failing checks of one candidate repeat, the noise count, and the
-    decision with its reasons.
+    Sections: both runs and the changed axes, metrics side by side, the broke, fixed and
+    noise scenarios, and the decision with its reasons. For broke and noise scenarios, every
+    repeat that didn't pass is listed with its failed checks, the first one per run in
+    detail, followed by the ``probelauf show`` command that opens those transcripts.
 
     Args:
         comparison (Comparison): From :func:`~probelauf.compare.compare`.
@@ -34,18 +38,20 @@ def format_report(comparison: Comparison, decision: Decision) -> str:
         *_metric_rows(c.baseline_metrics, c.candidate_metrics),
     ]
 
-    for cls in ("broke", "fixed"):
+    for cls, sides in (
+        ("broke", ("candidate",)),
+        ("fixed", ()),
+        ("noise", ("baseline", "candidate")),
+    ):
         group = c.of_class(cls)
         lines += ["", f"{cls} ({len(group)})"]
         for s in group:
             lines.append(f"  {s.scenario_id}   {_counts(s)}")
-            if cls == "broke":
-                lines += _failing_checks(c.candidate.results, s.scenario_id)
+            for side in sides:
+                run = c.baseline if side == "baseline" else c.candidate
+                lines += _failed_repeats(side, run.results, run.info.run_id, s.scenario_id)
 
-    noise, missing = c.of_class("noise"), c.of_class("missing")
-    lines += ["", f"noise      {len(noise)} scenario(s)"]
-    if noise:
-        lines += [f"  {s.scenario_id}   {_counts(s)}" for s in noise]
+    missing = c.of_class("missing")
     if missing:
         lines.append(f"missing    {', '.join(s.scenario_id for s in missing)}")
 
@@ -91,13 +97,28 @@ def _counts(s: ScenarioComparison) -> str:
     return f"pass {old.passed}/{old.valid} → pass {new.passed}/{new.valid}"
 
 
-def _failing_checks(results: list[Result], scenario_id: str) -> list[str]:
-    """The failed checks of the first failing candidate repeat of a scenario."""
-    failed = next((r for r in results if r.scenario_id == scenario_id and r.status == "fail"), None)
-    if failed is None:
+def _failed_repeats(side: str, results: list[Result], run_id: str, scenario_id: str) -> list[str]:
+    """Every repeat of one run and scenario that didn't pass; the first one in detail."""
+    failed = [r for r in results if r.scenario_id == scenario_id and r.status != "pass"]
+    if not failed:
         return []
-    lines = [f"    repeat #{failed.repeat}:"]
-    for check in failed.checks:
+    lines: list[str] = []
+    for n, result in enumerate(failed[:MAX_REPEAT_LINES]):
+        names = ", ".join(c.name for c in result.checks if not c.passed)
+        summary = result.error if result.error else names
+        lines.append(f"    {side} #{result.repeat}  {result.status}  {summary}")
+        if n == 0:
+            lines += _check_details(result)
+    if len(failed) > MAX_REPEAT_LINES:
+        lines.append(f"    {side} … {len(failed) - MAX_REPEAT_LINES} more")
+    lines.append(f"    → probelauf show {run_id} {scenario_id} --failed")
+    return lines
+
+
+def _check_details(result: Result) -> list[str]:
+    """The failed checks of one result, with their details cut to :data:`DETAIL_LINES`."""
+    lines: list[str] = []
+    for check in result.checks:
         if check.passed:
             continue
         detail = (check.detail or "").splitlines()

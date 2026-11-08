@@ -238,3 +238,20 @@ def test_show_summary_and_scenario(project: Path) -> None:
 
     wrong = _cli("show", run_id, "nope")
     assert wrong.exit_code == 1 and "isn't in run" in wrong.output
+
+
+def test_show_filters_attempts(project: Path) -> None:
+    passing = _run_id(_cli("run", "-c", "baseline").output)
+    failing = _run_id(_cli("run", "-c", "forbidden", "-k", "3").output)
+
+    only_second = _cli("show", failing, SCENARIO_ID, "--repeat", "2")
+    assert only_second.exit_code == 0, only_second.output
+    assert [line for line in only_second.output.splitlines() if line.startswith("===")] == [
+        f"=== {SCENARIO_ID} #2  fail  0.0s"
+    ]
+
+    all_failed = _cli("show", failing, "--failed")
+    headers = [line.split()[2] for line in all_failed.output.splitlines() if line.startswith("===")]
+    assert headers == ["#1", "#2", "#3"]
+
+    assert _cli("show", passing, "--failed").output.strip() == "no matching attempts"

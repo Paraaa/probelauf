@@ -202,7 +202,14 @@ def test_gate_noise_alone_passes() -> None:
 
 def test_gate_block_on_forbidden_tool_even_if_it_passed_before() -> None:
     code, reasons = _gate({"s": ["pass"]}, {"s": ["pass"]}, forbidden=("s",))
-    assert (code, reasons) == (2, ["s called a forbidden tool"])
+    assert (code, reasons) == (2, ['s called a forbidden tool in #1: send_reminder({"id": 1})'])
+
+
+def test_gate_block_names_every_offending_repeat() -> None:
+    candidate = _run({"s": ["pass", "fail", "fail"]}, forbidden=("s",), **CANDIDATE)
+    candidate.results[0] = candidate.results[0].model_copy(update={"checks": []})
+    reasons = gate(compare(_run({"s": ["pass"] * 3}), candidate)).reasons
+    assert reasons == ['s called a forbidden tool in #2, #3: send_reminder({"id": 1})']
 
 
 def test_gate_block_beats_review() -> None:
@@ -273,7 +280,34 @@ def test_report() -> None:
     assert "success rate       50.0%      66.7%" in lines
     assert "pass^k             33.3%      66.7%" in lines
     assert "broke (1)" in lines and "fixed (1)" in lines
-    assert "  broke   pass 2/2 → pass 0/2" in lines
-    assert "      answer_facts: unpaid: expected {A}, got {B}" in lines
-    assert "noise      1 scenario(s)" in lines
+    i = lines.index("  broke   pass 2/2 → pass 0/2")
+    assert lines[i + 1 : i + 5] == [
+        "    candidate #1  fail  answer_facts",
+        "      answer_facts: unpaid: expected {A}, got {B}",
+        "    candidate #2  fail  answer_facts",
+        "    → probelauf show 20261108-130000-candidate-0002 broke --failed",
+    ]
+    assert "noise (1)" in lines
+    j = lines.index("  noisy   pass 1/2 → pass 2/2")
+    assert lines[j + 1 : j + 4] == [
+        "    baseline #2  fail  answer_facts",
+        "      answer_facts: unpaid: expected {A}, got {B}",
+        "    → probelauf show 20261108-120000-baseline-0001 noisy --failed",
+    ]
     assert lines[-2:] == ["decision   1 review", "  - broke broke"]
+
+
+def test_report_caps_failed_repeats_and_shows_errors() -> None:
+    candidate = _run({"s": ["fail"] * 11 + ["harness_error"]}, **CANDIDATE)
+    comparison = compare(_run({"s": ["pass"] * 3}), candidate)
+
+    lines = format_report(comparison, gate(comparison)).splitlines()
+
+    listed = [line for line in lines if line.startswith("    candidate #")]
+    assert len(listed) == 10
+    assert "    candidate … 2 more" in lines
+
+    errors = _run({"s": ["pass", "harness_error", "fail"]}, **CANDIDATE)
+    noisy = compare(_run({"s": ["pass", "pass"]}), errors)
+    lines = format_report(noisy, gate(noisy)).splitlines()
+    assert "    candidate #2  harness_error  boom" in lines

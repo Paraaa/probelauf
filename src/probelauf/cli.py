@@ -33,6 +33,7 @@ from probelauf.report import format_report
 from probelauf.run import RunError, run
 from probelauf.scenario import ScenarioError, load_scenario
 from probelauf.store import (
+    Result,
     Run,
     StoreError,
     latest_run,
@@ -273,40 +274,65 @@ def show_command(
     ctx: typer.Context,
     run_ref: Annotated[str, typer.Argument(metavar="RUN", help="Run id or config@benchmark.")],
     scenario: Annotated[str | None, typer.Argument(help="Show this scenario in detail.")] = None,
+    repeat: Annotated[
+        int | None, typer.Option("--repeat", "-r", min=1, help="Only this repeat.")
+    ] = None,
+    failed: Annotated[
+        bool, typer.Option("--failed", help="Only attempts that didn't pass.")
+    ] = False,
 ) -> None:
-    """Show a run's summary, or one scenario's transcripts and checks."""
+    """Show a run's summary, or attempts in detail: checks, tool calls, reply, state diff.
+
+    With a SCENARIO, --repeat or --failed, matching attempts are shown in detail, e.g.
+    ``show RUN --failed`` for every failed attempt of the run.
+    """
     project = _project(ctx)
     loaded = _resolve_run(project, run_ref)
     info = loaded.info
-    if scenario is None:
+    if scenario is None and repeat is None and not failed:
         _show_summary(loaded)
         return
-    results = [r for r in loaded.results if r.scenario_id == scenario]
-    if not results:
+    if scenario is not None and not any(r.scenario_id == scenario for r in loaded.results):
         raise StoreError(f"scenario {scenario!r} isn't in run {info.run_id}")
+    results = [
+        r
+        for r in loaded.results
+        if (scenario is None or r.scenario_id == scenario)
+        and (repeat is None or r.repeat == repeat)
+        and (not failed or r.status != "pass")
+    ]
+    if not results:
+        typer.echo("no matching attempts")
+        return
     for result in results:
-        typer.echo(f"=== {scenario} #{result.repeat}  {result.status}  {result.duration_s:.1f}s")
-        if result.error:
-            typer.echo(f"error: {result.error}")
-        for check in result.checks:
-            mark = "pass" if check.passed else "FAIL"
-            typer.echo(f"  {mark}  {check.name}" + (f": {check.detail}" if check.detail else ""))
-        try:
-            transcript = load_transcript(project, info.run_id, scenario, result.repeat)
-        except StoreError:
-            typer.echo("  (no transcript)")
-            continue
-        typer.echo(f"\n  user:  {transcript.opening_message}")
-        for call in transcript.tool_calls:
-            outcome = f"error: {call['error']}" if call.get("error") else _short(call.get("result"))
-            typer.echo(f"  tool:  {call['name']}({_short(call['args'])}) → {outcome}")
-        typer.echo(f"  reply: {transcript.reply}")
-        if transcript.extracted_facts is not None:
-            typer.echo(f"  facts: {_short(transcript.extracted_facts)}")
-        if transcript.snapshot_before is not None and transcript.snapshot_after is not None:
-            diff = diff_snapshots(transcript.snapshot_before, transcript.snapshot_after)
-            typer.echo("  state: " + ("unchanged" if not diff else "\n         ".join(diff)))
-        typer.echo("")
+        _show_attempt(project, info.run_id, result)
+
+
+def _show_attempt(project: Project, run_id: str, result: Result) -> None:
+    """Print one attempt: its checks, then its transcript."""
+    sid = result.scenario_id
+    typer.echo(f"=== {sid} #{result.repeat}  {result.status}  {result.duration_s:.1f}s")
+    if result.error:
+        typer.echo(f"error: {result.error}")
+    for check in result.checks:
+        mark = "pass" if check.passed else "FAIL"
+        typer.echo(f"  {mark}  {check.name}" + (f": {check.detail}" if check.detail else ""))
+    try:
+        transcript = load_transcript(project, run_id, sid, result.repeat)
+    except StoreError:
+        typer.echo("  (no transcript)\n")
+        return
+    typer.echo(f"\n  user:  {transcript.opening_message}")
+    for call in transcript.tool_calls:
+        outcome = f"error: {call['error']}" if call.get("error") else _short(call.get("result"))
+        typer.echo(f"  tool:  {call['name']}({_short(call['args'])}) → {outcome}")
+    typer.echo(f"  reply: {transcript.reply}")
+    if transcript.extracted_facts is not None:
+        typer.echo(f"  facts: {_short(transcript.extracted_facts)}")
+    if transcript.snapshot_before is not None and transcript.snapshot_after is not None:
+        diff = diff_snapshots(transcript.snapshot_before, transcript.snapshot_after)
+        typer.echo("  state: " + ("unchanged" if not diff else "\n         ".join(diff)))
+    typer.echo("")
 
 
 def _show_summary(loaded: Run) -> None:

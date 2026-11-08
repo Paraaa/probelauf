@@ -20,7 +20,7 @@ Global options go before the command: `probelauf --debug run -c baseline`.
 | `release NAME` | Freezes the current scenarios as benchmark `NAME`, recording the environment version. |
 | `run -c CONFIG [-b BENCHMARK] [-k N] [--only GLOB]` | Runs the scenarios and prints one line per attempt, then a summary. Without `-b` it's a draft run. |
 | `runs [-c CONFIG] [-b BENCHMARK]` | Lists runs, oldest first: id, config, benchmark, environment, k, success rate. |
-| `show RUN [SCENARIO]` | A run's summary, or one scenario's attempts in detail: checks, tool calls, reply, extracted facts, state diff. |
+| `show RUN [SCENARIO] [--repeat N] [--failed]` | A run's summary, or attempts in detail: checks, tool calls, reply, extracted facts, state diff. `--repeat` picks one repeat, `--failed` only attempts that didn't pass. Both work without a scenario: `show RUN --failed` shows every failed attempt of the run. |
 | `compare BASELINE CANDIDATE` | The comparison report. |
 | `gate BASELINE CANDIDATE` | The same report, then exits with the decision code. |
 
