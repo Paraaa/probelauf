@@ -12,11 +12,13 @@ Errors are recorded and the run continues with the next repeat.
 """
 
 import fnmatch
+import functools
 import time
 from collections.abc import Callable
 
 from probelauf.adapters import AgentTurn, AgentUnderTest, Environment, Snapshot
 from probelauf.config import AgentConfig, Project, load_agent_config
+from probelauf.extract import Extractor, FactExtractor
 from probelauf.grade import grade as default_grade
 from probelauf.scenario import Scenario, load_scenarios
 from probelauf.store import DRAFT, Check, Result, RunWriter, Status, Transcript, load_benchmark
@@ -39,7 +41,8 @@ def run(
     k: int | None = None,
     scenario_filter: str | None = None,
     *,
-    grade: Grader = default_grade,
+    extractor: FactExtractor | None = None,
+    grade: Grader | None = None,
     out: Output = print,
 ) -> str:
     """Run a benchmark, or the current scenarios, with one agent config.
@@ -52,8 +55,10 @@ def run(
         k (int | None): Repeats per scenario, defaults to
             :attr:`~probelauf.config.Project.k`.
         scenario_filter (str | None): Glob on the scenario id, e.g. ``"invoice-*"``.
-        grade (Grader): Grades each repeat, see :data:`Grader`. Defaults to
-            :func:`~probelauf.grade.grade`.
+        extractor (FactExtractor | None): Fact extractor for ``answer_facts``. Defaults to
+            :meth:`~probelauf.extract.Extractor.from_env` if a scenario needs one.
+        grade (Grader | None): Grades each repeat, see :data:`Grader`. Defaults to
+            :func:`~probelauf.grade.grade` with ``extractor``.
         out (Output): Receives the progress lines.
 
     Returns:
@@ -64,6 +69,7 @@ def run(
         ScenarioError: A scenario file is invalid (draft runs).
         StoreError: The benchmark doesn't exist or doesn't match its scenarios.
         RunError: No scenario matches ``scenario_filter``, or the environment setup failed.
+        ExtractionError: A scenario needs a fact extractor and none is configured.
     """
     config = load_agent_config(project, config_name)
     if benchmark is None:
@@ -76,6 +82,8 @@ def run(
         raise RunError(
             f"no scenarios match {scenario_filter!r}" if scenario_filter else "no scenarios"
         )
+    if extractor is None and grade is None and any(s.expected.answer_facts for s in scenarios):
+        extractor = Extractor.from_env()
 
     return run_scenarios(
         project,
@@ -85,6 +93,7 @@ def run(
         scenarios,
         benchmark=benchmark or DRAFT,
         k=k or project.k,
+        extractor=extractor,
         grade=grade,
         out=out,
     )
@@ -99,7 +108,8 @@ def run_scenarios(
     *,
     benchmark: str,
     k: int,
-    grade: Grader = default_grade,
+    extractor: FactExtractor | None = None,
+    grade: Grader | None = None,
     out: Output = print,
 ) -> str:
     """Run the given scenarios k times with ready-made adapters.
@@ -117,7 +127,10 @@ def run_scenarios(
         scenarios (list[Scenario]): What to run, in order.
         benchmark (str): Benchmark name, or :data:`~probelauf.store.DRAFT`.
         k (int): Repeats per scenario.
-        grade (Grader): Grades each repeat.
+        extractor (FactExtractor | None): Fact extractor for ``answer_facts``. Its model is
+            recorded in ``run.json``.
+        grade (Grader | None): Grades each repeat. Defaults to
+            :func:`~probelauf.grade.grade` with ``extractor``.
         out (Output): Receives the progress lines.
 
     Returns:
@@ -126,6 +139,9 @@ def run_scenarios(
     Raises:
         RunError: ``env.setup()`` failed.
     """
+    if grade is None:
+        grade = functools.partial(default_grade, extractor=extractor)
+    extractor_model = extractor.model if extractor is not None else None
     width = max(len(s.id) for s in scenarios)
     try:
         try:
@@ -133,7 +149,7 @@ def run_scenarios(
         except Exception as e:
             raise RunError(f"environment setup failed: {_describe(e)}") from e
 
-        with RunWriter(project, benchmark, config, env.version(), k) as writer:
+        with RunWriter(project, benchmark, config, env.version(), k, extractor_model) as writer:
             out(f"run {writer.run_id}: {len(scenarios)} scenario(s) × {k}, config {config.name}")
             try:
                 for scenario in scenarios:
@@ -209,6 +225,9 @@ def _run_once(
         checks = grade(scenario, turn, before, after)
     except Exception as e:
         return finish("harness_error", error=f"grading failed: {_describe(e)}")
+    facts = next((c.data for c in checks if c.name == "answer_facts" and c.data), None)
+    if facts is not None:
+        transcript = transcript.model_copy(update={"extracted_facts": facts.get("extracted")})
     return finish("pass" if all(c.passed for c in checks) else "fail", checks)
 
 

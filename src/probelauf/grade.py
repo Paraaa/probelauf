@@ -1,14 +1,16 @@
 """Hard-check grading: deterministic pass/fail from the end state and the tool calls.
 
-Only the checks a scenario defines are produced, in this order: ``state_unchanged``,
-``end_state[i]``, ``tools_forbidden``, ``max_steps``. ``answer_facts`` needs fact extraction
-(task 10) and is skipped until then.
+Only the checks a scenario defines are produced, in this order: ``answer_facts``,
+``state_unchanged``, ``end_state[i]``, ``tools_forbidden``, ``max_steps``. ``answer_facts``
+uses a :class:`~probelauf.extract.FactExtractor` to read the reply; everything else is
+plain code.
 """
 
 import json
 from typing import Any
 
 from probelauf.adapters import AgentTurn, Snapshot
+from probelauf.extract import ExtractionError, FactExtractor, compare_facts
 from probelauf.scenario import Scenario, StatePredicate
 from probelauf.store import Check
 
@@ -24,7 +26,7 @@ def grade(
     turn: AgentTurn,
     before: Snapshot,
     after: Snapshot,
-    extractor: object | None = None,
+    extractor: FactExtractor | None = None,
 ) -> list[Check]:
     """Grade one repeat against the scenario's expected outcome.
 
@@ -36,13 +38,25 @@ def grade(
         turn (AgentTurn): The agent's reply and tool calls.
         before (Snapshot): State right after reset.
         after (Snapshot): State after the agent's turn.
-        extractor (object | None): Fact extractor for ``answer_facts`` (task 10). Unused.
+        extractor (FactExtractor | None): Reads ``answer_facts`` from the reply. Required
+            if the scenario has ``answer_facts``.
 
     Returns:
         list[Check]: One :class:`~probelauf.store.Check` per check the scenario defines.
+
+    Raises:
+        ExtractionError: The scenario has ``answer_facts`` but there's no extractor, or
+            extraction failed. The runner records this as ``harness_error``.
     """
     expected = scenario.expected
     checks: list[Check] = []
+    if expected.answer_facts:
+        if extractor is None:
+            raise ExtractionError("scenario has answer_facts but no fact extractor is set")
+        extracted = extractor.extract(
+            scenario.user.opening_message, turn.reply, expected.answer_facts
+        )
+        checks.append(compare_facts(expected.answer_facts, extracted))
     if expected.state_unchanged:
         checks.append(check_state_unchanged(before, after))
     for i, predicate in enumerate(expected.end_state or []):

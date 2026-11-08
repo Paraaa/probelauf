@@ -125,6 +125,36 @@ class FakeAgent:
         return copy.deepcopy(entry)
 
 
+class FakeExtractor:
+    """:class:`~probelauf.extract.FactExtractor` that returns fixed facts.
+
+    Attributes:
+        facts (dict[str, Any]): Returned by every :meth:`extract` call.
+        calls (list[tuple[str, str, dict[str, Any]]]): Every ``(question, reply,
+            answer_facts)`` received.
+    """
+
+    def __init__(self, facts: dict[str, Any] | None = None) -> None:
+        """Create the extractor.
+
+        Args:
+            facts (dict[str, Any] | None): Facts to return. Defaults to the correct answer
+                of ``tests/data/scenarios/example-001.yaml``.
+        """
+        self.facts = facts if facts is not None else {"unpaid": ["INV-1043"], "all_paid": False}
+        self.calls: list[tuple[str, str, dict[str, Any]]] = []
+
+    @property
+    def model(self) -> str:
+        """str: Always ``"fake-extractor"``."""
+        return "fake-extractor"
+
+    def extract(self, question: str, reply: str, answer_facts: dict[str, Any]) -> dict[str, Any]:
+        """Record the call and return :attr:`facts`."""
+        self.calls.append((question, reply, answer_facts))
+        return dict(self.facts)
+
+
 def make_environment() -> FakeEnvironment:
     """Return a new :class:`FakeEnvironment`. Referenced as ``fakes:make_environment``."""
     return FakeEnvironment()

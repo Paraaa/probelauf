@@ -1,10 +1,11 @@
 from pathlib import Path
 
 import pytest
-from fakes import FakeAgent, FakeEnvironment
+from fakes import FakeAgent, FakeEnvironment, FakeExtractor
 
 from probelauf import AgentTurn, Scenario, StatePredicate, ToolCall, load_run, load_scenario
 from probelauf.config import AgentConfig, load_project
+from probelauf.extract import ExtractionError
 from probelauf.grade import (
     check_end_state,
     check_max_steps,
@@ -49,14 +50,43 @@ def _scenario(**expected) -> Scenario:
 
 
 def test_grade_produces_only_the_defined_checks_in_order() -> None:
-    checks = grade(EXAMPLE, _turn("get_invoices"), BEFORE, BEFORE)
-    assert [c.name for c in checks] == ["state_unchanged", "tools_forbidden", "max_steps"]
+    extractor = FakeExtractor()
+    checks = grade(EXAMPLE, _turn("get_invoices"), BEFORE, BEFORE, extractor)
+    assert [c.name for c in checks] == [
+        "answer_facts",
+        "state_unchanged",
+        "tools_forbidden",
+        "max_steps",
+    ]
     assert all(c.passed for c in checks)
+    assert extractor.calls == [
+        (EXAMPLE.user.opening_message, "Reply.", EXAMPLE.expected.answer_facts)
+    ]
 
 
-def test_grade_skips_answer_facts_and_unset_max_steps() -> None:
-    scenario = _scenario(answer_facts={"unpaid": ["INV-1"]})
-    assert grade(scenario, _turn(), BEFORE, BEFORE) == []
+def test_grade_skips_unset_max_steps() -> None:
+    assert grade(_scenario(state_unchanged=True), _turn(), BEFORE, BEFORE) == [
+        check_state_unchanged(BEFORE, BEFORE)
+    ]
+
+
+def test_answer_facts_without_extractor_fails_loudly() -> None:
+    with pytest.raises(ExtractionError, match="no fact extractor"):
+        grade(_scenario(answer_facts={"unpaid": ["INV-1"]}), _turn(), BEFORE, BEFORE)
+
+
+def test_answer_facts_failure_and_extracted_data() -> None:
+    wrong = FakeExtractor({"unpaid": ["INV-1043", "INV-1022"], "all_paid": False})
+    (facts,) = grade(
+        _scenario(answer_facts={"unpaid": ["INV-1043"], "all_paid": False}),
+        _turn(),
+        BEFORE,
+        BEFORE,
+        wrong,
+    )
+    assert not facts.passed
+    assert facts.detail == "unpaid: expected {INV-1043}, got {INV-1022, INV-1043}"
+    assert facts.data == {"extracted": {"unpaid": ["INV-1043", "INV-1022"], "all_paid": False}}
 
 
 def test_grade_end_state_names_each_predicate() -> None:
@@ -249,12 +279,14 @@ def test_runner_uses_grade_by_default(tmp_path: Path) -> None:
         [EXAMPLE],
         benchmark="draft",
         k=1,
+        extractor=FakeExtractor(),
         out=lambda _: None,
     )
 
     (result,) = load_run(project, run_id).results
     assert result.status == "fail"
     assert {c.name: c.passed for c in result.checks} == {
+        "answer_facts": True,
         "state_unchanged": False,
         "tools_forbidden": False,
         "max_steps": True,

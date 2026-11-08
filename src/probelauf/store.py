@@ -272,11 +272,14 @@ class Check(_Model):
         name (str): Check name, e.g. ``"tools_forbidden"``.
         passed (bool): Whether the check passed.
         detail (str | None): Why it failed, or what was compared.
+        data (dict[str, Any] | None): Structured details, e.g. the extracted facts of
+            ``answer_facts``.
     """
 
     name: str
     passed: bool
     detail: str | None = None
+    data: dict[str, Any] | None = None
 
 
 class Result(_Model):
@@ -313,6 +316,8 @@ class Transcript(_Model):
             a dict.
         snapshot_before (Snapshot | None): State after reset.
         snapshot_after (Snapshot | None): State after the agent's turn.
+        extracted_facts (dict[str, Any] | None): What the fact extractor read from the
+            reply, for scenarios with ``answer_facts``.
     """
 
     scenario_id: str
@@ -322,6 +327,7 @@ class Transcript(_Model):
     tool_calls: list[dict[str, Any]] = []
     snapshot_before: Snapshot | None = None
     snapshot_after: Snapshot | None = None
+    extracted_facts: dict[str, Any] | None = None
 
     @staticmethod
     def tool_calls_from(calls: list[ToolCall]) -> list[dict[str, Any]]:

@@ -2,7 +2,7 @@ from collections import Counter
 from pathlib import Path
 
 import pytest
-from fakes import FakeAgent, FakeEnvironment
+from fakes import FakeAgent, FakeEnvironment, FakeExtractor
 
 from probelauf import AgentTurn, Check, Scenario, ToolCall, load_run, load_scenario, load_transcript
 from probelauf.config import AgentConfig, Project, load_project
@@ -48,7 +48,7 @@ def _run(
         benchmark="draft",
         k=k,
         out=lines.append,
-        **kwargs,
+        **{"extractor": FakeExtractor(), **kwargs},
     )
     return run_id, lines
 
@@ -213,11 +213,18 @@ def test_ctrl_c_stops_cleanly_and_keeps_results(project: Project) -> None:
 
 def test_run_draft_uses_project_settings_and_filter(project: Project) -> None:
     lines: list[str] = []
-    run_id = run(project, "baseline", scenario_filter="other-*", out=lines.append)
+    extractor = FakeExtractor()
+    run_id = run(
+        project, "baseline", scenario_filter="other-*", extractor=extractor, out=lines.append
+    )
 
     run_ = load_run(project, run_id)
     assert (run_.info.benchmark, run_.info.k, run_.info.config.name) == ("draft", 2, "baseline")
     assert run_.info.environment_version == "fake-1"
+    assert run_.info.extractor_model == "fake-extractor"
+    assert len(extractor.calls) == 2
+    transcript = load_transcript(project, run_id, "other-scenario", 1)
+    assert transcript.extracted_facts == {"unpaid": ["INV-1043"], "all_paid": False}
     assert [(r.scenario_id, r.repeat) for r in run_.results] == [
         ("other-scenario", 1),
         ("other-scenario", 2),
@@ -228,7 +235,9 @@ def test_run_released_benchmark(project: Project) -> None:
     from probelauf import release
 
     release(project, "v1", env_version="fake-1")
-    run_id = run(project, "baseline", benchmark="v1", k=1, out=lambda _: None)
+    run_id = run(
+        project, "baseline", benchmark="v1", k=1, extractor=FakeExtractor(), out=lambda _: None
+    )
     run_ = load_run(project, run_id)
     assert run_.info.benchmark == "v1"
     assert len(run_.results) == 2

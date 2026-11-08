@@ -15,7 +15,7 @@ Implementation plan for [CONCEPT-CORE.md](../concept/CONCEPT-CORE.md). Work thro
 | 07 | [Store and releases](07-store-and-releases.md) | 02 | done |
 | 08 | [Runner](08-runner.md) | 03, 07 | done |
 | 09 | [Hard-check grading](09-grading-hard-checks.md) | 08 | done |
-| 10 | [Fact extraction](10-fact-extraction.md) | 09 | todo |
+| 10 | [Fact extraction](10-fact-extraction.md) | 09 | done |
 | 11 | [Compare and gate](11-compare-and-gate.md) | 09 | todo |
 | 12 | [CLI](12-cli.md) | 07, 08, 11 | todo |
 | 13 | [Invoicing scenarios and first benchmark](13-invoicing-scenarios.md) | 06, 10, 12 | todo |
@@ -60,6 +60,8 @@ Defaults chosen during task writing (open to change):
 - Value comparison in checks is type-aware: ints and floats compare numerically (`1 == 1.0`), but a bool never equals a number (`True != 1`, unlike Python's `==`).
 - `state_unchanged` diffs match rows by `id` when every row has a unique one, otherwise by position.
 - Run results are stored as an indented `results.json` array instead of `results.jsonl`, so they're readable. It's rewritten atomically after each result, so a crash leaves a valid file.
+- A scenario with `answer_facts` but no fact extractor is an error (`harness_error` in a run), never a silent skip. `run()` builds the extractor from `PROBELAUF_EXTRACTOR_*` only when some scenario needs it.
+- The extractor is told to give bare values (the ID or name itself, no amounts or descriptions around it). Without that, gemma returned `"INV-1043 (899.00 EUR)"` for an ID list. The extracted facts go into `Check.data` of the `answer_facts` check and into the transcript.
 - `latest_run` returns only complete runs (finished, not interrupted), so a partial run never becomes a baseline.
 - The frozen clock reaches the agent via a `get_current_date` tool on the server, not via the agent's prompt.
 

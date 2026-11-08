@@ -21,7 +21,7 @@ Sources of truth:
 
 ## Status
 
-Core v0.1 is in progress. Tasks 01–09 are done (project setup, scenario model, adapter protocols and wiring, invoicing MCP server, agent and adapters, store and releases, runner, hard-check grading). Next is task 10 (fact extraction). When a task is finished, update its status in `docs/tasks/README.md` and in this section.
+Core v0.1 is in progress. Tasks 01–10 are done (project setup, scenario model, adapter protocols and wiring, invoicing MCP server, agent and adapters, store and releases, runner, hard-check grading, fact extraction). Next is task 11 (compare and gate). When a task is finished, update its status in `docs/tasks/README.md` and in this section.
 
 ## Layout
 
