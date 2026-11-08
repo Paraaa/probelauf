@@ -1,0 +1,76 @@
+# 4. Agent
+
+The **agent under test** is your agent: the thing that reads a user message, calls tools and writes a reply. Probelauf needs very little from it, and knows nothing about how it works inside: which model, framework or prompt.
+
+## The contract
+
+You wrap your agent in an **agent adapter** with one method (the `AgentUnderTest` protocol in [`adapters.py`](../../src/probelauf/adapters.py)):
+
+```python
+def send(self, message: str, mcp_servers: list[McpServer], max_steps: int) -> AgentTurn: ...
+```
+
+| Argument | Meaning |
+|---|---|
+| `message` | The scenario's `user.opening_message`. |
+| `mcp_servers` | The endpoints from `Environment.mcp_servers()`, e.g. `McpServer("shop", "http://127.0.0.1:53817/mcp")`. Connect to these, not to a hard-coded URL: ports and hosts can change between runs. |
+| `max_steps` | The scenario's `expected.max_steps`, or the project default. A **hard limit** on tool calls. |
+
+It returns an `AgentTurn`:
+
+```python
+@dataclass
+class AgentTurn:
+    reply: str                    # the final text reply
+    tool_calls: list[ToolCall]    # every tool call, in order
+
+@dataclass
+class ToolCall:
+    name: str                     # tool name
+    args: dict[str, Any]          # arguments the agent sent
+    result: Any = None            # JSON-serializable result
+    error: str | None = None      # error message, if the call failed
+```
+
+`AgentTurn.steps` is `len(tool_calls)`. Probelauf counts steps as tool calls, so the count doesn't depend on how your agent is built inside.
+
+Rules for `send`:
+
+- **Start from a fresh context** every time. One call is one complete conversation, and nothing may carry over to the next attempt.
+- **Respect `max_steps`.** Stop calling tools once the budget is used. Giving the model one last turn without tools, so it can still answer with what it found, is a good pattern.
+- **Report every tool call**, including failed ones. `tools_forbidden` and `max_steps` are judged from this list.
+- **Pass tool errors back to the model**, the way you would in production, so it can react.
+- **Raise on infrastructure failure.** If the model server is down, raise. Probelauf records the attempt as `harness_error`, which never counts as an agent failure.
+
+## Agent configs
+
+An **agent config** is one variant of your agent: a YAML file in `.probelauf/configs/`, e.g. `baseline.yaml` and `candidate.yaml`. Its content is **opaque** to Probelauf. It's parsed and handed to your factory as a dict:
+
+```python
+def make_agent(config: dict[str, Any]) -> AgentUnderTest: ...
+```
+
+What goes into a config is up to you. Typically it's anything you want to vary between runs:
+
+```yaml
+model: my-model-v2
+temperature: 0.0
+system_prompt: |
+  You are a support assistant for an online shop. ...
+tool_description_overrides:          # test a description change without touching the server
+  cancel_order: Cancel an order that hasn't shipped yet.
+```
+
+Probelauf records the config's **name and sha256** with every run. The hash is computed over the parsed content as canonical JSON, so comments and key order don't change it. `compare` uses it to tell whether two runs used the same agent.
+
+## Keep the agent independent of Probelauf
+
+The agent itself shouldn't import Probelauf; only the adapter does. That way the agent is the same code you deploy, and Probelauf can't accidentally change its behaviour.
+
+```
+your agent (production code)  ◄──  agent adapter (small, imports probelauf)  ◄──  Probelauf
+```
+
+## Reference implementation
+
+The invoicing agent in [`examples/invoicing/`](../../examples/invoicing/README.md) is a small agent built on the OpenAI Chat Completions API, with a hand-written MCP tool loop. Its adapter, `InvoicingAgent`, converts the agent's steps into `ToolCall`s.

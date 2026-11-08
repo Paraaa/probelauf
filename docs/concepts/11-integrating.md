@@ -1,0 +1,145 @@
+# 11. Integrating your own system
+
+What you need to build to test your own agent with Probelauf, step by step. For a complete, working reference of every step, see [`examples/`](../../examples/README.md).
+
+## Checklist
+
+1. **Make your system controllable.** Reset and seed the data, freeze the clock, capture side effects.
+2. **Write the environment adapter:** six methods.
+3. **Write the agent adapter:** one method.
+4. **Create `.probelauf/`** with `probelauf.toml` and a baseline config.
+5. **Write scenarios**, starting with a few, each with distractors.
+6. **Validate and do draft runs** until the baseline behaves as you expect.
+7. **Release a benchmark** and record a baseline run.
+8. **Compare changes** against it, by hand or in CI with `gate`.
+
+## 1. Make your system controllable
+
+This is usually the real work, and it pays off beyond Probelauf. Your local stack needs:
+
+| Need | Typical implementation |
+|---|---|
+| Reset + seed | Delete all rows and insert fixtures, or restore a database snapshot and run a seeder. One seeder per entity type. |
+| Frozen clock | Every "now" in the system goes through one function that reads an injected value (a config entry, an env var, a table), or `libfaketime` in a container. |
+| Captured side effects | Email, payments and third-party APIs write to an outbox (a table, a file) instead of executing. |
+| Reset visible to the running server | Don't cache state across requests, or provide a way to invalidate it. |
+
+## 2. The environment adapter
+
+```python
+from probelauf import McpServer, Scenario, Snapshot
+
+
+class MyEnvironment:
+    def version(self) -> str:
+        """Version of the system's code, e.g. a git commit. Ignore .probelauf/."""
+
+    def setup(self) -> None:
+        """Start servers and create an empty database. Called once per run."""
+
+    def reset(self, scenario: Scenario) -> None:
+        """Clear all state, seed scenario.fixtures, freeze the clock at scenario.clock."""
+
+    def mcp_servers(self) -> list[McpServer]:
+        return [McpServer("my-system", f"http://127.0.0.1:{self.port}/mcp")]
+
+    def snapshot(self) -> Snapshot:
+        """{table: [rows]}, sorted, without volatile fields. Flatten nested fields
+        you want end_state to check."""
+
+    def teardown(self) -> None:
+        """Stop servers, clean up. Must be safe to call twice."""
+
+
+def make_environment() -> MyEnvironment:
+    return MyEnvironment()
+```
+
+There's no base class: any class with these methods works (they're `typing.Protocol`s). You can subclass `probelauf.Environment` explicitly to get type checking at the class definition.
+
+Tips:
+
+- Start the server once in `setup()` and reset only the data in `reset()`. It's much faster.
+- Reject unknown tables and columns in your seeder. A typo in a fixture should fail loudly, not be silently ignored.
+- Wait in `setup()` until the server accepts connections, and fail with its log if it doesn't come up.
+
+See [Environment](03-environment.md).
+
+## 3. The agent adapter
+
+```python
+from probelauf import AgentTurn, McpServer, ToolCall
+
+
+class MyAgent:
+    def __init__(self, config: dict) -> None:
+        self.config = config
+
+    def send(self, message: str, mcp_servers: list[McpServer], max_steps: int) -> AgentTurn:
+        reply, steps = my_agent.answer(message, server_url=mcp_servers[0].url,
+                                       max_tool_calls=max_steps, **self.config)
+        return AgentTurn(
+            reply=reply,
+            tool_calls=[ToolCall(s.name, s.args, s.result, s.error) for s in steps],
+        )
+
+
+def make_agent(config: dict) -> MyAgent:
+    return MyAgent(config)
+```
+
+Your agent needs to accept the server URL from outside, enforce a tool call limit, start from a fresh context on every call, and report its tool calls. See [Agent](04-agent.md).
+
+## 4. Create `.probelauf/`
+
+```
+.probelauf/
+├── probelauf.toml
+├── configs/baseline.yaml
+└── scenarios/
+```
+
+```toml
+[adapters]
+environment = "my_package.probelauf_adapter:make_environment"
+agent       = "my_package.probelauf_adapter:make_agent"
+```
+
+Add `.env` and `**/.probelauf/runs/` to `.gitignore`, and set the `PROBELAUF_EXTRACTOR_*` variables if you'll use `answer_facts`. See [Project setup](09-project-setup.md).
+
+## 5. Write scenarios
+
+Start with real requests your agent gets. For each one, write down the start state, the message, and what must be true afterwards. Decide this from your data and policy, not from what the agent happens to do. Add a distractor for the mistake you'd expect. See [Scenario](02-scenario.md) and [Checks](05-checks.md).
+
+A good first set covers:
+- a few typical questions
+- a few typical actions
+- the unhappy paths: unknown entity, ambiguous name, already done, not allowed
+
+## 6. Validate and draft-run
+
+```bash
+uv run probelauf validate
+uv run probelauf run -c baseline -k 1
+uv run probelauf show baseline@draft <scenario>
+```
+
+When the baseline fails a scenario, read the transcript. Either the agent has a real weakness, so keep the scenario, or the scenario is wrong, so fix it before release.
+
+## 7. Release and record a baseline
+
+```bash
+uv run probelauf release v1
+uv run probelauf run -c baseline -b v1 -k 3
+```
+
+Commit `.probelauf/benchmarks/v1.json`, the scenarios and the configs.
+
+## 8. Compare changes
+
+```bash
+uv run probelauf run -c candidate -b v1 -k 3
+uv run probelauf gate baseline@v1 candidate@v1
+```
+
+See [Comparing runs](08-comparing-runs.md) and [CLI](10-cli.md).

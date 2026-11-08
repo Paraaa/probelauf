@@ -11,19 +11,18 @@ Probelauf is a regression-testing framework for tool-using LLM agents. Start wit
 | # | Page | The question it answers |
 |---|---|---|
 | 2 | [Scenario](02-scenario.md) | What is a test case, and what does a good one look like? |
-| 3 | Environment | What is the system under test, and why must it be resettable? |
-| 4 | Agent | What does Probelauf need from your agent? |
-| 5 | Checks | How is one attempt judged as pass or fail? |
-| 6 | Run | What happens when you run scenarios, and what gets stored? |
-| 7 | Benchmarks and versioning | How do results stay comparable over time? |
-| 8 | Comparing runs | How do you tell what a change broke or fixed? |
+| 3 | [Environment](03-environment.md) | What is the system under test, and why must it be resettable? |
+| 4 | [Agent](04-agent.md) | What does Probelauf need from your agent? |
+| 5 | [Checks](05-checks.md) | How is one attempt judged as pass or fail? |
+| 6 | [Run](06-run.md) | What happens when you run scenarios, and what gets stored? |
+| 7 | [Benchmarks and versioning](07-benchmarks.md) | How do results stay comparable over time? |
+| 8 | [Comparing runs](08-comparing-runs.md) | How do you tell what a change broke or fixed? |
 
 ## Using it
 
 | # | Page | The question it answers |
 |---|---|---|
-| 9 | Project setup | Where do scenarios, configs and settings live? |
-| 10 | CLI | Which commands exist, and what's the day-to-day workflow? |
-| 11 | Integrating your own system | What do you have to build to test your own agent? |
+| 9 | [Project setup](09-project-setup.md) | Where do scenarios, configs and settings live? |
+| 10 | [CLI](10-cli.md) | Which commands exist, and what's the day-to-day workflow? |
+| 11 | [Integrating your own system](11-integrating.md) | What do you have to build to test your own agent? |
 
-Pages without a link are still to be written.

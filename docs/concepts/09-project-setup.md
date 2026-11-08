@@ -1,0 +1,83 @@
+# 9. Project setup
+
+A **Probelauf project** is a `.probelauf/` folder at the root of the system you test. Everything Probelauf owns lives there, apart from your system's own code, much like `.github/`.
+
+```
+your-system/
+├── src/ ...                      your system and agent (no Probelauf imports in the agent)
+├── .env                          model endpoints and keys (gitignored)
+└── .probelauf/
+    ├── probelauf.toml            adapters and run settings
+    ├── scenarios/                scenario YAML files              (commit)
+    ├── configs/                  agent config YAML files          (commit)
+    ├── benchmarks/               released benchmark manifests     (commit)
+    └── runs/                     run results                      (gitignored)
+```
+
+Add this to your `.gitignore`:
+
+```
+.env
+**/.probelauf/runs/
+```
+
+## Finding the project
+
+Commands search **upwards from the current directory** for `.probelauf/probelauf.toml`, the way git finds `.git`. You can run them from anywhere inside your repository. `--project PATH` overrides the search. `PATH` can be the project directory, the `.probelauf/` folder or the `probelauf.toml` file.
+
+A loose `probelauf.toml` outside a `.probelauf/` folder is ignored.
+
+## `probelauf.toml`
+
+```toml
+[adapters]
+environment = "my_shop.probelauf_adapter:make_environment"
+agent       = "my_shop.probelauf_adapter:make_agent"
+
+[run]
+k = 3                      # repeats per scenario (default 3)
+max_steps_default = 10     # step budget for scenarios without max_steps (default 10)
+scenarios_dir = "scenarios"   # default
+configs_dir = "configs"       # default
+```
+
+| Key | Meaning |
+|---|---|
+| `adapters.environment` | `module:function` that returns your environment adapter. Called with no arguments. |
+| `adapters.agent` | `module:function` that takes the agent config as a dict and returns your agent adapter. |
+| `run.k` | Default repeats per scenario, overridden by `-k`. |
+| `run.max_steps_default` | Tool call budget for scenarios that don't set `expected.max_steps`. |
+| `run.scenarios_dir`, `run.configs_dir` | Relative to `.probelauf/`. |
+
+`benchmarks/` and `runs/` are always inside `.probelauf/`. Unknown keys are rejected.
+
+**Factories** are imported by name. Your adapter module can be part of an installed package, or a plain file inside `.probelauf/`: that folder is put on `sys.path`, so `.probelauf/my_adapters.py` can be referenced as `my_adapters:make_environment`. Probelauf checks that the factories return objects implementing the protocols, and reports clearly if they don't.
+
+## Agent configs
+
+Each file in `configs/` is one agent variant, named after the file: `configs/baseline.yaml` is config `baseline`. Names may contain letters, digits, `.`, `_` and `-`. The content is passed to your agent factory as a dict, and its hash is recorded with every run (see [Agent](04-agent.md)).
+
+## Environment variables and `.env`
+
+`.env` is loaded from the project root (the folder that contains `.probelauf/`), then by searching upwards from the current directory. Variables that are already set are not overwritten.
+
+| Variable | Used by |
+|---|---|
+| `PROBELAUF_EXTRACTOR_BASE_URL` | fact extraction: OpenAI-compatible endpoint |
+| `PROBELAUF_EXTRACTOR_API_KEY` | fact extraction: API key (any value for local servers) |
+| `PROBELAUF_EXTRACTOR_MODEL` | fact extraction: model name. Required for scenarios with `answer_facts`. |
+| anything your agent or system needs | your adapters, not Probelauf itself; e.g. the agent's model endpoint and key |
+
+Keeping your agent's settings in the same `.env` is convenient: one file configures a whole run. Any OpenAI-compatible server works for the extractor, including local ones such as LM Studio or Ollama.
+
+## Checking a project
+
+```bash
+uv run probelauf validate
+```
+
+This loads every scenario and config, imports both factories and loads every released benchmark. It reports **all** problems at once: invalid scenarios, duplicate ids, broken configs, factories that don't import. It exits `1` if there are any. Benchmarks whose scenarios have moved on are reported as warnings.
+
+## In the code
+
+[`config.py`](../../src/probelauf/config.py): `load_project()`, `Project` (with `scenarios_dir`, `configs_dir`, `benchmarks_dir`, `runs_dir`, `make_environment()` and `make_agent()`), `import_factory()`, `load_agent_config()`

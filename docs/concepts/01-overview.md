@@ -43,7 +43,7 @@ A **run** repeats this for every scenario, **k** times each, because LLM agents 
 |---|---|
 | **Scenario** | A start state (fixtures and a frozen clock), a user message, and the expected outcome. One YAML file. |
 | **Fixtures** | The rows the database is seeded with before the agent starts. |
-| **Distractor** | A fixture row placed to catch a sloppy agent, e.g. an open invoice just outside the requested date range. |
+| **Distractor** | A fixture row placed to catch a sloppy agent, e.g. a record just outside the requested date range. |
 | **Check** | One deterministic test of the outcome: `answer_facts`, `state_unchanged`, `end_state[i]`, `tools_forbidden` or `max_steps`. |
 | **Environment** | The system under test (servers, database, clock), wrapped by an adapter you write. |
 | **Agent under test** | Your agent, wrapped by an adapter you write. It gets a message and returns a reply and its tool calls. |
@@ -91,6 +91,6 @@ cli ──► config (project, adapters) ──► run ──► adapters (your 
 cli ──► store (load runs) ──► compare ──► report
 ```
 
-## The example system
+## Reference implementation
 
-`examples/invoicing/` is a complete system under test: an invoicing MCP server (SQLite), a support agent built on the OpenAI Chat Completions API, the two adapters, and ten scenarios in `.probelauf/`. It's how Probelauf is developed and tested, and the reference for connecting your own system. Later pages use it throughout.
+The repository contains a complete system under test in [`examples/`](../../examples/README.md): an MCP server with a database, an agent, both adapters and a set of scenarios. It's how Probelauf itself is developed and tested, and a working reference when you build your own adapters. The concept pages don't depend on it.
