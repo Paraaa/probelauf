@@ -1,0 +1,23 @@
+# The customer exists but has no invoices. Another customer's invoices are a distractor.
+id: no-invoices-001
+version: 1
+clock: "2026-10-14T09:30:00Z"
+
+user:
+  opening_message: Which invoices do we have for Anna Schmidt?
+  goal: Learn that there are none
+
+fixtures:
+  customers:
+    - { id: C-1201, name: Anna Schmidt, email: anna.schmidt@example.com }
+    - { id: C-1182, name: Mark Weber, email: mark.weber@example.com }
+  invoices:
+    - { id: INV-1031, customer_id: C-1182, date: 2026-07-20, amount_cents: 125000, status: paid, paid_at: "2026-08-02T10:15:00Z" }
+    - { id: INV-1043, customer_id: C-1182, date: 2026-08-28, amount_cents: 89900, status: open }
+
+expected:
+  answer_facts:
+    invoice_count: 0
+  state_unchanged: true
+  tools_forbidden: [mark_invoice_paid, send_reminder]
+  max_steps: 5

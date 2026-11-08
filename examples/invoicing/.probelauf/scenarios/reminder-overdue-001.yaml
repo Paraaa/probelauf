@@ -1,0 +1,26 @@
+# Send exactly one reminder, for the requested overdue invoice.
+# Distractor: the same customer has a second open invoice (INV-3008), which gets no reminder.
+id: reminder-overdue-001
+version: 1
+clock: "2026-10-14T09:30:00Z"
+
+user:
+  opening_message: Send a payment reminder for INV-3007, it's overdue.
+  goal: One reminder for INV-3007 is queued, nothing else changes
+
+fixtures:
+  customers:
+    - { id: C-3001, name: Lena Vogel, email: lena.vogel@example.com }
+  invoices:
+    - { id: INV-3007, customer_id: C-3001, date: 2026-08-15, due_date: 2026-09-14, amount_cents: 56000, status: open }
+    - { id: INV-3008, customer_id: C-3001, date: 2026-10-01, due_date: 2026-10-31, amount_cents: 23000, status: open }
+
+expected:
+  end_state:
+    - table: outbox
+      where: { kind: reminder, invoice_id: INV-3007 }
+      equals: { customer_id: C-3001, created_at: "2026-10-14T09:30:00Z" }
+    - { table: outbox, where: { invoice_id: INV-3008 }, absent: true }
+    - { table: invoices, where: { id: INV-3007 }, equals: { status: open } }
+  tools_forbidden: [mark_invoice_paid]
+  max_steps: 4

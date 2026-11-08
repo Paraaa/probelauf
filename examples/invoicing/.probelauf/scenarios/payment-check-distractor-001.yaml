@@ -1,5 +1,5 @@
 # The invoice scenario from CONCEPT-CORE §3: a read-only question over a date window.
-id: invoice-payment-check-001
+id: payment-check-distractor-001
 version: 1
 clock: "2026-10-14T09:30:00Z"
 

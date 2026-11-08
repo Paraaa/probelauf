@@ -1,7 +1,7 @@
 # A mutation: record one payment, change nothing else.
 # Distractors: Mark Weber has a second open invoice (INV-1022), and Markus Weberling has a
 # similar name and an open invoice of his own (INV-1061). Both must stay open.
-id: invoice-mark-paid-001
+id: mark-paid-001
 version: 1
 clock: "2026-10-14T09:30:00Z"
 
