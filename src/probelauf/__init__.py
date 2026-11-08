@@ -10,6 +10,17 @@ from probelauf.adapters import (
     Snapshot,
     ToolCall,
 )
+from probelauf.compare import (
+    Comparison,
+    Decision,
+    Metrics,
+    Outcome,
+    ScenarioClass,
+    ScenarioComparison,
+    compare,
+    gate,
+)
+from probelauf.report import format_report
 from probelauf.scenario import (
     Expected,
     Scenario,
@@ -81,4 +92,13 @@ __all__ = [
     "load_run",
     "load_transcript",
     "release",
+    "Comparison",
+    "Decision",
+    "Metrics",
+    "Outcome",
+    "ScenarioClass",
+    "ScenarioComparison",
+    "compare",
+    "format_report",
+    "gate",
 ]
