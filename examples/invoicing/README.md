@@ -46,6 +46,34 @@ uv run invoicing-server --db /tmp/invoicing.db --port 8765 --demo
 
 `--demo` replaces the database contents with a small demo dataset (three customers, six invoices) and freezes the clock at `2026-10-14T09:30:00Z`. Without it, the server uses whatever is in the database. The MCP endpoint is `http://127.0.0.1:8765/mcp` (streamable HTTP).
 
+## Running the agent
+
+[`agent.py`](src/invoicing_example/agent.py) is a small support agent: the OpenAI Chat Completions API with a hand-written tool loop over an MCP client. It doesn't import Probelauf. Any OpenAI-compatible server works (OpenAI, Ollama, vLLM, LM Studio).
+
+```bash
+cp .env.example .env            # in the repo root; set OPENAI_BASE_URL, OPENAI_API_KEY, AGENT_MODEL
+uv run invoicing-server --db /tmp/invoicing.db --demo &
+uv run invoicing-agent "Which invoices of Mark Weber are unpaid?"
+```
+
+It prints every tool call with its result, then the reply. Options: `--server URL` (default `http://127.0.0.1:8765/mcp`), `--config PATH` (default [`configs/baseline.yaml`](configs/baseline.yaml)) and `--max-steps N` (default 10).
+
+An agent config has these keys:
+
+| Key | Meaning |
+|---|---|
+| `model` | Model name. Falls back to `AGENT_MODEL`. |
+| `system_prompt` | System message. |
+| `temperature` | Default `0.0`. |
+| `tool_description_overrides` | Tool name → replacement description, to test description changes without touching the server. |
+
+The tool loop:
+- calls the model, executes its tool calls through MCP, appends the results and repeats until the model replies with text
+- passes tool errors (unknown customer, invoice not open, invalid arguments) back to the model as `Error: ...`, so it can react
+- stops after `max_steps` tool calls. Tool calls beyond the budget aren't executed. The model then gets one last turn with tools disabled, so it can still answer with what it found. If that turn has no text, the reply is the last text the model wrote, or `[max_steps reached]`.
+
+**Local model.** For Ollama, a model with reliable tool calling is a good start, e.g. `qwen3:8b` (`OPENAI_BASE_URL=http://localhost:11434/v1`, `AGENT_MODEL=qwen3:8b`). This hasn't been verified against this repo yet; update this section once a model is confirmed.
+
 ## Tests
 
 ```bash

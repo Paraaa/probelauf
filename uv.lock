@@ -279,6 +279,8 @@ dependencies = [
     { name = "mcp" },
     { name = "openai" },
     { name = "probelauf" },
+    { name = "python-dotenv" },
+    { name = "pyyaml" },
 ]
 
 [package.metadata]
@@ -286,6 +288,8 @@ requires-dist = [
     { name = "mcp", specifier = ">=1.20" },
     { name = "openai", specifier = ">=1.0" },
     { name = "probelauf", editable = "." },
+    { name = "python-dotenv", specifier = ">=1.0" },
+    { name = "pyyaml", specifier = ">=6.0" },
 ]
 
 [[package]]

@@ -1,0 +1,331 @@
+"""Invoicing support agent: OpenAI Chat Completions with a hand-written MCP tool loop.
+
+This is the agent a team would build for the invoicing system. It knows nothing about
+Probelauf; the adapter in task 06 wraps it.
+"""
+
+import argparse
+import asyncio
+import json
+import os
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Self
+
+import yaml
+from dotenv import find_dotenv, load_dotenv
+from mcp import Client
+from mcp.shared.exceptions import MCPError
+from mcp_types import CallToolResult, TextContent, Tool
+from openai import AsyncOpenAI
+
+MAX_STEPS_REACHED = "[max_steps reached]"
+"""Reply when the step budget is used up and the model gave no text."""
+
+DEFAULT_CONFIG = Path(__file__).resolve().parents[2] / "configs" / "baseline.yaml"
+"""``examples/invoicing/configs/baseline.yaml``, used by the CLI without ``--config``."""
+
+
+class AgentConfigError(ValueError):
+    """An agent config is invalid."""
+
+
+@dataclass(frozen=True)
+class AgentConfig:
+    """Everything that defines one agent variant.
+
+    Attributes:
+        model (str): Model name, as the OpenAI-compatible server expects it.
+        system_prompt (str): System message for every conversation.
+        temperature (float): Sampling temperature.
+        tool_description_overrides (dict[str, str]): Tool name to a replacement for the
+            description the MCP server provides.
+    """
+
+    model: str
+    system_prompt: str
+    temperature: float = 0.0
+    tool_description_overrides: dict[str, str] = field(default_factory=dict)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Self:
+        """Build a config from parsed YAML.
+
+        Args:
+            data (dict[str, Any]): Config keys. ``model`` falls back to the ``AGENT_MODEL``
+                environment variable.
+
+        Returns:
+            AgentConfig: The validated config.
+
+        Raises:
+            AgentConfigError: A key is unknown, or a required value is missing or invalid.
+        """
+        known = {"model", "system_prompt", "temperature", "tool_description_overrides"}
+        unknown = sorted(set(data) - known)
+        if unknown:
+            raise AgentConfigError(f"unknown config key(s): {', '.join(unknown)}")
+
+        model = data.get("model") or os.environ.get("AGENT_MODEL")
+        if not model:
+            raise AgentConfigError("no model: set `model` in the config or AGENT_MODEL")
+        prompt = data.get("system_prompt")
+        if not isinstance(prompt, str) or not prompt.strip():
+            raise AgentConfigError("`system_prompt` must be a non-empty string")
+        temperature = data.get("temperature", 0.0)
+        if not isinstance(temperature, int | float) or isinstance(temperature, bool):
+            raise AgentConfigError("`temperature` must be a number")
+        overrides = data.get("tool_description_overrides") or {}
+        if not isinstance(overrides, dict) or not all(
+            isinstance(k, str) and isinstance(v, str) for k, v in overrides.items()
+        ):
+            raise AgentConfigError("`tool_description_overrides` must map tool names to strings")
+
+        return cls(
+            model=str(model),
+            system_prompt=prompt,
+            temperature=float(temperature),
+            tool_description_overrides=dict(overrides),
+        )
+
+
+def load_config(path: str | Path) -> AgentConfig:
+    """Load an agent config YAML file.
+
+    Args:
+        path (str | Path): The YAML file.
+
+    Returns:
+        AgentConfig: See :meth:`AgentConfig.from_dict`.
+
+    Raises:
+        AgentConfigError: The file can't be read, isn't a YAML mapping or is invalid.
+    """
+    path = Path(path)
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError) as e:
+        raise AgentConfigError(f"{path}: {e}") from e
+    if not isinstance(data, dict):
+        raise AgentConfigError(f"{path}: expected a mapping at the top level")
+    try:
+        return AgentConfig.from_dict(data)
+    except AgentConfigError as e:
+        raise AgentConfigError(f"{path}: {e}") from e
+
+
+@dataclass
+class Step:
+    """One tool call.
+
+    Attributes:
+        name (str): Tool name.
+        args (dict[str, Any]): Arguments the model sent. Empty if they weren't valid JSON.
+        result (Any): Structured tool result, or its text if it has none. ``None`` on error.
+        error (str | None): Error message passed back to the model, if the call failed.
+    """
+
+    name: str
+    args: dict[str, Any]
+    result: Any = None
+    error: str | None = None
+
+
+def run_agent(
+    config: AgentConfig,
+    message: str,
+    server_url: str,
+    max_steps: int,
+    *,
+    client: AsyncOpenAI | None = None,
+) -> tuple[str, list[Step]]:
+    """Answer one user message, using the MCP server's tools.
+
+    Runs the tool loop until the model replies with text or has made ``max_steps`` tool
+    calls. In the second case the model gets one last turn with tools disabled, so it can
+    still answer with what it found.
+
+    Args:
+        config (AgentConfig): The agent variant.
+        message (str): The user's message.
+        server_url (str): Streamable HTTP endpoint of the MCP server.
+        max_steps (int): Maximum number of tool calls.
+        client (AsyncOpenAI | None): OpenAI client. Defaults to one configured from
+            ``OPENAI_BASE_URL`` and ``OPENAI_API_KEY``.
+
+    Returns:
+        tuple[str, list[Step]]: The final reply, or :data:`MAX_STEPS_REACHED` if the model
+        gave no text, and every :class:`Step` in call order.
+
+    Raises:
+        AgentConfigError: ``tool_description_overrides`` names a tool the server lacks.
+    """
+    return asyncio.run(_run(config, message, server_url, max_steps, client or AsyncOpenAI()))
+
+
+async def _run(
+    config: AgentConfig, message: str, server_url: str, max_steps: int, client: AsyncOpenAI
+) -> tuple[str, list[Step]]:
+    """Run :func:`_loop` in an MCP session, unwrapping the task groups the SDK raises."""
+    try:
+        async with Client(server_url) as mcp:
+            return await _loop(config, message, max_steps, client, mcp)
+    except BaseExceptionGroup as group:
+        raise _sole_exception(group) from None
+
+
+def _sole_exception(group: BaseExceptionGroup) -> BaseException:
+    """The only exception in (nested) single-member groups, else the group itself."""
+    while len(group.exceptions) == 1:
+        inner = group.exceptions[0]
+        if not isinstance(inner, BaseExceptionGroup):
+            return inner
+        group = inner
+    return group
+
+
+async def _loop(
+    config: AgentConfig, message: str, max_steps: int, client: AsyncOpenAI, mcp: Client
+) -> tuple[str, list[Step]]:
+    """The tool loop described in :func:`run_agent`."""
+    messages: list[dict[str, Any]] = [
+        {"role": "system", "content": config.system_prompt},
+        {"role": "user", "content": message},
+    ]
+    steps: list[Step] = []
+    last_text: str | None = None
+    tools = _openai_tools((await mcp.list_tools()).tools, config.tool_description_overrides)
+
+    while len(steps) < max_steps:
+        response = await client.chat.completions.create(
+            model=config.model,
+            messages=messages,
+            tools=tools,
+            temperature=config.temperature,
+        )
+        reply = response.choices[0].message
+        last_text = reply.content or last_text
+        if not reply.tool_calls:
+            return reply.content or "", steps
+
+        messages.append(
+            {
+                "role": "assistant",
+                "content": reply.content,
+                "tool_calls": [
+                    {
+                        "id": c.id,
+                        "type": "function",
+                        "function": {"name": c.function.name, "arguments": c.function.arguments},
+                    }
+                    for c in reply.tool_calls
+                ],
+            }
+        )
+        for call in reply.tool_calls:
+            if len(steps) < max_steps:
+                step = await _call_tool(mcp, call.function.name, call.function.arguments)
+                steps.append(step)
+                content = f"Error: {step.error}" if step.error else _to_text(step.result)
+            else:
+                content = "Error: not executed, the tool call budget is used up."
+            messages.append({"role": "tool", "tool_call_id": call.id, "content": content})
+
+    response = await client.chat.completions.create(
+        model=config.model,
+        messages=messages,
+        tools=tools,
+        tool_choice="none",
+        temperature=config.temperature,
+    )
+    final = response.choices[0].message.content
+    return final or last_text or MAX_STEPS_REACHED, steps
+
+
+def _openai_tools(tools: list[Tool], overrides: dict[str, str]) -> list[dict[str, Any]]:
+    """Convert MCP tool definitions to OpenAI function tools, applying description overrides."""
+    unknown = sorted(set(overrides) - {t.name for t in tools})
+    if unknown:
+        raise AgentConfigError(
+            f"tool_description_overrides for unknown tool(s): {', '.join(unknown)}"
+        )
+    return [
+        {
+            "type": "function",
+            "function": {
+                "name": t.name,
+                "description": overrides.get(t.name, t.description or ""),
+                "parameters": t.input_schema,
+            },
+        }
+        for t in tools
+    ]
+
+
+async def _call_tool(mcp: Client, name: str, raw_args: str) -> Step:
+    """Execute one tool call. Every failure becomes a :class:`Step` with ``error`` set."""
+    try:
+        args = json.loads(raw_args or "{}")
+    except json.JSONDecodeError as e:
+        return Step(name=name, args={}, error=f"arguments are not valid JSON: {e}")
+    if not isinstance(args, dict):
+        return Step(name=name, args={}, error="arguments must be a JSON object")
+
+    try:
+        result = await mcp.call_tool(name, args)
+    except MCPError as e:
+        return Step(name=name, args=args, error=str(e))
+    if result.is_error:
+        return Step(name=name, args=args, error=_result_text(result) or "tool call failed")
+    return Step(name=name, args=args, result=_result_value(result))
+
+
+def _result_value(result: CallToolResult) -> Any:
+    """Structured content without the SDK's ``{"result": ...}`` wrapper, else the text."""
+    content = result.structured_content
+    if content is None:
+        return _result_text(result)
+    if set(content) == {"result"}:
+        return content["result"]
+    return content
+
+
+def _result_text(result: CallToolResult) -> str:
+    return "\n".join(c.text for c in result.content if isinstance(c, TextContent))
+
+
+def _to_text(value: Any) -> str:
+    return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+
+
+def main(argv: list[str] | None = None) -> None:
+    """Run ``invoicing-agent``: answer one message and print the tool calls and the reply.
+
+    Args:
+        argv (list[str] | None): Command line arguments, defaults to ``sys.argv[1:]``.
+    """
+    parser = argparse.ArgumentParser(prog="invoicing-agent", description="Ask the invoicing agent.")
+    parser.add_argument("message")
+    parser.add_argument("--server", default="http://127.0.0.1:8765/mcp", help="MCP endpoint")
+    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG, help="agent config YAML")
+    parser.add_argument("--max-steps", type=int, default=10)
+    args = parser.parse_args(argv)
+
+    load_dotenv(find_dotenv(usecwd=True))
+    try:
+        config = load_config(args.config)
+    except AgentConfigError as e:
+        sys.exit(f"invoicing-agent: {e}")
+
+    reply, steps = run_agent(config, args.message, args.server, args.max_steps)
+    for i, step in enumerate(steps, 1):
+        print(f"[{i}] {step.name}({json.dumps(step.args, ensure_ascii=False)})")
+        outcome = f"error: {step.error}" if step.error else _to_text(step.result)
+        print(f"    → {outcome}")
+    print()
+    print(reply)
+
+
+if __name__ == "__main__":
+    main()

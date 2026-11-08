@@ -10,7 +10,7 @@ Implementation plan for [CONCEPT-CORE.md](../concept/CONCEPT-CORE.md). Work thro
 | 02 | [Scenario model](02-scenario-model.md) | 01 | done |
 | 03 | [Adapter protocols and wiring](03-adapter-protocols.md) | 02 | done |
 | 04 | [Invoicing MCP server](04-invoicing-mcp-server.md) | 01 | done |
-| 05 | [Invoicing agent](05-invoicing-agent.md) | 04 | todo |
+| 05 | [Invoicing agent](05-invoicing-agent.md) | 04 | done |
 | 06 | [Invoicing adapters](06-invoicing-adapters.md) | 03, 05 | todo |
 | 07 | [Store and releases](07-store-and-releases.md) | 02 | todo |
 | 08 | [Runner](08-runner.md) | 03, 07 | todo |
@@ -50,6 +50,7 @@ Agreed while planning (2026-11-08):
 Defaults chosen during task writing (open to change):
 
 - `steps` = number of tool calls, so it's independent of the agent's internals.
+- When the invoicing agent hits `max_steps`, it gets one last model turn with `tool_choice="none"`, so a scenario solvable in exactly `max_steps` calls can still be answered. Tool calls beyond the budget aren't executed.
 - Snapshots exclude volatile fields; the environment adapter handles this, so there are no diff-ignore rules in the core.
 - Result statuses: `pass`, `fail`, `env_error`, `harness_error`. Errors never count as agent failures.
 - The frozen clock reaches the agent via a `get_current_date` tool on the server, not via the agent's prompt.

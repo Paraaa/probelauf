@@ -113,9 +113,9 @@ The generic core never depends on a specific backend. Everything company-specifi
   "fixtures": {
     "customers": [{ "id": "C-1182", "name": "Mark Weber" }],
     "invoices": [
-      { "id": "INV-1031", "customer": "C-1182", "date": "2026-07-20", "status": "paid" },
-      { "id": "INV-1043", "customer": "C-1182", "date": "2026-08-28", "status": "open" },
-      { "id": "INV-1022", "customer": "C-1182", "date": "2026-07-10", "status": "open" }  // outside window: distractor
+      { "id": "INV-1031", "customer_id": "C-1182", "date": "2026-07-20", "status": "paid" },
+      { "id": "INV-1043", "customer_id": "C-1182", "date": "2026-08-28", "status": "open" },
+      { "id": "INV-1022", "customer_id": "C-1182", "date": "2026-07-10", "status": "open" }  // outside window: distractor
     ]
   },
 

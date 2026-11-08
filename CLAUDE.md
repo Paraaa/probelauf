@@ -21,7 +21,7 @@ Sources of truth:
 
 ## Status
 
-Core v0.1 is in progress. Tasks 01–04 are done (project setup, scenario model, adapter protocols and wiring, invoicing MCP server). Next is task 05 (invoicing agent). When a task is finished, update its status in `docs/tasks/README.md` and in this section.
+Core v0.1 is in progress. Tasks 01–05 are done (project setup, scenario model, adapter protocols and wiring, invoicing MCP server, invoicing agent). Next is task 06 (invoicing adapters). When a task is finished, update its status in `docs/tasks/README.md` and in this section.
 
 ## Layout
 
