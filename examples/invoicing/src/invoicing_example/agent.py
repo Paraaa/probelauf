@@ -161,18 +161,31 @@ def run_agent(
     Raises:
         AgentConfigError: ``tool_description_overrides`` names a tool the server lacks.
     """
-    return asyncio.run(_run(config, message, server_url, max_steps, client or AsyncOpenAI()))
+    return asyncio.run(_run(config, message, server_url, max_steps, client))
 
 
 async def _run(
-    config: AgentConfig, message: str, server_url: str, max_steps: int, client: AsyncOpenAI
+    config: AgentConfig,
+    message: str,
+    server_url: str,
+    max_steps: int,
+    client: AsyncOpenAI | None,
 ) -> tuple[str, list[Step]]:
-    """Run :func:`_loop` in an MCP session, unwrapping the task groups the SDK raises."""
+    """Run :func:`_loop` in an MCP session, unwrapping the task groups the SDK raises.
+
+    A default OpenAI client is created and closed inside the event loop; one created
+    outside would be cleaned up after ``asyncio.run`` closed the loop.
+    """
+    owned = client is None
+    openai_client = AsyncOpenAI() if client is None else client
     try:
         async with Client(server_url) as mcp:
-            return await _loop(config, message, max_steps, client, mcp)
+            return await _loop(config, message, max_steps, openai_client, mcp)
     except BaseExceptionGroup as group:
         raise _sole_exception(group) from None
+    finally:
+        if owned:
+            await openai_client.close()
 
 
 def _sole_exception(group: BaseExceptionGroup) -> BaseException:
