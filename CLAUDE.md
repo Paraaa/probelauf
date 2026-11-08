@@ -20,7 +20,7 @@ Sources of truth:
 
 ## Status
 
-Core v0.1 is in progress. Tasks 01–12 are done (project setup, scenario model, adapter protocols and wiring, invoicing MCP server, agent and adapters, store and releases, runner, hard-check grading, fact extraction, compare and gate, CLI). Next is task 13 (invoicing scenarios and first benchmark), the end-to-end acceptance test. When a task is finished, update its status in `docs/tasks/README.md` and in this section.
+Core v0.1 is complete: tasks 01–13 are done. The acceptance test passed on 2026-11-08: the gate blocks the degraded config (exit 2) and passes two baseline runs against each other (exit 0); results are in the invoicing README. The package is documented in `docs/concepts/`; keep those pages in sync with the code. When a task is finished, update its status in `docs/tasks/README.md` and in this section.
 
 ## Layout
 

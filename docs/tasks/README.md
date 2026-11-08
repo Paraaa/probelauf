@@ -18,7 +18,7 @@ Implementation plan for core v0.1. The package as built is documented in [../con
 | 10 | [Fact extraction](10-fact-extraction.md) | 09 | done |
 | 11 | [Compare and gate](11-compare-and-gate.md) | 09 | done |
 | 12 | [CLI](12-cli.md) | 07, 08, 11 | done |
-| 13 | [Invoicing scenarios and first benchmark](13-invoicing-scenarios.md) | 06, 10, 12 | todo |
+| 13 | [Invoicing scenarios and first benchmark](13-invoicing-scenarios.md) | 06, 10, 12 | done |
 
 ```
 01 ─┬─ 02 ─┬─ 03 ─────────┬─ 06 ─┐

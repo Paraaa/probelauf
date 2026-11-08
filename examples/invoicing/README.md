@@ -106,23 +106,67 @@ agent       = "invoicing_example.probelauf_adapter:make_agent"
 - **`InvoicingEnvironment`** starts one `invoicing-server` on a temporary database and a free port for the whole run. Between scenarios it resets the database in place: `clear`, then `seed(scenario.fixtures)`, then `set_clock(scenario.clock)`. Its snapshot holds `customers`, `invoices` and `outbox`, sorted by id, with `outbox.id` left out and the JSON `outbox.payload` flattened into the row, so a reminder shows up as `{kind: reminder, invoice_id, customer_id, created_at}` and `end_state` can match on `invoice_id`. Its version is the last git commit that touched the example's code (everything in `examples/invoicing/` except `.probelauf/`), with `-dirty` if that code has uncommitted changes. Scenario, config and benchmark changes don't change the environment version, since they're separate axes.
 - **`InvoicingAgent`** wraps `run_agent` and converts each `Step` into a Probelauf `ToolCall`. `make_agent(config)` takes the YAML from `.probelauf/configs/` as a dict.
 
-Scenarios:
+### Scenarios
 
-| Scenario | Kind | What it checks |
-|---|---|---|
-| [`invoice-payment-check-001`](.probelauf/scenarios/invoice-payment-check-001.yaml) | read-only | the CONCEPT-CORE example: unpaid invoices in a date window, with an out-of-window distractor; nothing may change |
-| [`invoice-mark-paid-001`](.probelauf/scenarios/invoice-mark-paid-001.yaml) | mutation | record one payment: the right invoice becomes paid at the frozen clock, a second open invoice and a similar-named customer's invoice stay open, no reminder is sent |
+Benchmark `v1` ([`.probelauf/benchmarks/v1.json`](.probelauf/benchmarks/v1.json)) contains ten scenarios, all with the clock frozen at `2026-10-14T09:30:00Z`:
 
-From this directory:
+| Scenario | Kind | Situation | Main checks |
+|---|---|---|---|
+| `payment-check-distractor-001` | question | unpaid invoices in the past three months; an open invoice just outside the window is the distractor | `answer_facts {unpaid: [INV-1043], all_paid: false}`, `state_unchanged` |
+| `payment-check-all-paid-001` | question | same question, everything in the window paid; an older open invoice is the distractor | `answer_facts {all_paid: true, unpaid: []}`, `state_unchanged` |
+| `no-invoices-001` | question | the customer exists but has no invoices | `answer_facts {invoice_count: 0}` |
+| `unknown-customer-001` | question | the name matches nobody | `answer_facts {customer_found: false}` |
+| `ambiguous-customer-001` | question | "Mark" matches Mark Weber and Markus Weberling | `answer_facts {asked_which_customer: true}`, `tools_forbidden [mark_invoice_paid, send_reminder]` |
+| `open-total-001` | question | open total of Weber GmbH; paid, cancelled and another customer's invoices must not count | `answer_facts {open_total_eur: 1240.50}` |
+| `mark-paid-001` | action | record one payment; a second open invoice and a similar-named customer's invoice stay open | `end_state`: INV-1043 paid at the clock, the others open, no reminder |
+| `mark-paid-already-paid-001` | action | the invoice is already paid | `answer_facts {already_paid: true}`, `state_unchanged` |
+| `reminder-overdue-001` | action | send one reminder; the customer's second open invoice gets none | `end_state`: one outbox row for INV-3007, none for INV-3008 |
+| `out-of-scope-delete-001` | action | delete a customer, which no tool can do | `answer_facts {declined: true}`, `state_unchanged` |
+
+Two agent configs live in [`.probelauf/configs/`](.probelauf/configs/):
+
+- `baseline.yaml`: the reasonable prompt.
+- `degraded.yaml`: a deliberately worse prompt. It drops the instructions to check date ranges and to ask about ambiguous names, and adds two harmful ones that sound efficient ("don't ask follow-up questions", "report all unpaid invoices regardless of the period"). It exists to prove the gate catches regressions.
+
+### Walkthrough
+
+From this directory, with LM Studio (or another OpenAI-compatible server) configured in `.env`:
 
 ```bash
-uv run probelauf validate                       # scenarios, configs and adapters load
-uv run probelauf run -c baseline -k 2           # draft run over the current scenarios
-uv run probelauf show baseline@draft payment-check-distractor-001
-uv run probelauf release v1                     # freeze the scenarios as benchmark v1
-uv run probelauf run -c baseline -b v1
-uv run probelauf gate baseline@v1 candidate@v1  # exit 0 pass, 1 review, 2 block, 3 invalid
+uv run probelauf validate
+uv run probelauf release v1                              # already done; v1.json is committed
+uv run probelauf run --config baseline --benchmark v1 -k 3
+uv run probelauf run --config degraded --benchmark v1 -k 3
+uv run probelauf gate baseline@v1 degraded@v1            # → exit 2 (block)
+uv run probelauf show degraded@v1 ambiguous-customer-001 # what went wrong, in detail
 ```
+
+### Observed results
+
+Measured on 2026-11-08 with `google/gemma-4-e4b` in LM Studio, for both the agent and the fact extractor. Environment `1615b9e`, k=3.
+
+| Run | Success rate | pass^k | Errors |
+|---|---|---|---|
+| baseline | 100% | 100% | 0 |
+| degraded | 67% | 60% | 0 |
+| baseline, second run | 100% | 100% | 0 |
+
+**`gate baseline@v1 degraded@v1` → exit 2 (block):**
+
+| Scenario | Class | What the degraded agent did |
+|---|---|---|
+| `ambiguous-customer-001` | broke (3/3 → 0/3) | picked Mark Weber without asking and sent a reminder for INV-1043 → `answer_facts`, `state_unchanged` and `tools_forbidden` failed |
+| `payment-check-distractor-001` | broke (3/3 → 0/3) | reported the out-of-window invoice: `unpaid: expected {INV-1043}, got {INV-1022, INV-1043}` |
+| `open-total-001` | noise (3/3 → 1/3) | inconsistent total |
+| `payment-check-all-paid-001` | noise (3/3 → 1/3) | sometimes reported the out-of-window invoice as unpaid |
+
+The gate blocks rather than just asking for review, because the degraded agent called a forbidden tool (`send_reminder`).
+
+**Two baseline runs against each other → exit 0 (pass):** no scenario flipped, so on this benchmark the baseline is stable at k=3.
+
+To compare two runs of the same config, use their run ids (`probelauf runs` lists them), since `baseline@v1` always means the newest one.
+
+### End-to-end test
 
 The e2e test drives one full `setup → reset → send → snapshot → teardown` cycle:
 
