@@ -17,6 +17,7 @@ from collections.abc import Callable
 
 from probelauf.adapters import AgentTurn, AgentUnderTest, Environment, Snapshot
 from probelauf.config import AgentConfig, Project, load_agent_config
+from probelauf.grade import grade as default_grade
 from probelauf.scenario import Scenario, load_scenarios
 from probelauf.store import DRAFT, Check, Result, RunWriter, Status, Transcript, load_benchmark
 
@@ -31,23 +32,6 @@ class RunError(RuntimeError):
     """A run couldn't start: no matching scenarios, or the environment failed to set up."""
 
 
-def no_checks(
-    scenario: Scenario, turn: AgentTurn, before: Snapshot, after: Snapshot
-) -> list[Check]:
-    """Placeholder :data:`Grader` until hard-check grading exists (task 09).
-
-    Args:
-        scenario (Scenario): Unused.
-        turn (AgentTurn): Unused.
-        before (Snapshot): Unused.
-        after (Snapshot): Unused.
-
-    Returns:
-        list[Check]: Always empty, so every repeat without errors passes.
-    """
-    return []
-
-
 def run(
     project: Project,
     config_name: str,
@@ -55,7 +39,7 @@ def run(
     k: int | None = None,
     scenario_filter: str | None = None,
     *,
-    grade: Grader = no_checks,
+    grade: Grader = default_grade,
     out: Output = print,
 ) -> str:
     """Run a benchmark, or the current scenarios, with one agent config.
@@ -68,7 +52,8 @@ def run(
         k (int | None): Repeats per scenario, defaults to
             :attr:`~probelauf.config.Project.k`.
         scenario_filter (str | None): Glob on the scenario id, e.g. ``"invoice-*"``.
-        grade (Grader): Grades each repeat, see :data:`Grader`.
+        grade (Grader): Grades each repeat, see :data:`Grader`. Defaults to
+            :func:`~probelauf.grade.grade`.
         out (Output): Receives the progress lines.
 
     Returns:
@@ -114,7 +99,7 @@ def run_scenarios(
     *,
     benchmark: str,
     k: int,
-    grade: Grader = no_checks,
+    grade: Grader = default_grade,
     out: Output = print,
 ) -> str:
     """Run the given scenarios k times with ready-made adapters.

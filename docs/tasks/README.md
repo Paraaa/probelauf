@@ -14,7 +14,7 @@ Implementation plan for [CONCEPT-CORE.md](../concept/CONCEPT-CORE.md). Work thro
 | 06 | [Invoicing adapters](06-invoicing-adapters.md) | 03, 05 | done |
 | 07 | [Store and releases](07-store-and-releases.md) | 02 | done |
 | 08 | [Runner](08-runner.md) | 03, 07 | done |
-| 09 | [Hard-check grading](09-grading-hard-checks.md) | 08 | todo |
+| 09 | [Hard-check grading](09-grading-hard-checks.md) | 08 | done |
 | 10 | [Fact extraction](10-fact-extraction.md) | 09 | todo |
 | 11 | [Compare and gate](11-compare-and-gate.md) | 09 | todo |
 | 12 | [CLI](12-cli.md) | 07, 08, 11 | todo |
@@ -55,7 +55,11 @@ Defaults chosen during task writing (open to change):
 - Snapshots exclude volatile fields; the environment adapter handles this, so there are no diff-ignore rules in the core.
 - Result statuses: `pass`, `fail`, `env_error`, `harness_error`. Errors never count as agent failures.
 - `load_benchmark` ignores scenario files that aren't in the release, including broken ones, so a half-written draft doesn't block runs of released benchmarks. Broken files are named only if a released scenario is missing.
-- The runner's loop is the public `run_scenarios(project, env, agent, config, scenarios, ...)`. `run()` only loads the config and scenarios and builds the adapters, so tests pass fakes straight in. Until task 09, the grader returns no checks, so every repeat without errors counts as `pass`.
+- The runner's loop is the public `run_scenarios(project, env, agent, config, scenarios, ...)`. `run()` only loads the config and scenarios and builds the adapters, so tests pass fakes straight in. The default grader is `grade.grade`.
+- Checks are stored as `store.Check` (name, passed, detail); task 09's `CheckResult` is that same class, not a second one.
+- Value comparison in checks is type-aware: ints and floats compare numerically (`1 == 1.0`), but a bool never equals a number (`True != 1`, unlike Python's `==`).
+- `state_unchanged` diffs match rows by `id` when every row has a unique one, otherwise by position.
+- Run results are stored as an indented `results.json` array instead of `results.jsonl`, so they're readable. It's rewritten atomically after each result, so a crash leaves a valid file.
 - `latest_run` returns only complete runs (finished, not interrupted), so a partial run never becomes a baseline.
 - The frozen clock reaches the agent via a `get_current_date` tool on the server, not via the agent's prompt.
 
