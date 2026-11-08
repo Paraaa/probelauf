@@ -91,7 +91,7 @@ On the demo data it answers the "past three months" question correctly: it calls
   probelauf.toml     adapters and run settings
   configs/           agent configs (baseline.yaml)
   scenarios/         scenario YAML files
-  benchmarks/        released benchmarks (task 07)
+  benchmarks/        released benchmarks (v1.json)
   runs/              run results (gitignored)
 ```
 
@@ -103,7 +103,7 @@ environment = "invoicing_example.probelauf_adapter:make_environment"
 agent       = "invoicing_example.probelauf_adapter:make_agent"
 ```
 
-- **`InvoicingEnvironment`** starts one `invoicing-server` on a temporary database and a free port for the whole run. Between scenarios it resets the database in place: `clear`, then `seed(scenario.fixtures)`, then `set_clock(scenario.clock)`. Its snapshot holds `customers`, `invoices` and `outbox`, sorted by id, with `outbox.id` left out and the JSON `outbox.payload` flattened into the row, so a reminder shows up as `{kind: reminder, invoice_id, customer_id, created_at}` and `end_state` can match on `invoice_id`. Its version is the last git commit that touched the example's code (everything in `examples/invoicing/` except `.probelauf/`), with `-dirty` if that code has uncommitted changes. Scenario, config and benchmark changes don't change the environment version, since they're separate axes.
+- **`InvoicingEnvironment`** starts one `invoicing-server` on a temporary database and a free port for the whole run. Between scenarios it resets the database in place: `clear`, then `seed(scenario.fixtures)`, then `set_clock(scenario.clock)`. Its snapshot holds `customers`, `invoices` and `outbox`, sorted by id, with `outbox.id` left out and the JSON `outbox.payload` flattened into the row, so a reminder shows up as `{kind: reminder, invoice_id, customer_id, created_at}` and `end_state` can match on `invoice_id`. Its version is the last git commit that touched the code that runs (`src/` and `pyproject.toml`), with `-dirty` if that code has uncommitted changes. Scenario, config and benchmark changes are separate axes, and tests and docs don't change behaviour, so none of them change the environment version.
 - **`InvoicingAgent`** wraps `run_agent` and converts each `Step` into a Probelauf `ToolCall`. `make_agent(config)` takes the YAML from `.probelauf/configs/` as a dict.
 
 ### Scenarios

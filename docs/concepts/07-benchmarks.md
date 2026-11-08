@@ -68,7 +68,7 @@ Every run records three independent things:
 
 If both changed, the comparison warns that flips can't be attributed to either.
 
-Keep the axes apart in your adapter too: compute the environment version from your system's code only, without `.probelauf/`, so committing a benchmark or editing a scenario doesn't count as an environment change.
+Keep the axes apart in your adapter too: compute the environment version from the code that runs only, not from `.probelauf/`, tests or docs, so committing a benchmark or fixing a README doesn't count as an environment change.
 
 ## Draft runs
 

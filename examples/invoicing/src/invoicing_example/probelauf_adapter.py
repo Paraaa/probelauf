@@ -26,8 +26,8 @@ EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 SNAPSHOT_TABLES = {"customers": "id", "invoices": "id", "outbox": "id"}
 """Table name to the primary key its rows are sorted by in a snapshot."""
 
-_CODE_PATHS = (".", ":(exclude).probelauf")
-"""Git pathspecs for the example's code: the example directory without ``.probelauf/``."""
+_CODE_PATHS = ("src", "pyproject.toml")
+"""Git pathspecs for the code that runs: not ``.probelauf/``, tests or docs."""
 
 VOLATILE_COLUMNS = {"outbox": {"id"}}
 """Columns left out of snapshots, because they don't come from fixtures or the clock."""
@@ -70,15 +70,15 @@ class InvoicingEnvironment:
         return self._tmp_dir / "invoicing.db"
 
     def version(self) -> str:
-        """Return the git commit of the example's code, excluding ``.probelauf/``.
+        """Return the git commit of the code that runs: ``src/`` and ``pyproject.toml``.
 
-        Scenarios, configs and benchmarks live in ``.probelauf/`` and are versioned on their
-        own axes, so changing them doesn't change the environment version.
+        Scenarios, configs and benchmarks in ``.probelauf/`` are versioned on their own
+        axes, and tests and docs don't change behaviour, so none of them change the
+        environment version.
 
         Returns:
-            str: The last commit that touched ``examples/invoicing/`` outside
-            ``.probelauf/``, plus ``-dirty`` if that code has uncommitted changes.
-            ``"unknown"`` outside a git checkout or without git.
+            str: The last commit that touched that code, plus ``-dirty`` if it has
+            uncommitted changes. ``"unknown"`` outside a git checkout or without git.
         """
         try:
             sha = _git("log", "-1", "--format=%H", "--", *_CODE_PATHS)

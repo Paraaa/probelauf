@@ -1,7 +1,7 @@
 """Invoicing support agent: OpenAI Chat Completions with a hand-written MCP tool loop.
 
 This is the agent a team would build for the invoicing system. It knows nothing about
-Probelauf; the adapter in task 06 wraps it.
+Probelauf; ``probelauf_adapter.py`` wraps it.
 """
 
 import argparse

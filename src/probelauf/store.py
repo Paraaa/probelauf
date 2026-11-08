@@ -245,7 +245,7 @@ class RunInfo(_Model):
         finished_at (datetime | None): End time, ``None`` while running or after a crash.
         interrupted (bool): The run was stopped early, e.g. by Ctrl-C.
         probelauf_version (str): Version of Probelauf that ran it.
-        extractor_model (str | None): Fact extraction model, if any (task 10).
+        extractor_model (str | None): Fact extraction model, if any scenario needed one.
     """
 
     run_id: str

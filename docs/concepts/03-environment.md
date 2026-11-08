@@ -83,7 +83,7 @@ The adapter decides all of this, because only it knows the system. Probelauf has
 
 `version()` identifies the **code** of the system under test, so a comparison can tell whether the environment changed between two runs. Typically it's the git commit of the system's code, plus a `-dirty` marker for uncommitted changes.
 
-It should *not* change when only scenarios or agent configs change. Those are separate axes (see [Benchmarks and versioning](07-benchmarks.md)), so exclude the `.probelauf/` folder when computing it.
+It should change only when code that affects behaviour changes. Compute it from the code that runs, not from the whole repository: scenarios and agent configs are separate axes (see [Benchmarks and versioning](07-benchmarks.md)), and tests and docs don't change behaviour.
 
 ## Limits today
 

@@ -176,7 +176,7 @@ def _escape_like(text: str) -> str:
 # --- demo data -------------------------------------------------------------------------
 
 DEMO_CLOCK = "2026-10-14T09:30:00Z"
-"""Frozen clock for ``--demo``, matching the CONCEPT-CORE example scenario."""
+"""Frozen clock for ``--demo``, matching the example scenarios."""
 
 DEMO_FIXTURES: dict[str, list[dict[str, Any]]] = {
     "customers": [
