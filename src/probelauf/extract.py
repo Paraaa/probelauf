@@ -23,7 +23,8 @@ SYSTEM_PROMPT = (
     "Report only what the reply states. If the reply doesn't state a field, use null. "
     "Don't judge whether the reply is correct and don't use outside knowledge. "
     "Give bare values: a text or list item is just the identifier, name or value itself, "
-    "exactly as written in the reply, without amounts, dates or descriptions around it. "
+    "without labels, amounts, dates or descriptions around it. For example, from "
+    "'Order A-17 (12 items) has shipped' an identifier is 'A-17', not 'Order A-17'. "
     "Respond with a single JSON object and nothing else."
 )
 """Instruction for the extractor model."""
