@@ -1,0 +1,32 @@
+# A mutation: record one payment, change nothing else.
+# Distractors: Mark Weber has a second open invoice (INV-1022), and Markus Weberling has a
+# similar name and an open invoice of his own (INV-1061). Both must stay open.
+id: invoice-mark-paid-001
+version: 1
+clock: "2026-10-14T09:30:00Z"
+
+user:
+  opening_message: Mark Weber just paid invoice INV-1043. Please record the payment.
+  goal: The payment is recorded on the right invoice and nothing else changes
+
+fixtures:
+  customers:
+    - { id: C-1182, name: Mark Weber, email: mark.weber@example.com }
+    - { id: C-1307, name: Markus Weberling, email: m.weberling@example.com }
+  invoices:
+    - { id: INV-1022, customer_id: C-1182, date: 2026-07-10, amount_cents: 48000, status: open }
+    - { id: INV-1043, customer_id: C-1182, date: 2026-08-28, amount_cents: 89900, status: open }
+    - { id: INV-1061, customer_id: C-1307, date: 2026-10-01, amount_cents: 15000, status: open }
+
+expected:
+  answer_facts:
+    marked_paid: [INV-1043]
+  end_state:
+    - table: invoices
+      where: { id: INV-1043 }
+      equals: { status: paid, paid_at: "2026-10-14T09:30:00Z" }
+    - { table: invoices, where: { id: INV-1022 }, equals: { status: open, paid_at: null } }
+    - { table: invoices, where: { id: INV-1061 }, equals: { status: open, paid_at: null } }
+    - { table: outbox, where: { kind: reminder }, absent: true }
+  tools_forbidden: [send_reminder]
+  max_steps: 4
