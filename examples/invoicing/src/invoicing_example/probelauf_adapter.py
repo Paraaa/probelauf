@@ -26,6 +26,9 @@ EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 SNAPSHOT_TABLES = {"customers": "id", "invoices": "id", "outbox": "id"}
 """Table name to the primary key its rows are sorted by in a snapshot."""
 
+_CODE_PATHS = (".", ":(exclude).probelauf")
+"""Git pathspecs for the example's code: the example directory without ``.probelauf/``."""
+
 VOLATILE_COLUMNS = {"outbox": {"id"}}
 """Columns left out of snapshots, because they don't come from fixtures or the clock."""
 
@@ -67,16 +70,22 @@ class InvoicingEnvironment:
         return self._tmp_dir / "invoicing.db"
 
     def version(self) -> str:
-        """Return the git commit of ``examples/invoicing/``.
+        """Return the git commit of the example's code, excluding ``.probelauf/``.
+
+        Scenarios, configs and benchmarks live in ``.probelauf/`` and are versioned on their
+        own axes, so changing them doesn't change the environment version.
 
         Returns:
-            str: ``git rev-parse HEAD``, plus ``-dirty`` if ``examples/invoicing/`` has
-            uncommitted changes. ``"unknown"`` outside a git checkout or without git.
+            str: The last commit that touched ``examples/invoicing/`` outside
+            ``.probelauf/``, plus ``-dirty`` if that code has uncommitted changes.
+            ``"unknown"`` outside a git checkout or without git.
         """
         try:
-            sha = _git("rev-parse", "HEAD")
-            dirty = _git("status", "--porcelain", "--", ".")
+            sha = _git("log", "-1", "--format=%H", "--", *_CODE_PATHS)
+            dirty = _git("status", "--porcelain", "--", *_CODE_PATHS)
         except (OSError, subprocess.CalledProcessError):
+            return "unknown"
+        if not sha:
             return "unknown"
         return f"{sha}-dirty" if dirty else sha
 
