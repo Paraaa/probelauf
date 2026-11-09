@@ -138,6 +138,7 @@ def run_agent(
     server_url: str,
     max_steps: int,
     *,
+    history: list[dict[str, str]] | None = None,
     client: AsyncOpenAI | None = None,
 ) -> tuple[str, list[Step]]:
     """Answer one user message, using the MCP server's tools.
@@ -151,6 +152,9 @@ def run_agent(
         message (str): The user's message.
         server_url (str): Streamable HTTP endpoint of the MCP server.
         max_steps (int): Maximum number of tool calls.
+        history (list[dict[str, str]] | None): Earlier messages of the conversation, each
+            with ``role`` (``user`` or ``assistant``) and ``content``, oldest first. They go
+            between the system prompt and ``message``.
         client (AsyncOpenAI | None): OpenAI client. Defaults to one configured from
             ``OPENAI_BASE_URL`` and ``OPENAI_API_KEY``.
 
@@ -161,7 +165,7 @@ def run_agent(
     Raises:
         AgentConfigError: ``tool_description_overrides`` names a tool the server lacks.
     """
-    return asyncio.run(_run(config, message, server_url, max_steps, client))
+    return asyncio.run(_run(config, message, server_url, max_steps, history or [], client))
 
 
 async def _run(
@@ -169,6 +173,7 @@ async def _run(
     message: str,
     server_url: str,
     max_steps: int,
+    history: list[dict[str, str]],
     client: AsyncOpenAI | None,
 ) -> tuple[str, list[Step]]:
     """Run :func:`_loop` in an MCP session, unwrapping the task groups the SDK raises.
@@ -180,7 +185,7 @@ async def _run(
     openai_client = AsyncOpenAI() if client is None else client
     try:
         async with Client(server_url) as mcp:
-            return await _loop(config, message, max_steps, openai_client, mcp)
+            return await _loop(config, message, max_steps, history, openai_client, mcp)
     except BaseExceptionGroup as group:
         raise _sole_exception(group) from None
     finally:
@@ -199,11 +204,17 @@ def _sole_exception(group: BaseExceptionGroup) -> BaseException:
 
 
 async def _loop(
-    config: AgentConfig, message: str, max_steps: int, client: AsyncOpenAI, mcp: Client
+    config: AgentConfig,
+    message: str,
+    max_steps: int,
+    history: list[dict[str, str]],
+    client: AsyncOpenAI,
+    mcp: Client,
 ) -> tuple[str, list[Step]]:
     """The tool loop described in :func:`run_agent`."""
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": config.system_prompt},
+        *({"role": m["role"], "content": m["content"]} for m in history),
         {"role": "user", "content": message},
     ]
     steps: list[Step] = []

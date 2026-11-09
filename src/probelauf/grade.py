@@ -53,9 +53,7 @@ def grade(
     if expected.answer_facts:
         if extractor is None:
             raise ExtractionError("scenario has answer_facts but no fact extractor is set")
-        extracted = extractor.extract(
-            scenario.user.opening_message, turn.reply, expected.answer_facts
-        )
+        extracted = extractor.extract(_question(scenario), turn.reply, expected.answer_facts)
         checks.append(compare_facts(expected.answer_facts, extracted))
     if expected.state_unchanged:
         checks.append(check_state_unchanged(before, after))
@@ -262,3 +260,12 @@ def _fmt(value: Any) -> str:
     if isinstance(value, str):
         return repr(value)
     return json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
+
+
+def _question(scenario: Scenario) -> str:
+    """The message under test, preceded by the earlier conversation if there is one."""
+    user = scenario.user
+    if not user.history:
+        return user.opening_message
+    lines = [f"{m.role}: {m.content}" for m in user.history]
+    return "\n".join([*lines, f"user: {user.opening_message}"])

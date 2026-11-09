@@ -68,15 +68,17 @@ See [Environment](03-environment.md).
 ## 3. The agent adapter
 
 ```python
-from probelauf import AgentTurn, McpServer, ToolCall
+from probelauf import AgentTurn, HistoryMessage, McpServer, ToolCall
 
 
 class MyAgent:
     def __init__(self, config: dict) -> None:
         self.config = config
 
-    def send(self, message: str, mcp_servers: list[McpServer], max_steps: int) -> AgentTurn:
-        reply, steps = my_agent.answer(message, server_url=mcp_servers[0].url,
+    def send(self, message: str, mcp_servers: list[McpServer], max_steps: int,
+             history: list[HistoryMessage]) -> AgentTurn:
+        earlier = [{"role": m.role, "content": m.content} for m in history]
+        reply, steps = my_agent.answer(message, history=earlier, server_url=mcp_servers[0].url,
                                        max_tool_calls=max_steps, **self.config)
         return AgentTurn(
             reply=reply,
@@ -88,7 +90,7 @@ def make_agent(config: dict) -> MyAgent:
     return MyAgent(config)
 ```
 
-Your agent needs to accept the server URL from outside, enforce a tool call limit, start from a fresh context on every call, and report its tool calls. See [Agent](04-agent.md).
+Your agent needs to accept the server URL and earlier messages from outside, enforce a tool call limit, start from a fresh context on every call, and report its tool calls. See [Agent](04-agent.md).
 
 ## 4. Create `.probelauf/`
 

@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import pytest
@@ -175,3 +176,45 @@ def test_hash_changes_when_any_value_changes(mutate) -> None:
     before = content_hash(Scenario.model_validate(data))
     mutate(data)
     assert content_hash(Scenario.model_validate(data)) != before
+
+
+HISTORY = [
+    {"role": "user", "content": "Did Mark pay his invoices?"},
+    {"role": "assistant", "content": "Which Mark do you mean, Mark Weber or Markus Weberling?"},
+]
+
+
+def test_history_defaults_to_empty_and_keeps_the_hash() -> None:
+    without = load_scenario(EXAMPLE)
+    raw = _raw()
+    raw["user"]["history"] = []
+    assert without.user.history == []
+    assert content_hash(Scenario.model_validate(raw)) == content_hash(without)
+
+
+def test_history_loads_and_changes_the_hash(tmp_path: Path) -> None:
+    raw = _raw()
+    raw["user"]["history"] = HISTORY
+    s = load_scenario(_write(tmp_path, raw))
+    assert [(m.role, m.content) for m in s.user.history] == [
+        ("user", "Did Mark pay his invoices?"),
+        ("assistant", "Which Mark do you mean, Mark Weber or Markus Weberling?"),
+    ]
+    assert content_hash(s) != content_hash(load_scenario(EXAMPLE))
+
+
+@pytest.mark.parametrize(
+    ("history", "message"),
+    [
+        ([HISTORY[1]], "history[0] must have role 'user'"),
+        ([HISTORY[0], HISTORY[0]], "history[1] must have role 'assistant'"),
+        ([HISTORY[0]], "must end with an assistant message"),
+        ([{"role": "system", "content": "x"}], "role"),
+        ([{"role": "user", "content": ""}], "content"),
+    ],
+)
+def test_invalid_history_is_rejected(tmp_path: Path, history: list, message: str) -> None:
+    raw = _raw()
+    raw["user"]["history"] = history
+    with pytest.raises(ScenarioError, match=re.escape(message)):
+        load_scenario(_write(tmp_path, raw))

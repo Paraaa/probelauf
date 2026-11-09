@@ -255,3 +255,20 @@ def test_show_filters_attempts(project: Path) -> None:
     assert headers == ["#1", "#2", "#3"]
 
     assert _cli("show", passing, "--failed").output.strip() == "no matching attempts"
+
+
+def test_show_prints_the_history(project: Path) -> None:
+    history = (
+        "user:\n  history:\n"
+        '    - { role: user, content: "Did Mark pay?" }\n'
+        '    - { role: assistant, content: "Which Mark?" }\n'
+    )
+    scenario = project / ".probelauf" / "scenarios" / "a.yaml"
+    scenario.write_text(NO_FACTS.replace("user:\n", history, 1))
+
+    run_id = _run_id(_cli("run", "-c", "baseline", "-k", "1").output)
+    detail = _cli("show", run_id, SCENARIO_ID)
+
+    assert detail.exit_code == 0, detail.output
+    assert "  user:  Did Mark pay?   (history)\n  agent: Which Mark?   (history)\n" in detail.output
+    assert "  user:  Did Mark Weber pay" in detail.output

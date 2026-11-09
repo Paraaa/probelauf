@@ -24,6 +24,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, TypeAdapter, V
 from probelauf.adapters import Snapshot, ToolCall
 from probelauf.config import AgentConfig, Project
 from probelauf.scenario import (
+    HistoryMessage,
     Scenario,
     ScenarioError,
     content_hash,
@@ -310,6 +311,7 @@ class Transcript(_Model):
     Attributes:
         scenario_id (str): :attr:`~probelauf.scenario.Scenario.id`.
         repeat (int): 1-based repeat number.
+        history (list[HistoryMessage]): The conversation before the message under test.
         opening_message (str): The message sent to the agent.
         reply (str | None): The agent's reply, ``None`` if it failed.
         tool_calls (list[dict[str, Any]]): Every :class:`~probelauf.adapters.ToolCall` as
@@ -322,6 +324,7 @@ class Transcript(_Model):
 
     scenario_id: str
     repeat: int = Field(ge=1)
+    history: list[HistoryMessage] = []
     opening_message: str
     reply: str | None = None
     tool_calls: list[dict[str, Any]] = []

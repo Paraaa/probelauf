@@ -53,7 +53,8 @@ class FactExtractor(Protocol):
         """Extract one value per field of ``answer_facts`` from ``reply``.
 
         Args:
-            question (str): The user's message.
+            question (str): The user's message, preceded by the earlier conversation
+                (one ``role: text`` line per message) if the scenario has a history.
             reply (str): The agent's reply.
             answer_facts (dict[str, Fact]): The expected facts. Only names and types may be
                 used; the values must not reach the model.
@@ -122,7 +123,8 @@ class Extractor:
         Invalid output is retried once, with the validation error added to the conversation.
 
         Args:
-            question (str): The user's message.
+            question (str): The user's message, preceded by the earlier conversation
+                (one ``role: text`` line per message) if the scenario has a history.
             reply (str): The agent's reply.
             answer_facts (dict[str, Fact]): The expected facts. Only names and types reach
                 the model, see :func:`build_schema` and :func:`build_prompt`.

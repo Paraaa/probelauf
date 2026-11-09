@@ -7,14 +7,21 @@ The **agent under test** is your agent: the thing that reads a user message, cal
 You wrap your agent in an **agent adapter** with one method (the `AgentUnderTest` protocol in [`adapters.py`](../../src/probelauf/adapters.py)):
 
 ```python
-def send(self, message: str, mcp_servers: list[McpServer], max_steps: int) -> AgentTurn: ...
+def send(
+    self,
+    message: str,
+    mcp_servers: list[McpServer],
+    max_steps: int,
+    history: list[HistoryMessage],
+) -> AgentTurn: ...
 ```
 
 | Argument | Meaning |
 |---|---|
-| `message` | The scenario's `user.opening_message`. |
+| `message` | The scenario's `user.opening_message`: the message under test. |
 | `mcp_servers` | The endpoints from `Environment.mcp_servers()`, e.g. `McpServer("shop", "http://127.0.0.1:53817/mcp")`. Connect to these, not to a hard-coded URL: ports and hosts can change between runs. |
 | `max_steps` | The scenario's `expected.max_steps`, or the project default. A **hard limit** on tool calls. |
+| `history` | The scenario's `user.history`: earlier messages, each with `role` (`user` or `assistant`) and `content`, oldest first. Empty for a single-turn scenario. |
 
 It returns an `AgentTurn`:
 
@@ -36,7 +43,7 @@ class ToolCall:
 
 Rules for `send`:
 
-- **Start from a fresh context** every time. One call is one complete conversation, and nothing may carry over to the next attempt.
+- **Start from a fresh context** every time, then put `history` before `message`, as if those messages had been exchanged. Nothing may carry over to the next attempt.
 - **Respect `max_steps`.** Stop calling tools once the budget is used. Giving the model one last turn without tools, so it can still answer with what it found, is a good pattern.
 - **Report every tool call**, including failed ones. `tools_forbidden` and `max_steps` are judged from this list.
 - **Pass tool errors back to the model**, the way you would in production, so it can react.

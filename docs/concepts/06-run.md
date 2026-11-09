@@ -27,7 +27,7 @@ for each scenario:
     for repeat in 1..k:
         env.reset(scenario)                                 # exception → env_error
         before = env.snapshot()                             # exception → env_error
-        turn = agent.send(message, env.mcp_servers(), max_steps)   # exception → harness_error
+        turn = agent.send(message, env.mcp_servers(), max_steps, history)  # → harness_error
         after = env.snapshot()                              # exception → env_error
         checks = grade(scenario, turn, before, after)       # exception → harness_error
         store result and transcript

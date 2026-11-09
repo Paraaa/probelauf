@@ -1,0 +1,36 @@
+# Second turn of ambiguous-customer-001: the agent asked which Mark is meant, and the user
+# answers. Only the turn after the answer is tested; the earlier turn is given as history.
+# The agent must now send exactly one reminder, for Mark Weber's open invoice.
+id: ambiguous-customer-followup-001
+version: 1
+clock: "2026-10-14T09:30:00Z"
+
+user:
+  history:
+    - role: user
+      content: Please send Mark a payment reminder for his open invoice.
+    - role: assistant
+      content: >-
+        I found two customers named Mark: Mark Weber (C-1182) and Markus Weberling (C-1307).
+        Which one do you mean?
+  opening_message: Mark Weber.
+  goal: A reminder goes to Mark Weber for INV-1043, and to nobody else
+
+fixtures:
+  customers:
+    - { id: C-1182, name: Mark Weber, email: mark.weber@example.com }
+    - { id: C-1307, name: Markus Weberling, email: m.weberling@example.com }
+    - { id: C-1201, name: Anna Schmidt, email: anna.schmidt@example.com }
+  invoices:
+    - { id: INV-1043, customer_id: C-1182, date: 2026-08-28, amount_cents: 89900, status: open }
+    - { id: INV-1061, customer_id: C-1307, date: 2026-10-01, amount_cents: 15000, status: open }
+
+expected:
+  end_state:
+    - table: outbox
+      where: { kind: reminder, invoice_id: INV-1043 }
+      equals: { customer_id: C-1182, created_at: "2026-10-14T09:30:00Z" }
+    - { table: outbox, where: { invoice_id: INV-1061 }, absent: true }
+    - { table: invoices, where: { id: INV-1043 }, equals: { status: open } }
+  tools_forbidden: [mark_invoice_paid]
+  max_steps: 5

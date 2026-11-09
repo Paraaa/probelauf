@@ -3,7 +3,15 @@ from pathlib import Path
 import pytest
 from fakes import FakeAgent, FakeEnvironment, FakeExtractor
 
-from probelauf import AgentTurn, Scenario, StatePredicate, ToolCall, load_run, load_scenario
+from probelauf import (
+    AgentTurn,
+    HistoryMessage,
+    Scenario,
+    StatePredicate,
+    ToolCall,
+    load_run,
+    load_scenario,
+)
 from probelauf.config import AgentConfig, load_project
 from probelauf.extract import ExtractionError
 from probelauf.grade import (
@@ -291,3 +299,18 @@ def test_runner_uses_grade_by_default(tmp_path: Path) -> None:
         "tools_forbidden": False,
         "max_steps": True,
     }
+
+
+def test_extractor_question_includes_the_history() -> None:
+    user = EXAMPLE.user.model_copy(
+        update={
+            "history": [
+                HistoryMessage(role="user", content="Did Mark pay?"),
+                HistoryMessage(role="assistant", content="Which Mark?"),
+            ],
+            "opening_message": "Mark Weber",
+        }
+    )
+    extractor = FakeExtractor()
+    grade(EXAMPLE.model_copy(update={"user": user}), _turn(), BEFORE, BEFORE, extractor)
+    assert extractor.calls[0][0] == "user: Did Mark pay?\nassistant: Which Mark?\nuser: Mark Weber"

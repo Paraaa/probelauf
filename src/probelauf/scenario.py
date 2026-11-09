@@ -3,7 +3,7 @@
 import hashlib
 import json
 from pathlib import Path
-from typing import Any, Self
+from typing import Any, Literal, Self
 
 import yaml
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -25,17 +25,46 @@ class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
+class HistoryMessage(_Model):
+    """One earlier message of the conversation, text only.
+
+    Attributes:
+        role (Literal["user", "assistant"]): Who wrote it.
+        content (str): The message text.
+    """
+
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1)
+
+
 class UserSpec(_Model):
     """The simulated user's side of a scenario.
 
     Attributes:
-        opening_message (str): The message sent to the agent via
+        history (list[HistoryMessage]): The conversation before the turn under test. It
+            starts with a user message, alternates and ends with an assistant message. Tool
+            calls aren't part of it; the fixtures hold the world state at this point.
+        opening_message (str): The message under test, sent to the agent via
             :meth:`~probelauf.adapters.AgentUnderTest.send`.
         goal (str): What the user wants to achieve. Documentation for scenario authors only.
     """
 
+    history: list[HistoryMessage] = []
     opening_message: str = Field(min_length=1)
     goal: str = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _history_alternates(self) -> Self:
+        for i, message in enumerate(self.history):
+            expected = "user" if i % 2 == 0 else "assistant"
+            if message.role != expected:
+                raise ValueError(
+                    f"history[{i}] must have role {expected!r}: the history starts with a user "
+                    "message and alternates"
+                )
+        if self.history and self.history[-1].role != "assistant":
+            raise ValueError("history must end with an assistant message")
+        return self
 
 
 class StatePredicate(_Model):

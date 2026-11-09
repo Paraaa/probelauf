@@ -62,10 +62,10 @@ def test_fake_agent_script_can_mutate_env() -> None:
         return AgentTurn("done", [ToolCall("update", {"id": 1}, {"ok": True})])
 
     agent = FakeAgent({"do it": act, "hi": AgentTurn("hello")}, env=env)
-    turn = agent.send("do it", env.mcp_servers(), max_steps=5)
+    turn = agent.send("do it", env.mcp_servers(), max_steps=5, history=[])
     assert turn.steps == 1 and env.tables["t"][0]["v"] == "b"
-    assert agent.send("hi", [], 5).reply == "hello"
-    assert agent.send("unknown", [], 5).reply == "I don't know."
+    assert agent.send("hi", [], 5, []).reply == "hello"
+    assert agent.send("unknown", [], 5, []).reply == "I don't know."
     assert agent.received[0] == ("do it", 5)
 
 
@@ -172,7 +172,7 @@ def test_load_agent_config_and_make_agent(tmp_path: Path) -> None:
     assert config.data == {"model": "m1", "default_reply": "hello"}
     assert len(config.sha256) == 64
     agent = project.make_agent(config)
-    assert agent.send("anything", [], 3).reply == "hello"
+    assert agent.send("anything", [], 3, []).reply == "hello"
 
 
 def test_config_hash_ignores_formatting_but_not_values(tmp_path: Path) -> None:

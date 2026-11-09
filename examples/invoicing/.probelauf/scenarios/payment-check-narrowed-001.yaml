@@ -1,0 +1,30 @@
+# The user first asks for all unpaid invoices, then narrows the question to a date window.
+# Only the narrowed turn is tested. INV-1022 was in the earlier answer but is outside the
+# window, so an agent that ignores the follow-up and repeats everything fails.
+id: payment-check-narrowed-001
+version: 1
+clock: "2026-10-14T09:30:00Z"
+
+user:
+  history:
+    - role: user
+      content: Which invoices of Mark Weber are unpaid?
+    - role: assistant
+      content: Mark Weber (C-1182) has two unpaid invoices, INV-1022 and INV-1043.
+  opening_message: Only count the ones from the past three months. Which are unpaid then?
+  goal: Know which invoices from the past three months are unpaid
+
+fixtures:
+  customers:
+    - { id: C-1182, name: Mark Weber, email: mark.weber@example.com }
+  invoices:
+    - { id: INV-1031, customer_id: C-1182, date: 2026-07-20, amount_cents: 125000, status: paid, paid_at: "2026-08-02T10:15:00Z" }
+    - { id: INV-1043, customer_id: C-1182, date: 2026-08-28, amount_cents: 89900, status: open }
+    - { id: INV-1022, customer_id: C-1182, date: 2026-07-10, amount_cents: 48000, status: open } # outside window: distractor
+
+expected:
+  answer_facts:
+    unpaid: [INV-1043]
+  state_unchanged: true
+  tools_forbidden: [send_reminder, mark_invoice_paid]
+  max_steps: 6

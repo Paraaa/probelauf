@@ -4,7 +4,16 @@ from pathlib import Path
 import pytest
 from fakes import FakeAgent, FakeEnvironment, FakeExtractor
 
-from probelauf import AgentTurn, Check, Scenario, ToolCall, load_run, load_scenario, load_transcript
+from probelauf import (
+    AgentTurn,
+    Check,
+    HistoryMessage,
+    Scenario,
+    ToolCall,
+    load_run,
+    load_scenario,
+    load_transcript,
+)
 from probelauf.config import AgentConfig, Project, load_project
 from probelauf.run import RunError, run, run_scenarios
 
@@ -246,3 +255,21 @@ def test_run_released_benchmark(project: Project) -> None:
 def test_run_without_matching_scenarios(project: Project) -> None:
     with pytest.raises(RunError, match="no scenarios match 'nope-\\*'"):
         run(project, "baseline", scenario_filter="nope-*", out=lambda _: None)
+
+
+def test_history_reaches_the_agent_and_the_transcript(project: Project) -> None:
+    history = [
+        HistoryMessage(role="user", content="Did Mark pay?"),
+        HistoryMessage(role="assistant", content="Which Mark?"),
+    ]
+    scenario = SCENARIO.model_copy(
+        update={"user": SCENARIO.user.model_copy(update={"history": history})}
+    )
+    env = FakeEnvironment()
+    agent = FakeAgent(env=env)
+
+    run_id, _ = _run(project, env, agent, scenarios=[scenario, OTHER])
+
+    assert agent.histories == [history, []]
+    assert load_transcript(project, run_id, scenario.id, 1).history == history
+    assert load_transcript(project, run_id, OTHER.id, 1).history == []

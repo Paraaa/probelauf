@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
 
-from probelauf.scenario import Scenario
+from probelauf.scenario import HistoryMessage, Scenario
 
 Snapshot = dict[str, list[dict[str, Any]]]
 """Table name -> rows. Volatile fields (generated ids, real timestamps) are excluded."""
@@ -61,17 +61,26 @@ class AgentTurn:
 class AgentUnderTest(Protocol):
     """Adapter around the agent being tested. Implement :meth:`send`."""
 
-    def send(self, message: str, mcp_servers: list[McpServer], max_steps: int) -> AgentTurn:
-        """Run one full conversation from a fresh context.
+    def send(
+        self,
+        message: str,
+        mcp_servers: list[McpServer],
+        max_steps: int,
+        history: list[HistoryMessage],
+    ) -> AgentTurn:
+        """Answer one user message from a fresh context, after the given conversation.
 
-        Runs the tool loop until the agent gives a final reply or has made ``max_steps``
-        tool calls.
+        Starts from ``history`` as if those messages had been exchanged, then runs the tool
+        loop for ``message`` until the agent gives a final reply or has made ``max_steps``
+        tool calls. Nothing carries over between calls.
 
         Args:
-            message (str): The user's opening message.
+            message (str): The user message under test.
             mcp_servers (list[McpServer]): Servers to connect to, from
                 :meth:`Environment.mcp_servers`.
-            max_steps (int): Maximum number of tool calls.
+            max_steps (int): Maximum number of tool calls for this message.
+            history (list[HistoryMessage]): Earlier messages, text only, oldest first. Empty
+                for a single-turn scenario.
 
         Returns:
             AgentTurn: The final reply and all tool calls, see :class:`AgentTurn`.

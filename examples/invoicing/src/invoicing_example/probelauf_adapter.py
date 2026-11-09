@@ -18,7 +18,7 @@ from openai import AsyncOpenAI
 
 from invoicing_example import db
 from invoicing_example.agent import AgentConfig, run_agent
-from probelauf import AgentTurn, McpServer, Scenario, Snapshot, ToolCall
+from probelauf import AgentTurn, HistoryMessage, McpServer, Scenario, Snapshot, ToolCall
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 """``examples/invoicing/``, the directory :meth:`InvoicingEnvironment.version` describes."""
@@ -239,14 +239,22 @@ class InvoicingAgent:
         self.config = config
         self._client = client
 
-    def send(self, message: str, mcp_servers: list[McpServer], max_steps: int) -> AgentTurn:
-        """Run one conversation against the first MCP server.
+    def send(
+        self,
+        message: str,
+        mcp_servers: list[McpServer],
+        max_steps: int,
+        history: list[HistoryMessage],
+    ) -> AgentTurn:
+        """Answer one message against the first MCP server, after the given history.
 
         Args:
-            message (str): The user's opening message.
+            message (str): The user message under test.
             mcp_servers (list[McpServer]): Endpoints from
                 :meth:`InvoicingEnvironment.mcp_servers`. Only the first is used.
             max_steps (int): Maximum number of tool calls.
+            history (list[HistoryMessage]): Earlier messages, passed to the agent as
+                ``{"role", "content"}`` dicts.
 
         Returns:
             AgentTurn: The reply and every step as a :class:`~probelauf.ToolCall`.
@@ -257,7 +265,12 @@ class InvoicingAgent:
         if not mcp_servers:
             raise ValueError("InvoicingAgent needs at least one MCP server")
         reply, steps = run_agent(
-            self.config, message, mcp_servers[0].url, max_steps, client=self._client
+            self.config,
+            message,
+            mcp_servers[0].url,
+            max_steps,
+            history=[{"role": m.role, "content": m.content} for m in history],
+            client=self._client,
         )
         return AgentTurn(
             reply=reply,

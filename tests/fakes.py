@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Any
 
 from probelauf.adapters import AgentTurn, McpServer, Snapshot, ToolCall
-from probelauf.scenario import Scenario
+from probelauf.scenario import HistoryMessage, Scenario
 
 type ScriptEntry = AgentTurn | Callable[[FakeEnvironment], AgentTurn]
 """A fixed :class:`~probelauf.adapters.AgentTurn`, or a function that builds one."""
@@ -81,6 +81,7 @@ class FakeAgent:
         default (str): Reply for messages that aren't in the script.
         default_tool_calls (list[str]): Tool names the default reply claims to have called.
         received (list[tuple[str, int]]): Every ``(message, max_steps)`` received.
+        histories (list[list[HistoryMessage]]): The ``history`` of every call, in order.
     """
 
     def __init__(
@@ -103,14 +104,22 @@ class FakeAgent:
         self.default = default
         self.default_tool_calls = default_tool_calls or []
         self.received: list[tuple[str, int]] = []
+        self.histories: list[list[HistoryMessage]] = []
 
-    def send(self, message: str, mcp_servers: list[McpServer], max_steps: int) -> AgentTurn:
+    def send(
+        self,
+        message: str,
+        mcp_servers: list[McpServer],
+        max_steps: int,
+        history: list[HistoryMessage],
+    ) -> AgentTurn:
         """Look up ``message`` in the script and return its turn.
 
         Args:
-            message (str): The opening message.
+            message (str): The message under test.
             mcp_servers (list[McpServer]): Ignored.
             max_steps (int): Recorded in :attr:`received`.
+            history (list[HistoryMessage]): Recorded in :attr:`histories`.
 
         Returns:
             AgentTurn: The scripted turn, or a reply of :attr:`default` with no tool calls.
@@ -119,6 +128,7 @@ class FakeAgent:
             RuntimeError: A callable entry was hit but no ``env`` is set.
         """
         self.received.append((message, max_steps))
+        self.histories.append(list(history))
         entry = self.script.get(message)
         if entry is None:
             calls = [ToolCall(name, {}) for name in self.default_tool_calls]

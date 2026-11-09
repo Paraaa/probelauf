@@ -58,7 +58,8 @@ expected:                                # what must be true afterwards
 | `id` | A stable, kebab-case name. It stays the same across benchmark versions, so results can be followed over time. |
 | `version` | Starts at 1. Bump it whenever you change the scenario's content (see [Benchmarks and versioning](07-benchmarks.md)). |
 | `clock` | The frozen current time, with timezone. The system under test must use it instead of the real clock. |
-| `user.opening_message` | What the agent receives. Currently one message per scenario; there's no multi-turn conversation yet. |
+| `user.history` | Optional. The conversation before the message under test, see [Multi-turn conversations](#multi-turn-conversations). |
+| `user.opening_message` | The message under test: what the agent receives and answers. |
 | `user.goal` | What the user actually wants. Only for people reading the scenario; Probelauf doesn't use it. |
 | `fixtures` | Table name → rows. The environment loads exactly these records before the agent starts. Which tables and columns exist is up to your system. |
 | `expected` | The checks. A scenario needs at least one of `answer_facts`, `state_unchanged` or `end_state`. |
@@ -89,6 +90,27 @@ expected:
     - { table: orders, where: { id: ORD-12 }, equals: { status: pending } } # untouched
   tools_forbidden: [send_email]
 ```
+
+## Multi-turn conversations
+
+A conversation is tested **one turn at a time**. `user.history` holds the messages before the turn under test, and `opening_message` is the next user message. The checks apply only to that turn: its reply, its tool calls and the state afterwards.
+
+```yaml
+user:
+  history:
+    - role: user
+      content: Please send Mark a payment reminder for his open invoice.
+    - role: assistant
+      content: I found two customers named Mark, Mark Weber and Markus Weberling. Which one?
+  opening_message: Mark Weber.
+  goal: A reminder goes to Mark Weber, and to nobody else
+```
+
+- The history is **text only**, without tool calls. The agent looks up again what it needs, so the history doesn't depend on tool names or on how the earlier agent was built. Leave room for that in `max_steps`.
+- The **fixtures hold the world at this point**. If an earlier turn changed something, such as marking an invoice paid, the fixtures already contain the change.
+- The history starts with a user message, alternates, and ends with an assistant message.
+
+This checks whether an agent continues a conversation correctly. It doesn't check whether the agent would have got there itself: each earlier turn needs its own scenario for that.
 
 ## Distractors
 

@@ -46,6 +46,23 @@ def test_returns_text_reply_and_tool_results(server: RunningServer) -> None:
     assert json.loads(tool_message["content"])[0]["name"] == "Mark Weber"
 
 
+def test_history_goes_between_system_prompt_and_message(server: RunningServer) -> None:
+    stub = StubOpenAI(lambda i, _: completion("Mark Weber has one open invoice."))
+    client: AsyncOpenAI = stub  # type: ignore[assignment]
+    history = [
+        {"role": "user", "content": "Did Mark pay?"},
+        {"role": "assistant", "content": "Which Mark?"},
+    ]
+
+    run_agent(CONFIG, "Weber", server.url, 5, history=history, client=client)
+
+    assert stub.requests[0]["messages"] == [
+        {"role": "system", "content": CONFIG.system_prompt},
+        *history,
+        {"role": "user", "content": "Weber"},
+    ]
+
+
 def test_stops_at_max_steps_and_asks_for_a_final_answer(server: RunningServer) -> None:
     def respond(i: int, request: dict[str, Any]) -> ChatCompletion:
         if request.get("tool_choice") == "none":

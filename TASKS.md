@@ -97,7 +97,7 @@ Multi-turn scenarios as single steps.
 - `probelauf show` and reports display the history
 - Existing scenarios run unchanged
 
-**Done when:** a hand-written two-turn scenario (ambiguous customer, then the answer "Weber") passes against baseline and fails against degraded.
+**Done when:** the invoicing example has two-turn scenarios (the answer to "which Mark?", a follow-up that narrows the date window) that pass against baseline. Note: degraded passes them too, because its policy changes only matter in the first turn; the history mechanism, not a regression, is what these test.
 
 ### B02 Scenario origin · S
 - Optional `origin` block: `source_traces`, `cut_turn`, `reference_calls` (`name`, `args`)

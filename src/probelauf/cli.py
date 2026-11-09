@@ -322,7 +322,11 @@ def _show_attempt(project: Project, run_id: str, result: Result) -> None:
     except StoreError:
         typer.echo("  (no transcript)\n")
         return
-    typer.echo(f"\n  user:  {transcript.opening_message}")
+    typer.echo("")
+    for message in transcript.history:
+        label = "user: " if message.role == "user" else "agent:"
+        typer.echo(f"  {label} {message.content}   (history)")
+    typer.echo(f"  user:  {transcript.opening_message}")
     for call in transcript.tool_calls:
         outcome = f"error: {call['error']}" if call.get("error") else _short(call.get("result"))
         typer.echo(f"  tool:  {call['name']}({_short(call['args'])}) → {outcome}")

@@ -94,7 +94,7 @@ answer_facts:
 
 Checking them takes two steps.
 
-**1. Extraction.** A separate LLM, the **extractor**, reads the user's question and the agent's reply, and fills in one field per fact. It uses `null` when the reply doesn't state something.
+**1. Extraction.** A separate LLM, the **extractor**, reads the user's question (with the earlier conversation, if the scenario has a `history`) and the agent's reply, and fills in one field per fact. It uses `null` when the reply doesn't state something.
 
 - The extractor **never sees the expected values**. It gets only the field names and a type hint, e.g. `unshipped (list of text values)`, `all_shipped (true or false)`. Changing an expected value leaves the prompt identical.
 - It's told to report only what the reply states, not to judge correctness, and to give **bare values**: `ORD-18`, not `Order ORD-18` or `ORD-18 (2 items)`.

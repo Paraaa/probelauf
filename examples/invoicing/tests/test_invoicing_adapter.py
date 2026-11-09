@@ -192,7 +192,7 @@ def test_agent_converts_steps_to_tool_calls(env: InvoicingEnvironment) -> None:
     config = AgentConfig(model="stub-model", system_prompt="Test.")
     agent = InvoicingAgent(config, client=StubOpenAI(lambda i, _: script[i]))  # type: ignore[arg-type]
 
-    turn = agent.send("question", env.mcp_servers(), max_steps=5)
+    turn = agent.send("question", env.mcp_servers(), max_steps=5, history=[])
 
     assert turn.reply == "Done."
     assert turn.steps == 2
@@ -205,7 +205,7 @@ def test_agent_converts_steps_to_tool_calls(env: InvoicingEnvironment) -> None:
 def test_agent_needs_a_server() -> None:
     agent = InvoicingAgent(AgentConfig(model="m", system_prompt="Test."))
     with pytest.raises(ValueError, match="MCP server"):
-        agent.send("question", [], max_steps=1)
+        agent.send("question", [], max_steps=1, history=[])
 
 
 # --- wiring through .probelauf/probelauf.toml ------------------------------------------
@@ -243,6 +243,7 @@ def test_e2e_scenario_with_real_model() -> None:
             scenario.user.opening_message,
             environment.mcp_servers(),
             scenario.expected.max_steps or project.max_steps_default,
+            history=list(scenario.user.history),
         )
         after = environment.snapshot()
     finally:

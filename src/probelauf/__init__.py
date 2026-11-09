@@ -23,6 +23,7 @@ from probelauf.compare import (
 from probelauf.report import format_report
 from probelauf.scenario import (
     Expected,
+    HistoryMessage,
     Scenario,
     ScenarioError,
     StatePredicate,
@@ -64,6 +65,7 @@ __all__ = [
     "Snapshot",
     "ToolCall",
     "Expected",
+    "HistoryMessage",
     "Scenario",
     "ScenarioError",
     "StatePredicate",

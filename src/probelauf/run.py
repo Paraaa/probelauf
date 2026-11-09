@@ -182,7 +182,10 @@ def _run_once(
     """Run one repeat. Every exception becomes an error result."""
     start = time.monotonic()
     transcript = Transcript(
-        scenario_id=scenario.id, repeat=repeat, opening_message=scenario.user.opening_message
+        scenario_id=scenario.id,
+        repeat=repeat,
+        history=scenario.user.history,
+        opening_message=scenario.user.opening_message,
     )
 
     def finish(status: Status, checks: list[Check] | None = None, error: str | None = None):
@@ -208,7 +211,12 @@ def _run_once(
     transcript = transcript.model_copy(update={"snapshot_before": before})
 
     try:
-        turn = agent.send(scenario.user.opening_message, env.mcp_servers(), max_steps)
+        turn = agent.send(
+            scenario.user.opening_message,
+            env.mcp_servers(),
+            max_steps,
+            history=list(scenario.user.history),
+        )
     except Exception as e:
         return finish("harness_error", error=f"agent failed: {_describe(e)}")
     transcript = transcript.model_copy(
