@@ -28,8 +28,12 @@ Run inside a project, i.e. anywhere below a `.probelauf/` folder (e.g. `cd examp
 | `probelauf release NAME` | Freezes the current scenarios as benchmark `NAME` |
 | `probelauf compare BASELINE CANDIDATE` | Per-scenario report: broke, fixed or noise |
 | `probelauf gate BASELINE CANDIDATE` | The same report, then exits `0` pass, `1` review, `2` block, `3` invalid |
+| `probelauf draft [--only GLOB] [--limit N]` | Drafts scenarios from new production traces into `drafts/` for review |
+| `probelauf drafts` | Lists drafts with archetype, validation status and source trace |
+| `probelauf approve ID` | Validates a draft and moves it to `scenarios/` |
+| `probelauf reject ID --reason TEXT` | Deletes a draft and records why, for the drafter |
 
-`RUN`, `BASELINE` and `CANDIDATE` are a run id or `config@benchmark`, e.g. `baseline@v1` or `baseline@draft`. Global options go before the command: `--project PATH`, `--debug`, `--version`. Details are in [CLI](docs/concepts/10-cli.md).
+`RUN`, `BASELINE` and `CANDIDATE` are a run id or `config@benchmark`, e.g. `baseline@v1` or `baseline@draft`. Global options go before the command: `--project PATH`, `--debug`, `--version`. Details are in [CLI](docs/concepts/10-cli.md) and [Drafting from traces](docs/concepts/12-drafting.md).
 
 ```bash
 cd examples/invoicing

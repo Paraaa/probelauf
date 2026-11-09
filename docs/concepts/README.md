@@ -25,4 +25,5 @@ Probelauf is a regression-testing framework for tool-using LLM agents. Start wit
 | 9 | [Project setup](09-project-setup.md) | Where do scenarios, configs and settings live? |
 | 10 | [CLI](10-cli.md) | Which commands exist, and what's the day-to-day workflow? |
 | 11 | [Integrating your own system](11-integrating.md) | What do you have to build to test your own agent? |
+| 12 | [Drafting from traces](12-drafting.md) | How do production conversations become reviewed scenarios? |
 

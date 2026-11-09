@@ -42,9 +42,9 @@ Design decisions behind Probelauf core v0.1, and why. How things work is describ
 - **Environment control.** The server runs for the whole run and opens a database connection per tool call, so in-place resets are visible at once. The clock is a `_probelauf_clock` table, read by a `get_current_date` tool. Side effects go to an `outbox` table, whose JSON payload the adapter flattens into columns.
 - **A last turn at the step limit.** When the agent hits `max_steps`, it gets one more model turn without tools, so a scenario solvable in exactly `max_steps` calls can still be answered.
 
-## Benchmark creation (planned)
+## Benchmark creation
 
-Decided on 2026-11-09 while planning drafting scenarios from traces; the tasks are in `TASKS.md`. Not implemented yet.
+Decided on 2026-11-09 while planning drafting scenarios from traces; the tasks are in `TASKS.md`. The core (B01–B10) is implemented, see [Drafting from traces](concepts/12-drafting.md).
 
 - **Core first.** The first milestone is one trace in, one reviewed, runnable scenario out. Sampling, labeling, clustering, variants, dedup, realism, splits and the tool graph come afterwards.
 - **Traces through a protocol.** `Trace` is a pydantic model; a `TraceSource` protocol, wired by name in `probelauf.toml`, converts the user's own format. Probelauf knows only `Trace`.
@@ -53,9 +53,14 @@ Decided on 2026-11-09 while planning drafting scenarios from traces; the tasks a
 - **The trace is a template, not the truth.** The drafter designs fixtures and a reference solution (`origin.reference_calls`). Recorded calls aren't replayed for ground truth: for negative traces they are the wrong calls, and their results lack the data the agent should have seen.
 - **Ground truth by execution where possible.** For mutations, the state diff of the reference calls is the expected end state. For read-only scenarios, code only checks that expected values appear in the call results, and a human confirms the rest in review.
 - **Policy from a named reference config.** The drafter reads the expected behaviour from `[draft] policy_config`, never from the config under test. Risk: changing that config changes the specification of future drafts. A separate policy file is the way out if that bites.
-- **The environment describes itself.** Tools and fixture tables come from an optional `describe()` on the environment, so the core gets no MCP dependency.
+- **The environment describes itself and calls its tools.** Drafting needs a `DraftingEnvironment`: `describe()` for tools and fixture tables, `call_tool()` to run reference calls. The core stays free of an MCP dependency; the invoicing example uses its MCP client.
 - **File-based review.** Drafts and their evidence are files in `.probelauf/drafts/`, approved with `probelauf approve`, rejected with a reason in `rejected.jsonl`. Processed traces are derived from `origin.source_traces` and `rejected.jsonl`, with no extra state.
 - **No splits yet.** Held-out sets only matter once something optimizes against the benchmark.
+- **Ids and names stay as in the trace.** The drafter doesn't invent pseudonyms; that's the anonymizer's job (B11). It keeps ground-truth checks meaningful: expected facts must appear in the results of calls on the same ids.
+- **The drafter guesses the end state, execution decides.** A draft must always state `state_unchanged` or `end_state` to be a valid scenario; ground truth replaces the guess with predicates computed from the diff and keeps only drafted guards that hold.
+- **Expected failures are explicit.** A reference call can carry `expect_error: true` (unknown id in an error-handling scenario); an unexpected failure, or an expected one that succeeds, sends the draft back. A draft may also have no reference calls at all, when the agent should call nothing.
+- **Validation doesn't write runs.** Drafts are checked against the policy config with `run_attempt()`, so `baseline@draft` keeps meaning the newest real draft run.
+- **Drafter settings are environment variables**, `PROBELAUF_DRAFTER_*`, like the extractor's: the endpoint is deployment, not project content.
 
 ## Deferred
 

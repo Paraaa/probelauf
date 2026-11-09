@@ -16,12 +16,16 @@ Global options go before the command: `probelauf --debug run -c baseline`.
 
 | Command | Does |
 |---|---|
-| `validate` | Checks scenarios, configs, adapter factories and benchmarks. Exit `1` on any error. |
+| `validate` | Checks scenarios, configs, adapter factories, the policy config and benchmarks, and warns about drafts that don't load. Exit `1` on any error. |
 | `release NAME` | Freezes the current scenarios as benchmark `NAME`, recording the environment version. |
 | `run -c CONFIG [-b BENCHMARK] [-k N] [--only GLOB]` | Runs the scenarios and prints one line per attempt, then a summary. Without `-b` it's a draft run. |
 | `runs [-c CONFIG] [-b BENCHMARK]` | Lists runs, oldest first: id, config, benchmark, environment, k, success rate. |
 | `show RUN [SCENARIO] [--repeat N] [--failed]` | A run's summary, or attempts in detail: checks, conversation history, tool calls, reply, extracted facts, state diff. `--repeat` picks one repeat, `--failed` only attempts that didn't pass. Both work without a scenario: `show RUN --failed` shows every failed attempt of the run. |
 | `compare BASELINE CANDIDATE` | The comparison report. |
+| `draft [--only GLOB] [--limit N]` | Drafts scenarios from new traces into `drafts/`, with a review file each. See [Drafting from traces](12-drafting.md). |
+| `drafts` | Lists the drafts waiting for review, with archetype, validation status and source trace. |
+| `approve ID` | Validates a draft and moves it to `scenarios/`. |
+| `reject ID --reason TEXT` | Deletes a draft and records the reason in `drafts/rejected.jsonl` for the drafter. |
 | `gate BASELINE CANDIDATE` | The same report, then exits with the decision code. |
 
 `RUN`, `BASELINE` and `CANDIDATE` are a run id, or `config@benchmark` for the newest complete run of that config on that benchmark, e.g. `baseline@v1` or `baseline@draft`.

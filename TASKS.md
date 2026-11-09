@@ -73,8 +73,8 @@ origin:
 
 | Stage | Tasks | Result |
 |---|---|---|
-| 1 Core: foundations | B01–B04 | Conversation history, provenance, traces, test set |
-| 2 Core: drafting | B05–B10 | `probelauf draft`: trace → validated draft → reviewed scenario |
+| 1 Core: foundations | B01–B04 | Conversation history, provenance, traces, test set · **done** |
+| 2 Core: drafting | B05–B10 | `probelauf draft`: trace → validated draft → reviewed scenario · **done** |
 | 3 Next | B11–B14 | Prod-ready (anonymizer), more scenarios per trace, sampling, stronger validation |
 | 4 Later | B15–B27 | Labeling, clustering, dedup, tool graph, splits, user simulator |
 
@@ -130,7 +130,8 @@ A small, fully known trace set to measure the drafting pipeline.
 ### B05 Drafter inputs · S
 - Optional `describe()` on the environment, as a separate protocol: tool catalog (name, description, input schema) and fixture tables with columns; the invoicing example reads its tools via MCP `tools/list`, so the core needs no MCP dependency
 - Policy: the full YAML of `[draft] policy_config`; `probelauf draft` fails if it isn't set
-- Drafter model as its own settings (`DRAFT_MODEL`, `DRAFT_BASE_URL`), any OpenAI-compatible endpoint
+- Drafter model as its own settings (`PROBELAUF_DRAFTER_MODEL`, `_BASE_URL`, `_API_KEY`), any OpenAI-compatible endpoint
+- `call_tool()` on the same protocol, so B08 can run reference calls
 
 **Done when:** the drafter prompt for an invoicing trace contains tools, tables and policy, and nothing from the config under test.
 
@@ -146,7 +147,7 @@ A small, fully known trace set to measure the drafting pipeline.
 LLM turns one cut trace into a draft scenario.
 
 - Inputs: trace up to and including the cut, B05 inputs, archetype hint, scenario schema, recent rejections from `rejected.jsonl` as negative examples
-- Designs fixtures for the world at the cut (including earlier mutations), adds distractors, abstracts entities; history is rewritten to the fixture entities
+- Designs fixtures for the world at the cut (including earlier mutations) and adds distractors; ids and names stay as in the trace (pseudonyms are B11's job)
 - Writes `expected` from policy and fixtures, never from the agent's answer, and `origin.reference_calls` as the correct calls per policy
 - Retry with the error when schema validation, seeding (`SeedError`) or B08 fails, up to a configurable limit
 - Traces that already appear in `origin.source_traces` of a draft or scenario, or in `rejected.jsonl`, are skipped
@@ -176,7 +177,7 @@ LLM turns one cut trace into a draft scenario.
 - `probelauf drafts` lists drafts with status; `approve <id>` re-validates and moves the scenario to `scenarios/`; `reject <id> --reason` appends to `rejected.jsonl`
 - Editing means editing the YAML; `approve` re-validates
 - `drafts/` and `rejected.jsonl` are committed, so review can happen in a pull request
-- Run summary: traces read, skipped (no consent, already processed), drafts created, retries, failures
+- Run summary: traces read, skipped (no consent, already processed, no feedback), drafts created, drafter calls, failures
 
 **Done when:** a typical draft can be reviewed in a few minutes in the editor, and approved scenarios are picked up by the next `release`.
 **Depends on:** B09

@@ -9,7 +9,7 @@ Guidance for Claude Code (and humans) working in this repository. **Keep this fi
 Probelauf is a regression-testing harness for tool-using LLM agents. It runs an agent against versioned, fixture-seeded scenarios, grades the end state deterministically, and reports per scenario what a change broke or fixed.
 
 - **Scenario** = start state (fixtures + frozen clock) + user goal + expected outcome (`answer_facts`, `state_unchanged` / `end_state`, `tools_forbidden`, `max_steps`).
-- **Ground truth** comes from the fixtures and the policy, never from an LLM's opinion or a recorded trace. The only LLM use in grading is fact extraction.
+- **Ground truth** comes from the fixtures and the policy, never from an LLM's opinion or a recorded trace. The only LLM use in grading is fact extraction. Drafting (`probelauf draft`) uses an LLM to propose scenarios, but their expected state is computed by running reference calls, and a person approves each one.
 - **Two adapters** connect a system under test: `Environment` (setup, reset, snapshot, teardown of the real local stack) and `AgentUnderTest` (`send` → reply + tool calls). Both are `typing.Protocol`s in `src/probelauf/adapters.py`.
 - **Comparison** runs every scenario k times; per scenario a change is *broke*, *fixed* or noise. The gate exits `0` pass, `1` review, `2` block, `3` invalid comparison.
 - **Versioning:** released benchmarks are immutable. Each run records three axes: benchmark version, agent config (name + hash), environment version.
@@ -22,7 +22,7 @@ Sources of truth:
 
 Core v0.1 is complete. The acceptance test passed on 2026-11-08: the gate blocks the degraded config (exit 2) and passes two baseline runs against each other (exit 0); results are in the invoicing README. The package is documented in `docs/concepts/`; keep those pages in sync with the code, and record design decisions in `docs/decisions.md`.
 
-Next: benchmark creation from traces, planned in [TASKS.md](TASKS.md) (core B01–B10 first). The planned decisions are under "Benchmark creation" in `docs/decisions.md`.
+Benchmark creation from traces: the core (B01–B10 in [TASKS.md](TASKS.md)) is implemented on branch `feat/benchmark-creation`: multi-turn scenarios via `user.history`, `TraceSource`, `probelauf draft` with ground truth by execution, validation and file-based review ([docs/concepts/12-drafting.md](docs/concepts/12-drafting.md)). Next: B11–B14. Decisions are under "Benchmark creation" in `docs/decisions.md`.
 
 ## Layout
 
@@ -56,9 +56,11 @@ uv run probelauf runs
 uv run probelauf show baseline@draft [SCENARIO]
 uv run probelauf release v1
 uv run probelauf gate baseline@v1 candidate@v1      # exit 0 pass, 1 review, 2 block, 3 invalid
+uv run probelauf draft [--only 'c-00*'] [--limit N]  # draft scenarios from traces into drafts/
+uv run probelauf drafts | approve ID | reject ID --reason '...'
 ```
 
-Local model for e2e tests and manual runs: LM Studio at `http://127.0.0.1:1234/v1` with `google/gemma-4-e4b`. Settings go in `.env` (gitignored; template in `.env.example`). The CLIs load it via python-dotenv.
+Local model for e2e tests and manual runs: LM Studio at `http://127.0.0.1:1234/v1` with `google/gemma-4-e4b`. The drafter uses its own `PROBELAUF_DRAFTER_*` settings. Settings go in `.env` (gitignored; template in `.env.example`). The CLIs load it via python-dotenv.
 
 ## Stack
 
