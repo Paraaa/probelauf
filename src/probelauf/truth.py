@@ -1,0 +1,248 @@
+"""Ground truth by execution: run a draft's reference calls and derive or check its expectations.
+
+The drafter proposes fixtures, ``origin.reference_calls`` and ``expected``. Here the
+reference calls run against the freshly seeded environment:
+
+- **State changes** are computed: the diff becomes ``end_state`` predicates. Predicates the
+  drafter wrote are kept only if they hold afterwards.
+- **No state change** means ``state_unchanged: true``.
+- **Facts** are checked, not computed: every expected string must appear in a call result.
+  Booleans, and numbers that don't appear (totals, counts), are left for the reviewer.
+
+Anything inconsistent raises :exc:`GroundTruthError`, whose message goes back to the drafter.
+"""
+
+import json
+from dataclasses import dataclass, field
+from typing import Any
+
+from probelauf.adapters import DraftingEnvironment, Snapshot, ToolCall
+from probelauf.grade import check_end_state, diff_snapshots, values_equal
+from probelauf.scenario import Expected, Fact, Scenario, StatePredicate
+
+
+class GroundTruthError(ValueError):
+    """A draft's fixtures, reference calls and expectations don't fit together."""
+
+
+@dataclass(frozen=True)
+class GroundTruth:
+    """The outcome of :func:`compute_ground_truth`.
+
+    Attributes:
+        scenario (Scenario): The draft with ``end_state`` / ``state_unchanged`` set from
+            the execution.
+        calls (list[ToolCall]): The reference calls with their actual results.
+        diff (list[str]): State changes made by the reference calls, see
+            :func:`~probelauf.grade.diff_snapshots`.
+        checked_facts (list[str]): ``answer_facts`` whose values were found in the results.
+        unchecked_facts (list[str]): ``answer_facts`` a person has to confirm.
+    """
+
+    scenario: Scenario
+    calls: list[ToolCall]
+    diff: list[str]
+    checked_facts: list[str] = field(default_factory=list)
+    unchecked_facts: list[str] = field(default_factory=list)
+
+
+def compute_ground_truth(env: DraftingEnvironment, scenario: Scenario) -> GroundTruth:
+    """Run the reference calls of a draft and derive its expected state.
+
+    Args:
+        env (DraftingEnvironment): Set up; it's reset to the scenario's fixtures here.
+        scenario (Scenario): A draft with ``origin.reference_calls``.
+
+    Returns:
+        GroundTruth: The completed scenario and the evidence, see :class:`GroundTruth`.
+
+    Raises:
+        GroundTruthError: The fixtures can't be seeded, a reference call fails unexpectedly
+            or uses a forbidden tool, the step budget is too small, the expected state
+            contradicts the execution, or an expected fact isn't in any result.
+    """
+    expected = scenario.expected
+    references = scenario.origin.reference_calls if scenario.origin else []
+    if not references:
+        raise GroundTruthError("origin.reference_calls is empty: give the correct tool calls")
+    forbidden = sorted({c.name for c in references} & set(expected.tools_forbidden))
+    if forbidden:
+        raise GroundTruthError(
+            f"reference calls use tool(s) listed in tools_forbidden: {', '.join(forbidden)}"
+        )
+    if expected.max_steps is not None and expected.max_steps < len(references):
+        raise GroundTruthError(
+            f"max_steps is {expected.max_steps}, but the reference solution needs "
+            f"{len(references)} tool calls"
+        )
+
+    try:
+        env.reset(scenario)
+        before = env.snapshot()
+    except Exception as e:
+        raise GroundTruthError(f"fixtures can't be seeded: {type(e).__name__}: {e}") from e
+    calls: list[ToolCall] = []
+    for i, ref in enumerate(references):
+        call = env.call_tool(ref.name, dict(ref.args))
+        calls.append(call)
+        if call.error is not None and not ref.expect_error:
+            raise GroundTruthError(
+                f"reference call {i} {ref.name}({_fmt(ref.args)}) failed on the fixtures: "
+                f"{call.error}. Fix the fixtures or the call, or set expect_error: true if the "
+                "failure is the point of the scenario"
+            )
+        if call.error is None and ref.expect_error:
+            raise GroundTruthError(
+                f"reference call {i} {ref.name}({_fmt(ref.args)}) has expect_error: true but "
+                "succeeded"
+            )
+    after = env.snapshot()
+    diff = diff_snapshots(before, after)
+
+    updated = _expected_state(expected, before, after, diff)
+    checked, unchecked = _check_facts(expected.answer_facts or {}, calls)
+    return GroundTruth(
+        scenario=scenario.model_copy(update={"expected": updated}),
+        calls=calls,
+        diff=diff,
+        checked_facts=checked,
+        unchecked_facts=unchecked,
+    )
+
+
+def _expected_state(
+    expected: Expected, before: Snapshot, after: Snapshot, diff: list[str]
+) -> Expected:
+    """``expected`` with ``state_unchanged`` / ``end_state`` matching the execution."""
+    drafted = expected.end_state or []
+    failing = [
+        f"end_state[{i}]: {check.detail}"
+        for i, p in enumerate(drafted)
+        if not (check := check_end_state(p, after, f"end_state[{i}]")).passed
+    ]
+    if failing:
+        raise GroundTruthError(
+            "drafted end_state predicates don't hold after the reference calls: "
+            + "; ".join(failing)
+        )
+    if not diff:
+        if any(p.equals is not None and _changes(p, before) for p in drafted):
+            raise GroundTruthError(
+                "end_state expects a change, but the reference calls change nothing"
+            )
+        return Expected.model_validate(
+            {**_dump(expected), "state_unchanged": True, "end_state": None}
+        )
+    if expected.state_unchanged:
+        raise GroundTruthError(
+            "state_unchanged is true, but the reference calls change the state: " + "; ".join(diff)
+        )
+    computed = state_predicates(before, after)
+    extra = [p for p in drafted if p not in computed]
+    return Expected.model_validate(
+        {**_dump(expected), "state_unchanged": False, "end_state": [*computed, *extra]}
+    )
+
+
+def state_predicates(before: Snapshot, after: Snapshot) -> list[StatePredicate]:
+    """Describe the changes between two snapshots as ``end_state`` predicates.
+
+    Rows are identified by their ``id`` column if every row of the table has one. Changed
+    rows assert the changed columns, added rows all columns, removed rows their absence.
+    Tables without ids are compared as multisets of rows. Non-scalar values are left out.
+
+    Args:
+        before (Snapshot): State after reset.
+        after (Snapshot): State after the reference calls.
+
+    Returns:
+        list[StatePredicate]: One predicate per changed, added or removed row.
+    """
+    predicates: list[StatePredicate] = []
+    for table in sorted(set(before) | set(after)):
+        old, new = before.get(table, []), after.get(table, [])
+        if _has_ids(old) and _has_ids(new):
+            old_by_id = {r["id"]: r for r in old}
+            new_by_id = {r["id"]: r for r in new}
+            for key, row in new_by_id.items():
+                if key not in old_by_id:
+                    equals = _scalars({c: v for c, v in row.items() if c != "id"})
+                    predicates.append(_predicate(table, {"id": key}, equals))
+                elif changed := {
+                    c: v
+                    for c, v in row.items()
+                    if c not in old_by_id[key] or not values_equal(old_by_id[key][c], v)
+                }:
+                    predicates.append(_predicate(table, {"id": key}, _scalars(changed)))
+            for key in old_by_id.keys() - new_by_id.keys():
+                predicates.append(StatePredicate(table=table, where={"id": key}, absent=True))
+            continue
+        remaining = list(old)
+        for row in new:
+            if row in remaining:
+                remaining.remove(row)
+            else:
+                predicates.append(_predicate(table, _scalars(row), {}))
+        for row in remaining:
+            predicates.append(StatePredicate(table=table, where=_scalars(row), absent=True))
+    return predicates
+
+
+def _check_facts(facts: dict[str, Fact], calls: list[ToolCall]) -> tuple[list[str], list[str]]:
+    """Split facts into checked and unchecked; raise if a string isn't in any result."""
+    haystack = "\n".join(
+        json.dumps(c.result, ensure_ascii=False, default=str) + "\n" + (c.error or "")
+        for c in calls
+    )
+    checked: list[str] = []
+    unchecked: list[str] = []
+    missing: list[str] = []
+    for name, value in facts.items():
+        values = value if isinstance(value, list) else [value]
+        if isinstance(value, bool) or not values:
+            unchecked.append(name)
+            continue
+        strings = [v for v in values if isinstance(v, str)]
+        absent = [v for v in strings if v not in haystack]
+        if absent:
+            missing.append(f"{name}: {', '.join(map(repr, absent))}")
+        elif all(isinstance(v, str) or _number_in(v, haystack) for v in values):
+            checked.append(name)
+        else:
+            unchecked.append(name)
+    if missing:
+        raise GroundTruthError(
+            "expected answer_facts values don't appear in any reference call result, so the "
+            "agent can't know them: " + "; ".join(missing)
+        )
+    return checked, unchecked
+
+
+def _number_in(value: Any, haystack: str) -> bool:
+    return isinstance(value, int | float) and json.dumps(value) in haystack
+
+
+def _changes(predicate: StatePredicate, before: Snapshot) -> bool:
+    """Whether an ``equals`` predicate doesn't already hold before the calls."""
+    return not check_end_state(predicate, before, "before").passed
+
+
+def _has_ids(rows: list[dict[str, Any]]) -> bool:
+    ids = [r.get("id") for r in rows]
+    return all(i is not None for i in ids) and len(set(map(str, ids))) == len(ids)
+
+
+def _scalars(row: dict[str, Any]) -> dict[str, Any]:
+    return {c: v for c, v in row.items() if v is None or isinstance(v, str | int | float | bool)}
+
+
+def _predicate(table: str, where: dict[str, Any], equals: dict[str, Any]) -> StatePredicate:
+    return StatePredicate(table=table, where=where, equals=equals)
+
+
+def _dump(expected: Expected) -> dict[str, Any]:
+    return expected.model_dump(exclude_defaults=True)
+
+
+def _fmt(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)

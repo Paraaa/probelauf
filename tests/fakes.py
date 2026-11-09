@@ -5,7 +5,14 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
-from probelauf.adapters import AgentTurn, McpServer, Snapshot, ToolCall
+from probelauf.adapters import (
+    AgentTurn,
+    EnvironmentDescription,
+    McpServer,
+    Snapshot,
+    ToolCall,
+    ToolSpec,
+)
 from probelauf.scenario import HistoryMessage, Scenario
 
 type ScriptEntry = AgentTurn | Callable[[FakeEnvironment], AgentTurn]
@@ -223,3 +230,64 @@ class FakeTraceSource:
 def make_trace_source() -> FakeTraceSource:
     """Return an empty :class:`FakeTraceSource`. Referenced as ``fakes:make_trace_source``."""
     return FakeTraceSource()
+
+
+class FakeDraftingEnvironment(FakeEnvironment):
+    """:class:`FakeEnvironment` with a tiny invoicing tool set, for drafting tests.
+
+    Tools: ``get_invoices(customer_id)``, ``mark_invoice_paid(invoice_id)`` and
+    ``send_reminder(invoice_id)``, which adds an ``outbox`` row without an id.
+
+    Attributes:
+        tool_calls (list[str]): Names of the tools called, in order.
+    """
+
+    def __init__(self) -> None:
+        """Create an empty environment."""
+        super().__init__()
+        self.tool_calls: list[str] = []
+
+    def describe(self) -> EnvironmentDescription:
+        """Return the three tools and the ``customers``, ``invoices`` and ``outbox`` tables."""
+        return EnvironmentDescription(
+            tools=[
+                ToolSpec("get_invoices", "List a customer's invoices.", read_only=True),
+                ToolSpec("mark_invoice_paid", "Mark an invoice as paid.", read_only=False),
+                ToolSpec("send_reminder", "Send a payment reminder.", read_only=False),
+            ],
+            tables={
+                "customers": ["id", "name"],
+                "invoices": ["id", "customer_id", "date", "status"],
+                "outbox": ["invoice_id"],
+            },
+            notes="fake",
+        )
+
+    def call_tool(self, name: str, args: dict[str, Any]) -> ToolCall:
+        """Run one of the fake tools on :attr:`tables`.
+
+        Args:
+            name (str): Tool name.
+            args (dict[str, Any]): Arguments.
+
+        Returns:
+            ToolCall: With the result, or ``error`` set for unknown tools, customers or
+            invoices.
+        """
+        self.tool_calls.append(name)
+        invoices = self.tables.get("invoices", [])
+        if name == "get_invoices":
+            customer = args.get("customer_id")
+            if not any(c["id"] == customer for c in self.tables.get("customers", [])):
+                return ToolCall(name, args, error=f"customer {customer} not found")
+            return ToolCall(name, args, [dict(i) for i in invoices if i["customer_id"] == customer])
+        invoice = next((i for i in invoices if i["id"] == args.get("invoice_id")), None)
+        if name not in ("mark_invoice_paid", "send_reminder"):
+            return ToolCall(name, args, error=f"unknown tool {name}")
+        if invoice is None:
+            return ToolCall(name, args, error=f"invoice {args.get('invoice_id')} not found")
+        if name == "mark_invoice_paid":
+            invoice["status"] = "paid"
+            return ToolCall(name, args, dict(invoice))
+        self.tables.setdefault("outbox", []).append({"invoice_id": invoice["id"]})
+        return ToolCall(name, args, {"sent": True})

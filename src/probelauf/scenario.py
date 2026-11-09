@@ -128,10 +128,13 @@ class ReferenceCall(_Model):
     Attributes:
         name (str): Tool name.
         args (dict[str, Any]): Arguments, as the tool expects them.
+        expect_error (bool): The call is supposed to fail, e.g. for an unknown id in an
+            error-handling scenario.
     """
 
     name: str = Field(min_length=1)
     args: dict[str, Any] = {}
+    expect_error: bool = False
 
 
 class Origin(_Model):

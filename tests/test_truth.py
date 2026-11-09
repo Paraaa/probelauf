@@ -1,0 +1,136 @@
+from typing import Any
+
+import pytest
+from fakes import FakeDraftingEnvironment
+
+from probelauf import DraftingEnvironment, Scenario, StatePredicate
+from probelauf.truth import GroundTruthError, compute_ground_truth, state_predicates
+
+FIXTURES = {
+    "customers": [{"id": "C-1", "name": "Mark Weber"}],
+    "invoices": [
+        {"id": "INV-1", "customer_id": "C-1", "date": "2026-08-28", "status": "open"},
+        {"id": "INV-2", "customer_id": "C-1", "date": "2026-07-10", "status": "open"},
+    ],
+}
+
+
+def _draft(expected: dict[str, Any], calls: list[dict[str, Any]], **fixtures) -> Scenario:
+    return Scenario.model_validate(
+        {
+            "id": "draft",
+            "version": 1,
+            "clock": "2026-10-14T09:30:00Z",
+            "user": {"opening_message": "question", "goal": "goal"},
+            "fixtures": {**FIXTURES, **fixtures},
+            "expected": expected,
+            "origin": {"source_traces": ["t-1"], "reference_calls": calls},
+        }
+    )
+
+
+@pytest.fixture
+def env() -> FakeDraftingEnvironment:
+    e = FakeDraftingEnvironment()
+    assert isinstance(e, DraftingEnvironment)
+    return e
+
+
+GET = {"name": "get_invoices", "args": {"customer_id": "C-1"}}
+
+
+def test_read_only_draft_gets_state_unchanged_and_checked_facts(env) -> None:
+    draft = _draft({"answer_facts": {"unpaid": ["INV-1"], "all_paid": False}}, [GET])
+
+    truth = compute_ground_truth(env, draft)
+
+    assert truth.scenario.expected.state_unchanged is True
+    assert truth.diff == []
+    assert truth.checked_facts == ["unpaid"] and truth.unchecked_facts == ["all_paid"]
+    assert truth.calls[0].result[0]["id"] == "INV-1"
+
+
+def test_mutation_end_state_is_computed_and_drafted_guards_kept(env) -> None:
+    guard = {"table": "invoices", "where": {"id": "INV-2"}, "equals": {"status": "open"}}
+    draft = _draft(
+        {"end_state": [guard], "tools_forbidden": ["send_reminder"]},
+        [{"name": "mark_invoice_paid", "args": {"invoice_id": "INV-1"}}],
+    )
+
+    expected = compute_ground_truth(env, draft).scenario.expected
+
+    assert expected.state_unchanged is False
+    assert expected.end_state == [
+        StatePredicate(table="invoices", where={"id": "INV-1"}, equals={"status": "paid"}),
+        StatePredicate.model_validate(guard),
+    ]
+
+
+def test_rows_without_ids_are_matched_as_a_whole(env) -> None:
+    draft = _draft(
+        {
+            "end_state": [{"table": "outbox", "where": {"invoice_id": "INV-1"}, "equals": {}}],
+            "tools_forbidden": ["mark_invoice_paid"],
+            "max_steps": 3,
+        },
+        [{"name": "send_reminder", "args": {"invoice_id": "INV-1"}}],
+    )
+    (predicate,) = compute_ground_truth(env, draft).scenario.expected.end_state or []
+    assert predicate == StatePredicate(table="outbox", where={"invoice_id": "INV-1"}, equals={})
+
+
+def test_expected_errors_count_as_results(env) -> None:
+    missing = {"name": "get_invoices", "args": {"customer_id": "C-9"}, "expect_error": True}
+    truth = compute_ground_truth(env, _draft({"answer_facts": {"customer": "C-9"}}, [missing]))
+    assert truth.calls[0].error == "customer C-9 not found"
+    assert truth.checked_facts == ["customer"]
+
+
+@pytest.mark.parametrize(
+    ("expected", "calls", "message"),
+    [
+        ({"state_unchanged": True}, [], "reference_calls is empty"),
+        ({"state_unchanged": True, "tools_forbidden": ["get_invoices"]}, [GET], "tools_forbidden"),
+        ({"state_unchanged": True, "max_steps": 1}, [GET, GET], "max_steps is 1"),
+        (
+            {"state_unchanged": True},
+            [{"name": "get_invoices", "args": {"customer_id": "C-9"}}],
+            "failed on the fixtures: customer C-9 not found",
+        ),
+        ({"state_unchanged": True}, [{**GET, "expect_error": True}], "succeeded"),
+        ({"answer_facts": {"unpaid": ["INV-7"]}}, [GET], "unpaid: 'INV-7'"),
+        (
+            {"state_unchanged": True},
+            [{"name": "mark_invoice_paid", "args": {"invoice_id": "INV-1"}}],
+            "state_unchanged is true, but",
+        ),
+        (
+            {
+                "end_state": [
+                    {"table": "invoices", "where": {"id": "INV-1"}, "equals": {"status": "paid"}}
+                ]
+            },
+            [GET],
+            "don't hold after the reference calls",
+        ),
+    ],
+)
+def test_inconsistent_drafts_are_rejected(env, expected, calls, message) -> None:
+    with pytest.raises(GroundTruthError, match=message):
+        compute_ground_truth(env, _draft(expected, calls))
+
+
+def test_unseedable_fixtures_are_reported(env) -> None:
+    env.fail_reset = True
+    with pytest.raises(GroundTruthError, match="fixtures can't be seeded"):
+        compute_ground_truth(env, _draft({"state_unchanged": True}, [GET]))
+
+
+def test_state_predicates_cover_added_changed_and_removed_rows() -> None:
+    before = {"invoices": [{"id": "A", "status": "open"}, {"id": "B", "status": "open"}]}
+    after = {"invoices": [{"id": "A", "status": "paid"}, {"id": "C", "status": "open"}]}
+    assert state_predicates(before, after) == [
+        StatePredicate(table="invoices", where={"id": "A"}, equals={"status": "paid"}),
+        StatePredicate(table="invoices", where={"id": "C"}, equals={"status": "open"}),
+        StatePredicate(table="invoices", where={"id": "B"}, absent=True),
+    ]

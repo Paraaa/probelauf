@@ -72,6 +72,7 @@ from probelauf.trace import (
     load_traces,
     parse_trace,
 )
+from probelauf.truth import GroundTruth, GroundTruthError, compute_ground_truth, state_predicates
 
 __version__ = _version("probelauf")
 
@@ -138,4 +139,8 @@ __all__ = [
     "parse_trace",
     "Cut",
     "select_cut",
+    "GroundTruth",
+    "GroundTruthError",
+    "compute_ground_truth",
+    "state_predicates",
 ]
