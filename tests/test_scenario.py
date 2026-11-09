@@ -218,3 +218,28 @@ def test_invalid_history_is_rejected(tmp_path: Path, history: list, message: str
     raw["user"]["history"] = history
     with pytest.raises(ScenarioError, match=re.escape(message)):
         load_scenario(_write(tmp_path, raw))
+
+
+def test_origin_is_optional_and_part_of_the_hash(tmp_path: Path) -> None:
+    raw = _raw()
+    raw["origin"] = {
+        "source_traces": ["trace-4c1e"],
+        "cut_turn": 1,
+        "reference_calls": [
+            {"name": "get_current_date"},
+            {"name": "get_invoices", "args": {"customer_id": "C-1182"}},
+        ],
+    }
+    s = load_scenario(_write(tmp_path, raw))
+    assert s.origin is not None and s.origin.source_traces == ["trace-4c1e"]
+    assert [c.name for c in s.origin.reference_calls] == ["get_current_date", "get_invoices"]
+    assert s.origin.reference_calls[0].args == {}
+    assert load_scenario(EXAMPLE).origin is None
+    assert content_hash(s) != content_hash(load_scenario(EXAMPLE))
+
+
+def test_origin_rejects_unknown_fields(tmp_path: Path) -> None:
+    raw = _raw()
+    raw["origin"] = {"source_trace": "trace-4c1e"}
+    with pytest.raises(ScenarioError, match="source_trace"):
+        load_scenario(_write(tmp_path, raw))

@@ -63,6 +63,7 @@ expected:                                # what must be true afterwards
 | `user.goal` | What the user actually wants. Only for people reading the scenario; Probelauf doesn't use it. |
 | `fixtures` | Table name → rows. The environment loads exactly these records before the agent starts. Which tables and columns exist is up to your system. |
 | `expected` | The checks. A scenario needs at least one of `answer_facts`, `state_unchanged` or `end_state`. |
+| `origin` | Optional provenance of a drafted scenario: `source_traces`, `cut_turn`, `reference_calls`. Ignored by grading, but part of the content hash. |
 
 [Checks](05-checks.md) explains each check in detail. In short:
 
@@ -111,6 +112,21 @@ user:
 - The history starts with a user message, alternates, and ends with an assistant message.
 
 This checks whether an agent continues a conversation correctly. It doesn't check whether the agent would have got there itself: each earlier turn needs its own scenario for that.
+
+## Origin
+
+Scenarios drafted from traces record where they came from:
+
+```yaml
+origin:
+  source_traces: [trace-4c1e]   # the trace(s) it was drafted from
+  cut_turn: 3                   # index of the tested assistant turn in the trace
+  reference_calls:              # the correct tool calls per policy
+    - { name: get_current_date }
+    - { name: get_invoices, args: { customer_id: C-1182, date_from: "2026-07-14" } }
+```
+
+Grading never looks at `origin`; a scenario passes or fails the same with or without it. `reference_calls` is what the drafting pipeline runs against the fixtures to compute and check the expected outcome. Changing `origin` changes the content hash, so it needs a version bump like any other change.
 
 ## Distractors
 

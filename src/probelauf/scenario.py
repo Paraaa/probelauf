@@ -122,6 +122,34 @@ class Expected(_Model):
         return self
 
 
+class ReferenceCall(_Model):
+    """One tool call of a scenario's reference solution.
+
+    Attributes:
+        name (str): Tool name.
+        args (dict[str, Any]): Arguments, as the tool expects them.
+    """
+
+    name: str = Field(min_length=1)
+    args: dict[str, Any] = {}
+
+
+class Origin(_Model):
+    """Where a scenario came from. Ignored by grading.
+
+    Attributes:
+        source_traces (list[str]): Ids of the traces it was drafted from.
+        cut_turn (int | None): Index in the source trace's turns of the assistant turn under
+            test; the turns before it became :attr:`UserSpec.history`.
+        reference_calls (list[ReferenceCall]): The correct tool calls per policy. Running
+            them against the fixtures reproduces the expected outcome.
+    """
+
+    source_traces: list[str] = []
+    cut_turn: int | None = Field(default=None, ge=0)
+    reference_calls: list[ReferenceCall] = []
+
+
 class Scenario(_Model):
     """A start state plus a user goal plus the expected end state.
 
@@ -133,6 +161,8 @@ class Scenario(_Model):
         fixtures (dict[str, list[dict[str, Any]]]): Table name to rows, seeded by
             :meth:`~probelauf.adapters.Environment.reset`.
         expected (Expected): The checks a run must pass, see :class:`Expected`.
+        origin (Origin | None): Provenance for drafted scenarios, see :class:`Origin`. Part
+            of the content hash, but not of grading.
     """
 
     id: str = Field(pattern=_ID_PATTERN)
@@ -141,6 +171,7 @@ class Scenario(_Model):
     user: UserSpec
     fixtures: dict[str, list[dict[str, Any]]] = {}
     expected: Expected
+    origin: Origin | None = None
 
 
 class _Loader(yaml.SafeLoader):

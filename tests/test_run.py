@@ -8,6 +8,8 @@ from probelauf import (
     AgentTurn,
     Check,
     HistoryMessage,
+    Origin,
+    ReferenceCall,
     Scenario,
     ToolCall,
     load_run,
@@ -273,3 +275,16 @@ def test_history_reaches_the_agent_and_the_transcript(project: Project) -> None:
     assert agent.histories == [history, []]
     assert load_transcript(project, run_id, scenario.id, 1).history == history
     assert load_transcript(project, run_id, OTHER.id, 1).history == []
+
+
+def test_origin_doesnt_change_grading(project: Project) -> None:
+    origin = Origin(source_traces=["t-1"], reference_calls=[ReferenceCall(name="get_invoices")])
+    with_origin = SCENARIO.model_copy(update={"id": "with-origin", "origin": origin})
+    env = FakeEnvironment()
+    agent = FakeAgent(default="INV-1043 is unpaid.")
+
+    run_id, _ = _run(project, env, agent, scenarios=[SCENARIO, with_origin])
+
+    plain, drafted = load_run(project, run_id).results
+    assert [c.name for c in plain.checks] == [c.name for c in drafted.checks]
+    assert plain.status == drafted.status

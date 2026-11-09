@@ -24,6 +24,8 @@ from probelauf.report import format_report
 from probelauf.scenario import (
     Expected,
     HistoryMessage,
+    Origin,
+    ReferenceCall,
     Scenario,
     ScenarioError,
     StatePredicate,
@@ -66,6 +68,8 @@ __all__ = [
     "ToolCall",
     "Expected",
     "HistoryMessage",
+    "Origin",
+    "ReferenceCall",
     "Scenario",
     "ScenarioError",
     "StatePredicate",
