@@ -6,8 +6,34 @@ Probelauf runs your tool-using agent against versioned, fixture-seeded scenarios
 
 Status: core v0.1. See the [documentation](docs/concepts/README.md), the [design decisions](docs/decisions.md) and the [example systems under test](examples/README.md).
 
+## Setup
+
 ```bash
-uv sync
-uv run probelauf --help
-uv run pytest
+uv sync                                  # install core, examples and dev tools
+uv run pytest                            # offline tests; e2e tests are deselected
+uv run pytest -m e2e -s                  # end-to-end tests against the model from .env
+uv run ruff check . && uv run ruff format --check .
+```
+
+## Commands
+
+Run inside a project, i.e. anywhere below a `.probelauf/` folder (e.g. `cd examples/invoicing`).
+
+| Command | Does |
+|---|---|
+| `probelauf validate` | Checks scenarios, configs, adapter factories and benchmarks |
+| `probelauf run -c CONFIG [-b BENCHMARK] [-k N] [--only GLOB]` | Runs the scenarios k times; without `-b` it's a draft run over the current scenarios |
+| `probelauf runs [-c CONFIG] [-b BENCHMARK]` | Lists runs with config, benchmark, environment and success rate |
+| `probelauf show RUN [SCENARIO] [--repeat N] [--failed]` | A run's summary, or attempts in detail: checks, history, tool calls, reply, state diff |
+| `probelauf release NAME` | Freezes the current scenarios as benchmark `NAME` |
+| `probelauf compare BASELINE CANDIDATE` | Per-scenario report: broke, fixed or noise |
+| `probelauf gate BASELINE CANDIDATE` | The same report, then exits `0` pass, `1` review, `2` block, `3` invalid |
+
+`RUN`, `BASELINE` and `CANDIDATE` are a run id or `config@benchmark`, e.g. `baseline@v1` or `baseline@draft`. Global options go before the command: `--project PATH`, `--debug`, `--version`. Details are in [CLI](docs/concepts/10-cli.md).
+
+```bash
+cd examples/invoicing
+uv run probelauf run -c baseline -b v1 -k 3
+uv run probelauf run -c degraded -b v1 -k 3
+uv run probelauf gate baseline@v1 degraded@v1     # exit 2: degraded is blocked
 ```
