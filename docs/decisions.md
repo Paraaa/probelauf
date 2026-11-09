@@ -42,6 +42,21 @@ Design decisions behind Probelauf core v0.1, and why. How things work is describ
 - **Environment control.** The server runs for the whole run and opens a database connection per tool call, so in-place resets are visible at once. The clock is a `_probelauf_clock` table, read by a `get_current_date` tool. Side effects go to an `outbox` table, whose JSON payload the adapter flattens into columns.
 - **A last turn at the step limit.** When the agent hits `max_steps`, it gets one more model turn without tools, so a scenario solvable in exactly `max_steps` calls can still be answered.
 
+## Benchmark creation (planned)
+
+Decided on 2026-11-09 while planning drafting scenarios from traces; the tasks are in `TASKS.md`. Not implemented yet.
+
+- **Core first.** The first milestone is one trace in, one reviewed, runnable scenario out. Sampling, labeling, clustering, variants, dedup, realism, splits and the tool graph come afterwards.
+- **Traces through a protocol.** `Trace` is a pydantic model; a `TraceSource` protocol, wired by name in `probelauf.toml`, converts the user's own format. Probelauf knows only `Trace`.
+- **Multi-turn as single steps.** A scenario can carry `user.history` (text only, no tool calls) and tests the next turn; fixtures hold the world state at the cut. This keeps grading deterministic and history independent of tool names. It doesn't catch compounding errors across turns; a user simulator stays deferred.
+- **Cut before the first mistake.** Later turns aren't used, because their history already contains the old agent's error.
+- **The trace is a template, not the truth.** The drafter designs fixtures and a reference solution (`origin.reference_calls`). Recorded calls aren't replayed for ground truth: for negative traces they are the wrong calls, and their results lack the data the agent should have seen.
+- **Ground truth by execution where possible.** For mutations, the state diff of the reference calls is the expected end state. For read-only scenarios, code only checks that expected values appear in the call results, and a human confirms the rest in review.
+- **Policy from a named reference config.** The drafter reads the expected behaviour from `[draft] policy_config`, never from the config under test. Risk: changing that config changes the specification of future drafts. A separate policy file is the way out if that bites.
+- **The environment describes itself.** Tools and fixture tables come from an optional `describe()` on the environment, so the core gets no MCP dependency.
+- **File-based review.** Drafts and their evidence are files in `.probelauf/drafts/`, approved with `probelauf approve`, rejected with a reason in `rejected.jsonl`. Processed traces are derived from `origin.source_traces` and `rejected.jsonl`, with no extra state.
+- **No splits yet.** Held-out sets only matter once something optimizes against the benchmark.
+
 ## Deferred
 
-Not in core v0.1: CI integration beyond the gate's exit code, a multi-turn user simulator, parallel runs, mock and replay environments, environment version pinning, a noise band for aggregate gating, rubrics and soft scores, categories, drafting scenarios from traces, prompt optimization, and further example systems.
+Not in core v0.1: CI integration beyond the gate's exit code, a multi-turn user simulator, parallel runs, mock and replay environments, environment version pinning, a noise band for aggregate gating, rubrics and soft scores, categories, prompt optimization, and further example systems. Drafting scenarios from traces is planned, see above.

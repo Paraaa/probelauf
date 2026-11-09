@@ -22,6 +22,8 @@ Sources of truth:
 
 Core v0.1 is complete. The acceptance test passed on 2026-11-08: the gate blocks the degraded config (exit 2) and passes two baseline runs against each other (exit 0); results are in the invoicing README. The package is documented in `docs/concepts/`; keep those pages in sync with the code, and record design decisions in `docs/decisions.md`.
 
+Next: benchmark creation from traces, planned in [TASKS.md](TASKS.md) (core B01–B10 first). The planned decisions are under "Benchmark creation" in `docs/decisions.md`.
+
 ## Layout
 
 ```
