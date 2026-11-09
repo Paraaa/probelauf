@@ -68,7 +68,7 @@ Each file in `configs/` is one agent variant, named after the file: `configs/bas
 | `PROBELAUF_EXTRACTOR_MODEL` | fact extraction: model name. Required for scenarios with `answer_facts`. |
 | anything your agent or system needs | your adapters, not Probelauf itself; e.g. the agent's model endpoint and key |
 
-Keeping your agent's settings in the same `.env` is convenient: one file configures a whole run. Any OpenAI-compatible server works for the extractor, including local ones such as LM Studio or Ollama.
+Keeping your agent's endpoint and key in the same `.env` is convenient: one file configures a whole run. Settings that change the agent's behaviour, such as the model, belong in the agent config instead, because only the config is hashed (see [Agent](04-agent.md#agent-configs)). Any OpenAI-compatible server works for the extractor, including local ones such as LM Studio or Ollama.
 
 ## Checking a project
 

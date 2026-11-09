@@ -63,6 +63,8 @@ tool_description_overrides:          # test a description change without touchin
 
 Probelauf records the config's **name and sha256** with every run. The hash is computed over the parsed content as canonical JSON, so comments and key order don't change it. `compare` uses it to tell whether two runs used the same agent.
 
+The hash covers only what's in the file. If your factory also reads settings from elsewhere, such as an environment variable or `.env`, changing them changes the agent without changing the hash, and `compare` reports the config as unchanged. So put everything that affects behaviour (model, prompt, temperature, tool descriptions) in the config file, and keep only endpoints and credentials outside it.
+
 ## Keep the agent independent of Probelauf
 
 The agent itself shouldn't import Probelauf; only the adapter does. That way the agent is the same code you deploy, and Probelauf can't accidentally change its behaviour.
