@@ -27,9 +27,13 @@ from probelauf.config import (
     load_agent_config,
     load_project,
 )
+from probelauf.draft import DraftModel
+from probelauf.drafting import draft_traces
 from probelauf.extract import ExtractionError
 from probelauf.grade import diff_snapshots
+from probelauf.llm import JsonCompleter, LlmError
 from probelauf.report import format_report
+from probelauf.review import ReviewError, approve, list_drafts, reject
 from probelauf.run import RunError, run
 from probelauf.scenario import ScenarioError, load_scenario
 from probelauf.store import (
@@ -44,12 +48,22 @@ from probelauf.store import (
     load_transcript,
     release,
 )
+from probelauf.trace import TraceError
 
 app = typer.Typer(
     help="Trial runs for your agents before they meet real users.", no_args_is_help=True
 )
 
-EXPECTED_ERRORS = (ConfigError, ScenarioError, StoreError, RunError, ExtractionError)
+EXPECTED_ERRORS = (
+    ConfigError,
+    ScenarioError,
+    StoreError,
+    RunError,
+    ExtractionError,
+    TraceError,
+    LlmError,
+    ReviewError,
+)
 """Errors shown as one line instead of a traceback."""
 
 
@@ -153,11 +167,23 @@ def validate(ctx: typer.Context) -> None:
         except ConfigError as e:
             errors.append(str(e))
 
-    for spec in (project.environment_factory, project.agent_factory):
+    specs = [project.environment_factory, project.agent_factory]
+    if project.trace_source_factory is not None:
+        specs.append(project.trace_source_factory)
+    for spec in specs:
         try:
             import_factory(spec, project.root)
         except ConfigError as e:
             errors.append(f"{PROJECT_DIR}/probelauf.toml: {e}")
+
+    if project.draft.policy_config is not None and project.draft.policy_config not in configs:
+        errors.append(
+            f"{PROJECT_DIR}/probelauf.toml: [draft] policy_config "
+            f"{project.draft.policy_config!r} is not a config in {project.configs_dir}"
+        )
+    for draft in list_drafts(project):
+        if not draft.valid:
+            warnings.append(f"draft {draft.path} doesn't load; fix or reject it")
 
     benchmarks = list_benchmarks(project)
     for name in benchmarks:
@@ -214,6 +240,77 @@ def run_command(
         f"\n{run_id}: success rate {_rate(m.success_rate)}, pass^k {_rate(m.pass_k)}, "
         f"{m.errors} error(s)"
     )
+
+
+def _draft_model() -> DraftModel:
+    """The drafter model from ``PROBELAUF_DRAFTER_*``. Tests replace this function."""
+    return JsonCompleter.from_env("PROBELAUF_DRAFTER", "drafting")
+
+
+@app.command("draft")
+@_handle_errors()
+def draft_command(
+    ctx: typer.Context,
+    only: Annotated[str | None, typer.Option(help="Glob on trace ids, e.g. 'c-00*'.")] = None,
+    limit: Annotated[
+        int | None, typer.Option(min=1, help="Draft at most this many traces.")
+    ] = None,
+) -> None:
+    """Draft scenarios from traces and write them to drafts/ for review.
+
+    Traces that already led to a scenario, a draft or a rejection are skipped, so the
+    command can be run repeatedly.
+    """
+    project = _project(ctx)
+    summary = draft_traces(project, _draft_model(), only=only, limit=limit, out=typer.echo)
+    typer.echo("")
+    for line in summary.lines():
+        typer.echo(line)
+    if summary.drafted:
+        typer.echo("\nreview with: probelauf drafts, then approve or reject each draft")
+
+
+@app.command("drafts")
+@_handle_errors()
+def drafts_command(ctx: typer.Context) -> None:
+    """List the drafts waiting for review."""
+    project = _project(ctx)
+    drafts = list_drafts(project)
+    if not drafts:
+        typer.echo("no drafts")
+        return
+    width = max(len(d.id) for d in drafts)
+    for d in drafts:
+        state = "" if d.valid else "  (invalid YAML)"
+        sources = ", ".join(d.source_traces) or "–"
+        typer.echo(
+            f"{d.id:<{width}}  {d.archetype:<14} validation {d.validation:<7} from {sources}{state}"
+        )
+    typer.echo(f"\nevidence: {project.draft.drafts_dir}/<id>.review.md")
+
+
+@app.command("approve")
+@_handle_errors()
+def approve_command(
+    ctx: typer.Context, draft_id: Annotated[str, typer.Argument(help="Draft id.")]
+) -> None:
+    """Validate a draft and move it to scenarios/."""
+    project = _project(ctx)
+    path = approve(project, draft_id)
+    typer.echo(f"approved {draft_id} → {path.relative_to(project.root.parent)}")
+
+
+@app.command("reject")
+@_handle_errors()
+def reject_command(
+    ctx: typer.Context,
+    draft_id: Annotated[str, typer.Argument(help="Draft id.")],
+    reason: Annotated[str, typer.Option(help="Why; the drafter learns from it.")],
+) -> None:
+    """Delete a draft and record the reason in drafts/rejected.jsonl."""
+    project = _project(ctx)
+    reject(project, draft_id, reason)
+    typer.echo(f"rejected {draft_id}")
 
 
 @app.command("runs")

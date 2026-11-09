@@ -2,8 +2,10 @@
 
 import copy
 import json
+import os
 from collections.abc import Callable
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from probelauf.adapters import (
@@ -15,6 +17,7 @@ from probelauf.adapters import (
     ToolSpec,
 )
 from probelauf.scenario import HistoryMessage, Scenario
+from probelauf.trace import parse_trace
 
 type ScriptEntry = AgentTurn | Callable[[FakeEnvironment], AgentTurn]
 """A fixed :class:`~probelauf.adapters.AgentTurn`, or a function that builds one."""
@@ -228,9 +231,22 @@ class FakeTraceSource:
         return list(self.items)
 
 
+FAKE_TRACES_VAR = "PROBELAUF_TEST_TRACES"
+"""Environment variable with a JSON file of traces for :func:`make_trace_source`."""
+
+
 def make_trace_source() -> FakeTraceSource:
-    """Return an empty :class:`FakeTraceSource`. Referenced as ``fakes:make_trace_source``."""
-    return FakeTraceSource()
+    """Return a :class:`FakeTraceSource`. Referenced as ``fakes:make_trace_source``.
+
+    Returns:
+        FakeTraceSource: With the traces from the JSON list in ``$PROBELAUF_TEST_TRACES``,
+        or empty if it isn't set.
+    """
+    path = os.environ.get(FAKE_TRACES_VAR)
+    if not path:
+        return FakeTraceSource()
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    return FakeTraceSource([parse_trace(item, path) for item in data])
 
 
 class FakeDraftingEnvironment(FakeEnvironment):
@@ -320,3 +336,9 @@ class FakeDraftModel:
         """Record the messages and return the next reply."""
         self.calls.append([dict(m) for m in messages])
         return self.replies[min(len(self.calls), len(self.replies)) - 1]
+
+
+def make_drafting_environment() -> FakeDraftingEnvironment:
+    """Return a new :class:`FakeDraftingEnvironment`. Referenced as
+    ``fakes:make_drafting_environment``."""
+    return FakeDraftingEnvironment()

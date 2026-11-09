@@ -34,8 +34,20 @@ from probelauf.draft import (
     draft_scenario,
     render_trace,
 )
+from probelauf.drafting import DraftRunSummary, draft_traces, validate_draft
 from probelauf.llm import JsonCompleter, LlmError
 from probelauf.report import format_report
+from probelauf.review import (
+    DraftInfo,
+    ReviewError,
+    Validation,
+    ValidationStatus,
+    approve,
+    list_drafts,
+    processed_trace_ids,
+    reject,
+    write_draft,
+)
 from probelauf.scenario import (
     Expected,
     HistoryMessage,
@@ -46,6 +58,7 @@ from probelauf.scenario import (
     StatePredicate,
     UserSpec,
     content_hash,
+    dump_scenario,
     load_scenario,
     load_scenarios,
 )
@@ -107,6 +120,7 @@ __all__ = [
     "UserSpec",
     "__version__",
     "content_hash",
+    "dump_scenario",
     "load_scenario",
     "load_scenarios",
     "DRAFT",
@@ -164,4 +178,16 @@ __all__ = [
     "render_trace",
     "JsonCompleter",
     "LlmError",
+    "DraftRunSummary",
+    "draft_traces",
+    "validate_draft",
+    "DraftInfo",
+    "ReviewError",
+    "Validation",
+    "ValidationStatus",
+    "approve",
+    "list_drafts",
+    "processed_trace_ids",
+    "reject",
+    "write_draft",
 ]

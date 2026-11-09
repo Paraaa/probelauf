@@ -8,6 +8,7 @@ from probelauf.scenario import (
     Scenario,
     ScenarioError,
     content_hash,
+    dump_scenario,
     load_scenario,
     load_scenarios,
 )
@@ -243,3 +244,20 @@ def test_origin_rejects_unknown_fields(tmp_path: Path) -> None:
     raw["origin"] = {"source_trace": "trace-4c1e"}
     with pytest.raises(ScenarioError, match="source_trace"):
         load_scenario(_write(tmp_path, raw))
+
+
+def test_dump_scenario_round_trips(tmp_path: Path) -> None:
+    raw = _raw()
+    raw["user"]["history"] = HISTORY
+    raw["origin"] = {"source_traces": ["t-1"], "reference_calls": [{"name": "get_invoices"}]}
+    original = load_scenario(_write(tmp_path, raw, "original.yaml"))
+
+    text = dump_scenario(original)
+
+    assert text.startswith("id: invoice-payment-check-001\nversion: 1\n")
+    assert "- {id: INV-1031, customer_id: C-1182, date: '2026-07-20', status: paid}" in text
+    assert "unpaid: [INV-1043]" in text
+    path = tmp_path / "s.yaml"
+    path.write_text(text)
+    assert load_scenario(path) == original
+    assert content_hash(load_scenario(path)) == content_hash(original)

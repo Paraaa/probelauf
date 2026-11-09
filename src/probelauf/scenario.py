@@ -245,6 +245,51 @@ def load_scenarios(directory: str | Path) -> list[Scenario]:
     return sorted(scenarios, key=lambda s: s.id)
 
 
+class _Dumper(yaml.SafeDumper):
+    """SafeDumper that writes short mappings and lists of scalars in flow style."""
+
+
+def _represent_dict(dumper: yaml.SafeDumper, data: dict[str, Any]) -> yaml.MappingNode:
+    flat = data and all(v is None or isinstance(v, str | int | float | bool) for v in data.values())
+    short = flat and sum(len(str(k)) + len(str(v)) + 4 for k, v in data.items()) <= 90
+    return dumper.represent_mapping("tag:yaml.org,2002:map", data, flow_style=bool(short))
+
+
+def _represent_list(dumper: yaml.SafeDumper, data: list[Any]) -> yaml.SequenceNode:
+    flat = all(v is None or isinstance(v, str | int | float | bool) for v in data)
+    short = flat and sum(len(str(v)) + 2 for v in data) <= 90
+    return dumper.represent_sequence("tag:yaml.org,2002:seq", data, flow_style=bool(short))
+
+
+_Dumper.add_representer(dict, _represent_dict)
+_Dumper.add_representer(list, _represent_list)
+
+
+def dump_scenario(scenario: Scenario) -> str:
+    """Render a scenario as YAML, the way it would be written by hand.
+
+    Fields left at their default are omitted, and short rows are written on one line.
+    :func:`load_scenario` reads the result back to an equal scenario.
+
+    Args:
+        scenario (Scenario): The scenario.
+
+    Returns:
+        str: The YAML text.
+    """
+    data = scenario.model_dump(mode="json", exclude_defaults=True)
+    if "clock" in data:
+        data["clock"] = data["clock"].replace("+00:00", "Z")
+    return yaml.dump(
+        data,
+        Dumper=_Dumper,
+        sort_keys=False,
+        allow_unicode=True,
+        width=100,
+        default_flow_style=False,
+    )
+
+
 def content_hash(scenario: Scenario) -> str:
     """Hash the scenario's content as canonical JSON.
 

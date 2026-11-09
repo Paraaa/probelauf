@@ -155,7 +155,7 @@ def run_scenarios(
                 for scenario in scenarios:
                     max_steps = scenario.expected.max_steps or project.max_steps_default
                     for repeat in range(1, k + 1):
-                        result, transcript = _run_once(
+                        result, transcript = run_attempt(
                             env, agent, scenario, repeat, max_steps, grade
                         )
                         writer.write(result, transcript)
@@ -171,7 +171,7 @@ def run_scenarios(
             out(f"warning: environment teardown failed: {_describe(e)}")
 
 
-def _run_once(
+def run_attempt(
     env: Environment,
     agent: AgentUnderTest,
     scenario: Scenario,
@@ -179,7 +179,22 @@ def _run_once(
     max_steps: int,
     grade: Grader,
 ) -> tuple[Result, Transcript]:
-    """Run one repeat. Every exception becomes an error result."""
+    """Run one repeat of one scenario: reset, snapshot, send, snapshot, grade.
+
+    Every exception becomes an error result (``env_error`` or ``harness_error``), so this
+    never raises for a broken environment or agent. Nothing is written to disk.
+
+    Args:
+        env (Environment): Set up.
+        agent (AgentUnderTest): The agent.
+        scenario (Scenario): The scenario.
+        repeat (int): 1-based repeat number, recorded in the result.
+        max_steps (int): Step budget passed to the agent.
+        grade (Grader): Grades the attempt, see :data:`Grader`.
+
+    Returns:
+        tuple[Result, Transcript]: The graded result and everything that happened.
+    """
     start = time.monotonic()
     transcript = Transcript(
         scenario_id=scenario.id,

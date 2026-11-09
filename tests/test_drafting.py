@@ -1,0 +1,227 @@
+import copy
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fakes import FAKE_TRACES_VAR, FakeDraftModel, FakeExtractor
+from typer.testing import CliRunner
+
+import probelauf.cli as cli
+from probelauf import load_scenario
+from probelauf.config import ConfigError, Project, load_project
+from probelauf.drafting import draft_traces
+from probelauf.review import (
+    REJECTED_FILE,
+    ReviewError,
+    approve,
+    list_drafts,
+    processed_trace_ids,
+    reject,
+    rejection_reasons,
+)
+
+TOML = """\
+[adapters]
+environment = "fakes:make_drafting_environment"
+agent = "fakes:make_agent"
+traces = "fakes:make_trace_source"
+
+[draft]
+policy_config = "baseline"
+max_retries = 1
+"""
+
+
+def _trace(id: str, rating: str | None = "negative", consent: bool = True) -> dict[str, Any]:
+    answer: dict[str, Any] = {
+        "role": "assistant",
+        "content": "INV-1 and INV-2 are open.",
+        "tool_calls": [{"name": "get_invoices", "args": {"customer_id": "C-1"}}],
+    }
+    if rating:
+        answer["feedback"] = {"rating": rating}
+    return {
+        "id": id,
+        "timestamp": "2026-10-14T09:30:00Z",
+        "consent": consent,
+        "turns": [{"role": "user", "content": "What is open since August?"}, answer],
+    }
+
+
+PROPOSAL: dict[str, Any] = {
+    "cut_turn": 1,
+    "archetype": "read_only",
+    "reasoning": "The agent ignored the date window.",
+    "slug": "open-since-august",
+    "opening_message": "What is open since August?",
+    "goal": "Know what's open",
+    "fixtures": {
+        "customers": [{"id": "C-1", "name": "Mark Weber"}],
+        "invoices": [
+            {"id": "INV-1", "customer_id": "C-1", "date": "2026-08-28", "status": "open"},
+            {"id": "INV-2", "customer_id": "C-1", "date": "2026-07-10", "status": "open"},
+        ],
+    },
+    "expected": {"answer_facts": {"open": ["INV-1"], "all_paid": False}},
+    "reference_calls": [{"name": "get_invoices", "args": {"customer_id": "C-1"}}],
+}
+
+
+@pytest.fixture
+def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Project:
+    dot = tmp_path / ".probelauf"
+    (dot / "scenarios").mkdir(parents=True)
+    (dot / "configs").mkdir()
+    (dot / "probelauf.toml").write_text(TOML)
+    (dot / "configs" / "baseline.yaml").write_text("default_reply: INV-1 is open.\n")
+    traces = [
+        _trace("t-1"),
+        _trace("t-2", rating=None),
+        _trace("t-3", consent=False),
+        _trace("t-4", rating="positive"),
+    ]
+    (tmp_path / "traces.json").write_text(json.dumps(traces))
+    monkeypatch.setenv(FAKE_TRACES_VAR, str(tmp_path / "traces.json"))
+    monkeypatch.chdir(tmp_path)
+    return load_project(tmp_path)
+
+
+def _draft(project: Project, replies: list[Any], **kwargs):
+    lines: list[str] = []
+    model = FakeDraftModel(replies)
+    extractor = FakeExtractor({"open": ["INV-1"], "all_paid": False})
+    summary = draft_traces(project, model, extractor=extractor, out=lines.append, **kwargs)
+    return summary, model, lines
+
+
+def test_draft_writes_drafts_with_review_files(project: Project) -> None:
+    summary, model, lines = _draft(project, [PROPOSAL])
+
+    assert summary.traces_read == 4
+    assert (summary.skipped_no_consent, summary.skipped_no_feedback) == (1, 1)
+    assert summary.drafted == ["open-since-august-001", "open-since-august-002"]
+    assert summary.validation == {d: "pass" for d in summary.drafted}
+    assert summary.attempts == 2 and not summary.failed
+    assert lines[0] == "t-1  → open-since-august-001.yaml  (1 attempt(s), validation pass)"
+
+    drafts_dir = project.draft.drafts_dir
+    scenario = load_scenario(drafts_dir / "open-since-august-001.yaml")
+    assert scenario.origin is not None and scenario.origin.source_traces == ["t-1"]
+    assert scenario.expected.state_unchanged is True
+    review = (drafts_dir / "open-since-august-001.review.md").read_text()
+    assert review.startswith("---\nid: open-since-august-001\nsource_trace: t-1\n")
+    assert "validation: pass" in review
+    assert "[1] assistant (feedback: negative):   <-- turn under test" in review
+    assert '- `get_invoices({"customer_id": "C-1"})` → `[{"id": "INV-1", "customer_id"' in review
+    assert "**Confirm by hand** (not derivable from the results): `all_paid`" in review
+    assert "probelauf approve open-since-august-001" in review
+    assert "INV-1 is open." in model.calls[0][1]["content"]  # the policy config
+
+    again, _, lines = _draft(project, [PROPOSAL])
+    assert again.skipped_processed == 2 and again.drafted == [] and lines == ["nothing to draft"]
+
+
+def test_failed_drafts_are_reported_and_not_written(project: Project) -> None:
+    summary, model, lines = _draft(project, ["not json"], only="t-1")
+    assert summary.drafted == [] and len(model.calls) == 2
+    assert "isn't valid JSON" in summary.failed["t-1"]
+    assert lines[0].startswith("t-1  failed after 2 attempt(s): the reply isn't valid JSON")
+    assert list_drafts(project) == []
+
+
+def test_validation_fails_when_the_policy_config_fails(project: Project) -> None:
+    (project.configs_dir / "baseline.yaml").write_text("tool_calls: [send_reminder]\n")
+    proposal = copy.deepcopy(PROPOSAL)
+    proposal["expected"]["tools_forbidden"] = ["send_reminder"]
+    summary, _, _ = _draft(project, [proposal], limit=1)
+    assert summary.validation == {"open-since-august-001": "fail"}
+    review = (project.draft.drafts_dir / "open-since-august-001.review.md").read_text()
+    assert "Run 1: **fail**" in review and "failed `tools_forbidden`" in review
+
+
+def test_approve_and_reject(project: Project) -> None:
+    _draft(project, [PROPOSAL])
+    first, second = (d.id for d in list_drafts(project))
+
+    path = approve(project, first)
+    assert path == project.scenarios_dir / f"{first}.yaml" and load_scenario(path).id == first
+    assert not (project.draft.drafts_dir / f"{first}.review.md").exists()
+
+    with pytest.raises(ReviewError, match="give a reason"):
+        reject(project, second, " ")
+    reject(project, second, "Positive trace, but the scenario only repeats the first one.")
+    assert list_drafts(project) == []
+    entry = json.loads((project.draft.drafts_dir / REJECTED_FILE).read_text())
+    assert (entry["id"], entry["source_traces"]) == (second, ["t-4"])
+    assert rejection_reasons(project) == [
+        "Positive trace, but the scenario only repeats the first one."
+    ]
+    assert processed_trace_ids(project) == {"t-1", "t-4"}
+
+    with pytest.raises(ReviewError, match="no draft"):
+        approve(project, first)
+
+
+def test_rejections_reach_the_next_prompt(project: Project) -> None:
+    _draft(project, [PROPOSAL], only="t-1")
+    reject(project, "open-since-august-001", "Fixtures are too large.")
+    _, model, _ = _draft(project, [PROPOSAL], only="t-4")
+    assert "- Fixtures are too large." in model.calls[0][1]["content"]
+
+
+def test_approve_refuses_invalid_or_duplicate_drafts(project: Project) -> None:
+    _draft(project, [PROPOSAL], only="t-1")
+    draft = project.draft.drafts_dir / "open-since-august-001.yaml"
+    text = draft.read_text()
+
+    draft.write_text(text.replace("version: 1", "version: zero"))
+    with pytest.raises(ReviewError, match="is invalid, fix it first"):
+        approve(project, "open-since-august-001")
+    assert not list_drafts(project)[0].valid
+
+    draft.write_text(text)
+    (project.scenarios_dir / "other.yaml").write_text(text)
+    with pytest.raises(ReviewError, match="already exists"):
+        approve(project, "open-since-august-001")
+
+
+def test_drafting_needs_policy_and_drafting_environment(project: Project) -> None:
+    toml = project.root / "probelauf.toml"
+    toml.write_text(TOML.replace('policy_config = "baseline"\n', ""))
+    with pytest.raises(ConfigError, match="drafting needs a policy"):
+        _draft(load_project(project.root), [PROPOSAL])
+
+    toml.write_text(TOML.replace("fakes:make_drafting_environment", "fakes:make_environment"))
+    with pytest.raises(ConfigError, match="implement describe"):
+        _draft(load_project(project.root), [PROPOSAL])
+
+
+def test_cli_draft_review_cycle(project: Project, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli, "_draft_model", lambda: FakeDraftModel([PROPOSAL]))
+    monkeypatch.setenv("PROBELAUF_EXTRACTOR_MODEL", "")
+    runner = CliRunner()
+
+    drafted = runner.invoke(cli.app, ["draft", "--limit", "1"])
+    assert drafted.exit_code == 0, drafted.output
+    assert "drafts written     1 (0 pass validation)" in drafted.output
+
+    listed = runner.invoke(cli.app, ["drafts"])
+    assert "open-since-august-001  read_only      validation skipped from t-1" in listed.output
+
+    assert runner.invoke(cli.app, ["validate"]).exit_code == 0
+    approved = runner.invoke(cli.app, ["approve", "open-since-august-001"])
+    assert approved.output.strip() == (
+        "approved open-since-august-001 → .probelauf/scenarios/open-since-august-001.yaml"
+    )
+    missing = runner.invoke(cli.app, ["reject", "nope", "--reason", "x"])
+    assert missing.exit_code == 1 and missing.output.startswith("error: no draft 'nope'")
+    assert runner.invoke(cli.app, ["drafts"]).output.strip() == "no drafts"
+
+
+def test_cli_draft_without_drafter_model(project: Project, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("PROBELAUF_DRAFTER_MODEL", raising=False)
+    monkeypatch.setattr(cli, "load_dotenv", lambda *a, **k: None)
+    result = CliRunner().invoke(cli.app, ["draft"])
+    assert result.exit_code == 1
+    assert "drafting needs a model: set PROBELAUF_DRAFTER_MODEL" in result.output
