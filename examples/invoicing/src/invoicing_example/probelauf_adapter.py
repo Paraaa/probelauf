@@ -4,6 +4,7 @@ Connects the invoicing server and agent to Probelauf through its public API only
 factories are referenced from ``examples/invoicing/.probelauf/probelauf.toml``.
 """
 
+import asyncio
 import json
 import shutil
 import socket
@@ -14,11 +15,23 @@ import time
 from pathlib import Path
 from typing import Any
 
+from mcp import Client
+from mcp.shared.exceptions import MCPError
+from mcp_types import CallToolResult, TextContent
 from openai import AsyncOpenAI
 
 from invoicing_example import db
 from invoicing_example.agent import AgentConfig, run_agent
-from probelauf import AgentTurn, HistoryMessage, McpServer, Scenario, Snapshot, ToolCall
+from probelauf import (
+    AgentTurn,
+    EnvironmentDescription,
+    HistoryMessage,
+    McpServer,
+    Scenario,
+    Snapshot,
+    ToolCall,
+    ToolSpec,
+)
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 """``examples/invoicing/``, the directory :meth:`InvoicingEnvironment.version` describes."""
@@ -31,6 +44,14 @@ _CODE_PATHS = ("src", "pyproject.toml")
 
 VOLATILE_COLUMNS = {"outbox": {"id"}}
 """Columns left out of snapshots, because they don't come from fixtures or the clock."""
+
+DESCRIPTION_NOTES = """\
+Fixture values: dates are YYYY-MM-DD strings, timestamps ISO 8601 with Z, amounts in cents.
+Invoice status is one of open, paid, cancelled; paid invoices have paid_at set.
+outbox rows in fixtures have kind, payload (a JSON object) and created_at. In snapshots, and
+so in end_state predicates, outbox.id is left out and the payload keys (invoice_id,
+customer_id) are columns of their own. Tools that write use the frozen clock as the time."""
+"""Extra context for drafters, returned by :meth:`InvoicingEnvironment.describe`."""
 
 
 class InvoicingEnvironmentError(RuntimeError):
@@ -176,6 +197,65 @@ class InvoicingEnvironment:
             }
         finally:
             conn.close()
+
+    def describe(self) -> EnvironmentDescription:
+        """Describe the server's tools and the fixture tables.
+
+        Returns:
+            EnvironmentDescription: Tools from MCP ``tools/list``, the columns of
+            :data:`~invoicing_example.db.SEEDABLE_TABLES` and :data:`DESCRIPTION_NOTES`.
+
+        Raises:
+            InvoicingEnvironmentError: :meth:`setup` hasn't run.
+        """
+        tools = asyncio.run(self._list_tools())
+        conn = db.connect(self.db_path)
+        try:
+            tables = {
+                table: [row["name"] for row in conn.execute(f"PRAGMA table_info({table})")]
+                for table in db.SEEDABLE_TABLES
+            }
+        finally:
+            conn.close()
+        return EnvironmentDescription(tools=tools, tables=tables, notes=DESCRIPTION_NOTES)
+
+    def call_tool(self, name: str, args: dict[str, Any]) -> ToolCall:
+        """Call one tool on the server, against the current database.
+
+        Args:
+            name (str): Tool name.
+            args (dict[str, Any]): Arguments.
+
+        Returns:
+            ToolCall: With the structured result, or ``error`` set if the tool failed.
+
+        Raises:
+            InvoicingEnvironmentError: :meth:`setup` hasn't run.
+        """
+        return asyncio.run(self._call_tool(name, args))
+
+    async def _list_tools(self) -> list[ToolSpec]:
+        async with Client(self.mcp_servers()[0].url) as client:
+            tools = (await client.list_tools()).tools
+        return [
+            ToolSpec(
+                name=t.name,
+                description=t.description or "",
+                input_schema=t.input_schema,
+                read_only=t.annotations.read_only_hint if t.annotations else None,
+            )
+            for t in tools
+        ]
+
+    async def _call_tool(self, name: str, args: dict[str, Any]) -> ToolCall:
+        async with Client(self.mcp_servers()[0].url) as client:
+            try:
+                result = await client.call_tool(name, args)
+            except MCPError as e:
+                return ToolCall(name=name, args=args, error=str(e))
+        if result.is_error:
+            return ToolCall(name=name, args=args, error=_text(result) or "tool call failed")
+        return ToolCall(name=name, args=args, result=_structured(result))
 
     def teardown(self) -> None:
         """Stop the server and delete the temporary database. Safe to call twice."""
@@ -327,3 +407,17 @@ def _free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
+
+
+def _structured(result: CallToolResult) -> Any:
+    """Structured content without the SDK's ``{"result": ...}`` wrapper, else the text."""
+    content = result.structured_content
+    if content is None:
+        return _text(result)
+    if set(content) == {"result"}:
+        return content["result"]
+    return content
+
+
+def _text(result: CallToolResult) -> str:
+    return "\n".join(c.text for c in result.content if isinstance(c, TextContent))

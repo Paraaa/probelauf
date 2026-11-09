@@ -136,3 +136,64 @@ class Environment(Protocol):
     def teardown(self) -> None:
         """Stop servers. Must be safe to call more than once."""
         ...
+
+
+@dataclass(frozen=True)
+class ToolSpec:
+    """A tool the agent can call, as the drafter sees it.
+
+    Attributes:
+        name (str): Tool name.
+        description (str): The description the agent reads.
+        input_schema (dict[str, Any]): JSON schema of the arguments.
+        read_only (bool | None): Whether the tool leaves the state unchanged, if known.
+    """
+
+    name: str
+    description: str
+    input_schema: dict[str, Any] = field(default_factory=dict)
+    read_only: bool | None = None
+
+
+@dataclass(frozen=True)
+class EnvironmentDescription:
+    """What a drafter needs to know to write fixtures and reference calls.
+
+    Attributes:
+        tools (list[ToolSpec]): Every tool of every MCP server.
+        tables (dict[str, list[str]]): Fixture table name to its columns.
+        notes (str): Anything else, e.g. how snapshot rows differ from fixture rows.
+    """
+
+    tools: list[ToolSpec]
+    tables: dict[str, list[str]]
+    notes: str = ""
+
+
+@runtime_checkable
+class DraftingEnvironment(Environment, Protocol):
+    """An :class:`Environment` that can also describe itself and call its tools directly.
+
+    Needed for drafting scenarios from traces, not for running them.
+    """
+
+    def describe(self) -> EnvironmentDescription:
+        """Describe the tools and fixture tables. Valid after :meth:`setup`.
+
+        Returns:
+            EnvironmentDescription: See :class:`EnvironmentDescription`.
+        """
+        ...
+
+    def call_tool(self, name: str, args: dict[str, Any]) -> ToolCall:
+        """Call one tool against the current state, as the agent would.
+
+        Args:
+            name (str): Tool name.
+            args (dict[str, Any]): Arguments.
+
+        Returns:
+            ToolCall: The call with its result, or with ``error`` set if the tool reported
+            an error. Raise only for infrastructure failures.
+        """
+        ...

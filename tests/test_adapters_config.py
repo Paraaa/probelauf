@@ -4,7 +4,13 @@ import pytest
 from fakes import FakeAgent, FakeEnvironment
 
 from probelauf.adapters import AgentTurn, AgentUnderTest, Environment, ToolCall
-from probelauf.config import ConfigError, import_factory, load_agent_config, load_project
+from probelauf.config import (
+    ConfigError,
+    import_factory,
+    load_agent_config,
+    load_policy_config,
+    load_project,
+)
 from probelauf.scenario import load_scenario
 
 EXAMPLE = Path(__file__).parent / "data" / "scenarios" / "example-001.yaml"
@@ -201,3 +207,21 @@ def test_load_agent_config_errors(
         (project.configs_dir / f"{name}.yaml").write_text(content)
     with pytest.raises(ConfigError, match=match):
         load_agent_config(project, name)
+
+
+def test_draft_settings_and_policy_config(tmp_path: Path) -> None:
+    dot = tmp_path / ".probelauf"
+    (dot / "configs").mkdir(parents=True)
+    (dot / "configs" / "baseline.yaml").write_text("system_prompt: Ask when ambiguous.\n")
+    adapters = '[adapters]\nenvironment = "fakes:make_environment"\nagent = "fakes:make_agent"\n'
+    (dot / "probelauf.toml").write_text(adapters)
+
+    project = load_project(tmp_path)
+    assert project.draft.drafts_dir == dot / "drafts"
+    assert (project.draft.max_retries, project.draft.validation_k) == (2, 1)
+    with pytest.raises(ConfigError, match="drafting needs a policy"):
+        load_policy_config(project)
+
+    (dot / "probelauf.toml").write_text(adapters + '[draft]\npolicy_config = "baseline"\n')
+    policy = load_policy_config(load_project(tmp_path))
+    assert policy.data == {"system_prompt": "Ask when ambiguous."}

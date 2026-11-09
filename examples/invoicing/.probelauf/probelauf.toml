@@ -11,3 +11,6 @@ k = 3
 max_steps_default = 10
 scenarios_dir = "scenarios"
 configs_dir = "configs"
+
+[draft]
+policy_config = "baseline"   # the config whose system prompt defines the expected behaviour

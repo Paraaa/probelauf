@@ -5,10 +5,13 @@ from importlib.metadata import version as _version
 from probelauf.adapters import (
     AgentTurn,
     AgentUnderTest,
+    DraftingEnvironment,
     Environment,
+    EnvironmentDescription,
     McpServer,
     Snapshot,
     ToolCall,
+    ToolSpec,
 )
 from probelauf.compare import (
     Comparison,
@@ -79,6 +82,9 @@ __all__ = [
     "McpServer",
     "Snapshot",
     "ToolCall",
+    "DraftingEnvironment",
+    "EnvironmentDescription",
+    "ToolSpec",
     "Expected",
     "HistoryMessage",
     "Origin",

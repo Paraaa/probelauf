@@ -7,6 +7,7 @@ under test, separate from the system's own code::
         probelauf.toml   adapters and run settings
         scenarios/       scenario YAML files
         configs/         agent config YAML files
+        drafts/          drafted scenarios waiting for review
 """
 
 import hashlib
@@ -54,10 +55,37 @@ class _Run(BaseModel):
     configs_dir: str = "configs"
 
 
+class _Draft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    policy_config: str | None = None
+    drafts_dir: str = "drafts"
+    max_retries: int = Field(default=2, ge=0)
+    validation_k: int = Field(default=1, ge=1)
+
+
 class _ProjectFile(BaseModel):
     model_config = ConfigDict(extra="forbid")
     adapters: _Adapters
     run: _Run = _Run()
+    draft: _Draft = _Draft()
+
+
+@dataclass(frozen=True)
+class DraftSettings:
+    """The ``[draft]`` section of ``probelauf.toml``.
+
+    Attributes:
+        policy_config (str | None): Agent config whose content defines the expected
+            behaviour for drafted scenarios. Never the config under test.
+        drafts_dir (Path): Absolute path of the drafts directory.
+        max_retries (int): Drafter retries per trace after an invalid draft.
+        validation_k (int): Runs of each draft against the policy config.
+    """
+
+    policy_config: str | None
+    drafts_dir: Path
+    max_retries: int
+    validation_k: int
 
 
 @dataclass(frozen=True)
@@ -92,6 +120,7 @@ class Project:
         max_steps_default (int): Step budget for scenarios that don't set ``max_steps``.
         scenarios_dir (Path): Absolute path of the scenarios directory.
         configs_dir (Path): Absolute path of the agent configs directory.
+        draft (DraftSettings): Settings for drafting scenarios from traces.
     """
 
     root: Path
@@ -102,6 +131,7 @@ class Project:
     max_steps_default: int
     scenarios_dir: Path
     configs_dir: Path
+    draft: DraftSettings
 
     @property
     def benchmarks_dir(self) -> Path:
@@ -204,6 +234,12 @@ def load_project(path: str | Path = ".") -> Project:
         max_steps_default=parsed.run.max_steps_default,
         scenarios_dir=root / parsed.run.scenarios_dir,
         configs_dir=root / parsed.run.configs_dir,
+        draft=DraftSettings(
+            policy_config=parsed.draft.policy_config,
+            drafts_dir=root / parsed.draft.drafts_dir,
+            max_retries=parsed.draft.max_retries,
+            validation_k=parsed.draft.validation_k,
+        ),
     )
 
 
@@ -287,3 +323,25 @@ def _hash(data: dict[str, Any]) -> str:
     """sha256 over the canonical JSON of ``data``."""
     canonical = json.dumps(data, sort_keys=True, separators=(",", ":"), default=str)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def load_policy_config(project: Project) -> AgentConfig:
+    """Load the agent config that defines the expected behaviour for drafting.
+
+    Args:
+        project (Project): Provides :attr:`DraftSettings.policy_config`.
+
+    Returns:
+        AgentConfig: The config named by ``[draft] policy_config``.
+
+    Raises:
+        ConfigError: ``policy_config`` isn't set, or the config can't be loaded.
+    """
+    name = project.draft.policy_config
+    if name is None:
+        raise ConfigError(
+            'drafting needs a policy: set `policy_config = "<config name>"` under [draft] in '
+            "probelauf.toml. Its content defines the expected behaviour; use your reference "
+            "config, never the one under test"
+        )
+    return load_agent_config(project, name)

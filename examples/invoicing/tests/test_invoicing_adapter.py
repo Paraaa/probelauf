@@ -16,7 +16,14 @@ from invoicing_example.probelauf_adapter import (
     InvoicingEnvironment,
     InvoicingEnvironmentError,
 )
-from probelauf import AgentUnderTest, Environment, Scenario, Snapshot, load_scenario
+from probelauf import (
+    AgentUnderTest,
+    DraftingEnvironment,
+    Environment,
+    Scenario,
+    Snapshot,
+    load_scenario,
+)
 from probelauf.config import load_agent_config, load_project
 
 SCENARIO_FILE = EXAMPLE_DIR / ".probelauf" / "scenarios" / "payment-check-distractor-001.yaml"
@@ -177,6 +184,35 @@ def test_lifecycle_errors_and_double_teardown() -> None:
     assert not db_path.exists()
     with pytest.raises(InvoicingEnvironmentError):
         e.mcp_servers()
+
+
+# --- drafting ---------------------------------------------------------------------------
+
+
+def test_environment_describes_itself_for_drafting(env: InvoicingEnvironment) -> None:
+    assert isinstance(env, DraftingEnvironment)
+    description = env.describe()
+
+    tools = {t.name: t for t in description.tools}
+    assert set(tools) >= {"get_invoices", "mark_invoice_paid", "send_reminder"}
+    assert tools["get_invoices"].read_only is True and tools["send_reminder"].read_only is False
+    assert "date_from" in tools["get_invoices"].input_schema["properties"]
+    assert description.tables["invoices"][:3] == ["id", "customer_id", "date"]
+    assert "payload" in description.tables["outbox"]
+    assert "outbox" in description.notes
+
+
+def test_call_tool_runs_against_the_seeded_state(env: InvoicingEnvironment) -> None:
+    env.reset(SCENARIO_A)
+
+    found = env.call_tool("get_customer", {"customer_id": "C-1"})
+    missing = env.call_tool("get_customer", {"customer_id": "C-404"})
+    paid = env.call_tool("mark_invoice_paid", {"invoice_id": "INV-1"})
+
+    assert found.result["name"] == "Mark Weber" and found.error is None
+    assert missing.result is None and "C-404 not found" in missing.error
+    assert paid.result["status"] == "paid"
+    assert env.snapshot()["invoices"][0]["paid_at"] == "2026-10-14T09:30:00Z"
 
 
 # --- agent -----------------------------------------------------------------------------
