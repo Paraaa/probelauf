@@ -51,7 +51,8 @@ def compute_ground_truth(env: DraftingEnvironment, scenario: Scenario) -> Ground
 
     Args:
         env (DraftingEnvironment): Set up; it's reset to the scenario's fixtures here.
-        scenario (Scenario): A draft with ``origin.reference_calls``.
+        scenario (Scenario): A draft with ``origin.reference_calls``. No calls is valid for
+            a scenario where the agent should call nothing, e.g. an out-of-scope request.
 
     Returns:
         GroundTruth: The completed scenario and the evidence, see :class:`GroundTruth`.
@@ -63,8 +64,6 @@ def compute_ground_truth(env: DraftingEnvironment, scenario: Scenario) -> Ground
     """
     expected = scenario.expected
     references = scenario.origin.reference_calls if scenario.origin else []
-    if not references:
-        raise GroundTruthError("origin.reference_calls is empty: give the correct tool calls")
     forbidden = sorted({c.name for c in references} & set(expected.tools_forbidden))
     if forbidden:
         raise GroundTruthError(

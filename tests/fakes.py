@@ -1,6 +1,7 @@
 """Fake adapters for core tests. No servers, no LLM."""
 
 import copy
+import json
 from collections.abc import Callable
 from datetime import datetime
 from typing import Any
@@ -291,3 +292,31 @@ class FakeDraftingEnvironment(FakeEnvironment):
             return ToolCall(name, args, dict(invoice))
         self.tables.setdefault("outbox", []).append({"invoice_id": invoice["id"]})
         return ToolCall(name, args, {"sent": True})
+
+
+class FakeDraftModel:
+    """:class:`~probelauf.draft.DraftModel` that returns scripted replies in order.
+
+    Attributes:
+        replies (list[str]): Returned one per call; the last one repeats.
+        calls (list[list[dict[str, str]]]): The messages of every call.
+    """
+
+    def __init__(self, replies: list[Any]) -> None:
+        """Create the model.
+
+        Args:
+            replies (list[Any]): Strings are returned as is, anything else as JSON.
+        """
+        self.replies = [r if isinstance(r, str) else json.dumps(r) for r in replies]
+        self.calls: list[list[dict[str, str]]] = []
+
+    @property
+    def model(self) -> str:
+        """str: Always ``"fake-drafter"``."""
+        return "fake-drafter"
+
+    def complete(self, messages: list[dict[str, str]], schema: dict[str, Any]) -> str:
+        """Record the messages and return the next reply."""
+        self.calls.append([dict(m) for m in messages])
+        return self.replies[min(len(self.calls), len(self.replies)) - 1]

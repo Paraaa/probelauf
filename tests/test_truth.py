@@ -89,7 +89,6 @@ def test_expected_errors_count_as_results(env) -> None:
 @pytest.mark.parametrize(
     ("expected", "calls", "message"),
     [
-        ({"state_unchanged": True}, [], "reference_calls is empty"),
         ({"state_unchanged": True, "tools_forbidden": ["get_invoices"]}, [GET], "tools_forbidden"),
         ({"state_unchanged": True, "max_steps": 1}, [GET, GET], "max_steps is 1"),
         (
@@ -118,6 +117,14 @@ def test_expected_errors_count_as_results(env) -> None:
 def test_inconsistent_drafts_are_rejected(env, expected, calls, message) -> None:
     with pytest.raises(GroundTruthError, match=message):
         compute_ground_truth(env, _draft(expected, calls))
+
+
+def test_no_reference_calls_for_requests_that_need_none(env) -> None:
+    draft = _draft({"answer_facts": {"declined": True}, "state_unchanged": True}, [])
+    truth = compute_ground_truth(env, draft)
+    assert truth.calls == [] and truth.unchecked_facts == ["declined"]
+    with pytest.raises(GroundTruthError, match="customer: 'C-1'"):
+        compute_ground_truth(env, _draft({"answer_facts": {"customer": "C-1"}}, []))
 
 
 def test_unseedable_fixtures_are_reported(env) -> None:

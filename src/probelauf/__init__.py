@@ -24,6 +24,17 @@ from probelauf.compare import (
     gate,
 )
 from probelauf.cut import Cut, select_cut
+from probelauf.draft import (
+    Archetype,
+    DraftError,
+    DraftInputs,
+    DraftModel,
+    DraftProposal,
+    DraftResult,
+    draft_scenario,
+    render_trace,
+)
+from probelauf.llm import JsonCompleter, LlmError
 from probelauf.report import format_report
 from probelauf.scenario import (
     Expected,
@@ -143,4 +154,14 @@ __all__ = [
     "GroundTruthError",
     "compute_ground_truth",
     "state_predicates",
+    "Archetype",
+    "DraftError",
+    "DraftInputs",
+    "DraftModel",
+    "DraftProposal",
+    "DraftResult",
+    "draft_scenario",
+    "render_trace",
+    "JsonCompleter",
+    "LlmError",
 ]
