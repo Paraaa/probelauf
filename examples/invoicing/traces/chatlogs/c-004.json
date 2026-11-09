@@ -1,0 +1,36 @@
+{
+  "conversation": "c-004",
+  "started": "2026-10-14T09:30:00Z",
+  "training_ok": true,
+  "thumbs": null,
+  "note": "mutation, correct",
+  "log": [
+    {
+      "who": "staff",
+      "text": "Mark Weber transferred the money for INV-1043 yesterday, please mark it as paid."
+    },
+    {
+      "who": "bot",
+      "text": "Done, INV-1043 is now marked as paid.",
+      "tools": [
+        {
+          "tool": "mark_invoice_paid",
+          "input": {
+            "invoice_id": "INV-1043"
+          },
+          "output": {
+            "id": "INV-1043",
+            "customer_id": "C-1182",
+            "date": "2026-08-28",
+            "due_date": "2026-09-27",
+            "amount_cents": 89900,
+            "currency": "EUR",
+            "status": "paid",
+            "paid_at": "2026-10-14T09:30:00Z"
+          }
+        }
+      ],
+      "thumbs": "up"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "conversation": "c-011",
+  "started": "2026-10-14T09:30:00Z",
+  "training_ok": false,
+  "thumbs": null,
+  "note": "no consent: must be skipped",
+  "log": [
+    {
+      "who": "staff",
+      "text": "Which invoices of Anna Schmidt are open?"
+    },
+    {
+      "who": "bot",
+      "text": "Anna Schmidt has no open invoices.",
+      "tools": [
+        {
+          "tool": "find_customers",
+          "input": {
+            "name": "Anna Schmidt"
+          },
+          "output": [
+            {
+              "id": "C-1201",
+              "name": "Anna Schmidt",
+              "email": "anna.schmidt@example.com"
+            }
+          ]
+        },
+        {
+          "tool": "get_invoices",
+          "input": {
+            "customer_id": "C-1201",
+            "status": "open"
+          },
+          "output": []
+        }
+      ],
+      "thumbs": "down"
+    }
+  ]
+}

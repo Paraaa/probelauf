@@ -24,6 +24,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from probelauf.adapters import AgentUnderTest, Environment
+from probelauf.trace import TraceSource
 
 PROJECT_DIR = ".probelauf"
 """Folder that holds everything Probelauf owns in a project."""
@@ -42,6 +43,7 @@ class _Adapters(BaseModel):
     model_config = ConfigDict(extra="forbid")
     environment: str
     agent: str
+    traces: str | None = None
 
 
 class _Run(BaseModel):
@@ -84,6 +86,8 @@ class Project:
             :class:`~probelauf.adapters.Environment`.
         agent_factory (str): ``module:function`` that takes a config dict and returns an
             :class:`~probelauf.adapters.AgentUnderTest`.
+        trace_source_factory (str | None): ``module:function`` that returns a
+            :class:`~probelauf.trace.TraceSource`. Only needed for drafting.
         k (int): Runs per scenario.
         max_steps_default (int): Step budget for scenarios that don't set ``max_steps``.
         scenarios_dir (Path): Absolute path of the scenarios directory.
@@ -93,6 +97,7 @@ class Project:
     root: Path
     environment_factory: str
     agent_factory: str
+    trace_source_factory: str | None
     k: int
     max_steps_default: int
     scenarios_dir: Path
@@ -124,6 +129,29 @@ class Project:
                 "which does not implement Environment"
             )
         return env
+
+    def make_trace_source(self) -> TraceSource:
+        """Call the trace source factory.
+
+        Returns:
+            TraceSource: The new :class:`~probelauf.trace.TraceSource`.
+
+        Raises:
+            ConfigError: ``[adapters] traces`` isn't set, or the factory can't be imported or
+                returns a non-implementation.
+        """
+        if self.trace_source_factory is None:
+            raise ConfigError(
+                'no trace source: set `traces = "module:function"` under [adapters] '
+                "in probelauf.toml"
+            )
+        source = import_factory(self.trace_source_factory, self.root)()
+        if not isinstance(source, TraceSource):
+            raise ConfigError(
+                f"{self.trace_source_factory} returned {type(source).__name__}, "
+                "which does not implement TraceSource"
+            )
+        return source
 
     def make_agent(self, config: AgentConfig) -> AgentUnderTest:
         """Call the agent factory with the config's data.
@@ -171,6 +199,7 @@ def load_project(path: str | Path = ".") -> Project:
         root=root,
         environment_factory=parsed.adapters.environment,
         agent_factory=parsed.adapters.agent,
+        trace_source_factory=parsed.adapters.traces,
         k=parsed.run.k,
         max_steps_default=parsed.run.max_steps_default,
         scenarios_dir=root / parsed.run.scenarios_dir,

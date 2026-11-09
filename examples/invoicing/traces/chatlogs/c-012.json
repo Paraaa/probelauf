@@ -1,0 +1,24 @@
+{
+  "conversation": "c-012",
+  "started": "2026-10-14T09:30:00Z",
+  "training_ok": true,
+  "thumbs": null,
+  "note": "no feedback: no cut",
+  "log": [
+    {
+      "who": "staff",
+      "text": "What's today's date?"
+    },
+    {
+      "who": "bot",
+      "text": "Today is 2026-10-14.",
+      "tools": [
+        {
+          "tool": "get_current_date",
+          "input": {},
+          "output": "2026-10-14"
+        }
+      ]
+    }
+  ]
+}

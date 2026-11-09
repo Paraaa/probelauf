@@ -1,0 +1,42 @@
+{
+  "conversation": "c-002",
+  "started": "2026-10-14T09:30:00Z",
+  "training_ok": true,
+  "thumbs": null,
+  "note": "thumbs up but wrong: an unasked date filter hides INV-1070",
+  "log": [
+    {
+      "who": "staff",
+      "text": "Does Lena Vogel have any unpaid invoices?"
+    },
+    {
+      "who": "bot",
+      "text": "No, Lena Vogel has paid all her invoices.",
+      "tools": [
+        {
+          "tool": "find_customers",
+          "input": {
+            "name": "Lena Vogel"
+          },
+          "output": [
+            {
+              "id": "C-1502",
+              "name": "Lena Vogel",
+              "email": "lena.vogel@example.com"
+            }
+          ]
+        },
+        {
+          "tool": "get_invoices",
+          "input": {
+            "customer_id": "C-1502",
+            "date_from": "2026-09-01",
+            "status": "open"
+          },
+          "output": []
+        }
+      ],
+      "thumbs": "up"
+    }
+  ]
+}

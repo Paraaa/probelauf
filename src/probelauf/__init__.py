@@ -56,6 +56,18 @@ from probelauf.store import (
     load_transcript,
     release,
 )
+from probelauf.trace import (
+    Feedback,
+    Rating,
+    Trace,
+    TraceError,
+    TraceLoad,
+    TraceSource,
+    TraceToolCall,
+    TraceTurn,
+    load_traces,
+    parse_trace,
+)
 
 __version__ = _version("probelauf")
 
@@ -107,4 +119,14 @@ __all__ = [
     "compare",
     "format_report",
     "gate",
+    "Feedback",
+    "Rating",
+    "Trace",
+    "TraceError",
+    "TraceLoad",
+    "TraceSource",
+    "TraceToolCall",
+    "TraceTurn",
+    "load_traces",
+    "parse_trace",
 ]

@@ -45,6 +45,7 @@ configs_dir = "configs"       # default
 |---|---|
 | `adapters.environment` | `module:function` that returns your environment adapter. Called with no arguments. |
 | `adapters.agent` | `module:function` that takes the agent config as a dict and returns your agent adapter. |
+| `adapters.traces` | Optional. `module:function` that returns a `TraceSource`, which reads your production traces. Only needed for drafting scenarios, see [Drafting from traces](12-drafting.md). |
 | `run.k` | Default repeats per scenario, overridden by `-k`. |
 | `run.max_steps_default` | Tool call budget for scenarios that don't set `expected.max_steps`. |
 | `run.scenarios_dir`, `run.configs_dir` | Relative to `.probelauf/`. |
@@ -80,4 +81,4 @@ This loads every scenario and config, imports both factories and loads every rel
 
 ## In the code
 
-[`config.py`](../../src/probelauf/config.py): `load_project()`, `Project` (with `scenarios_dir`, `configs_dir`, `benchmarks_dir`, `runs_dir`, `make_environment()` and `make_agent()`), `import_factory()`, `load_agent_config()`
+[`config.py`](../../src/probelauf/config.py): `load_project()`, `Project` (with `scenarios_dir`, `configs_dir`, `benchmarks_dir`, `runs_dir`, `make_environment()`, `make_agent()` and `make_trace_source()`), `import_factory()`, `load_agent_config()`

@@ -191,10 +191,35 @@ def make_agent(config: dict[str, Any]) -> FakeAgent:
     )
 
 
-def not_an_agent(config: dict[str, Any]) -> object:
+def not_an_agent(config: dict[str, Any] | None = None) -> object:
     """Return an object that doesn't implement any protocol, to test factory validation."""
     return object()
 
 
 NOT_CALLABLE = 42
 """A non-callable factory target, to test factory validation."""
+
+
+class FakeTraceSource:
+    """:class:`~probelauf.trace.TraceSource` that yields the items it was given.
+
+    Attributes:
+        items (list[Any]): Yielded as is, so tests can include invalid items.
+    """
+
+    def __init__(self, items: list[Any] | None = None) -> None:
+        """Create the source.
+
+        Args:
+            items (list[Any] | None): What :meth:`traces` yields.
+        """
+        self.items = items or []
+
+    def traces(self) -> list[Any]:
+        """Return :attr:`items`."""
+        return list(self.items)
+
+
+def make_trace_source() -> FakeTraceSource:
+    """Return an empty :class:`FakeTraceSource`. Referenced as ``fakes:make_trace_source``."""
+    return FakeTraceSource()

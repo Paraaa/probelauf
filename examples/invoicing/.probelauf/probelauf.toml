@@ -4,6 +4,7 @@
 [adapters]
 environment = "invoicing_example.probelauf_adapter:make_environment"
 agent       = "invoicing_example.probelauf_adapter:make_agent"
+traces      = "invoicing_example.traces:make_trace_source"
 
 [run]
 k = 3
