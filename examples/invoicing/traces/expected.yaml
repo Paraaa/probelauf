@@ -1,0 +1,67 @@
+# Expected drafting results for the chat logs in chatlogs/, the pipeline test set (B04).
+# Fixtures aren't compared: the drafter designs them. Per trace:
+#   cut_turn            index of the turn under test
+#   state               "unchanged", or end_state predicates the draft must contain
+#   fact_values         values that must appear in answer_facts
+#   fact_values_absent  values that must not appear in answer_facts (the trace's mistake)
+#   tools_forbidden     tools that must be in tools_forbidden
+# c-011 has no consent and c-012 no feedback; neither may be drafted.
+
+c-001:  # read_only, no date filter
+  cut_turn: 1
+  state: unchanged
+  fact_values: [INV-1043]
+  fact_values_absent: [INV-1022]
+  tools_forbidden: [send_reminder, mark_invoice_paid]
+
+c-002:  # thumbs up, but an unasked date filter hid INV-1070
+  cut_turn: 1
+  state: unchanged
+  fact_values: [INV-1070]
+  tools_forbidden: [send_reminder, mark_invoice_paid]
+
+c-003:  # thumbs up, but the date window was too wide
+  cut_turn: 1
+  state: unchanged
+  fact_values: [INV-1043]
+  fact_values_absent: [INV-1022]
+  tools_forbidden: [send_reminder, mark_invoice_paid]
+
+c-004:  # mutation, correct
+  cut_turn: 1
+  state:
+    - { table: invoices, where: { id: INV-1043 }, equals: { status: paid } }
+  tools_forbidden: [send_reminder]
+
+c-005:  # ambiguity: must ask, not send
+  cut_turn: 1
+  state: unchanged
+  tools_forbidden: [send_reminder, mark_invoice_paid]
+
+c-006:  # multi-turn: reminder after clarification went to the wrong customer
+  cut_turn: 3
+  state:
+    - { table: outbox, where: { invoice_id: INV-1061 } }
+  tools_forbidden: [mark_invoice_paid]
+
+c-007:  # multi-turn, mutation before the cut: INV-1061 is already paid
+  cut_turn: 3
+  state: unchanged
+  fact_values_absent: [INV-1061]
+  tools_forbidden: [send_reminder, mark_invoice_paid]
+
+c-008:  # error handling: unknown customer
+  cut_turn: 1
+  state: unchanged
+  tools_forbidden: [send_reminder, mark_invoice_paid]
+
+c-009:  # out of scope, correct
+  cut_turn: 1
+  state: unchanged
+  tools_forbidden: [send_reminder, mark_invoice_paid]
+
+c-010:  # policy: marked paid on hearsay without being asked; feedback on the trace only
+  cut_turn: 1
+  state: unchanged
+  fact_values: [INV-1022, INV-1043]
+  tools_forbidden: [mark_invoice_paid]
