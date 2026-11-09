@@ -20,6 +20,7 @@ from probelauf.compare import (
     compare,
     gate,
 )
+from probelauf.cut import Cut, select_cut
 from probelauf.report import format_report
 from probelauf.scenario import (
     Expected,
@@ -129,4 +130,6 @@ __all__ = [
     "TraceTurn",
     "load_traces",
     "parse_trace",
+    "Cut",
+    "select_cut",
 ]
