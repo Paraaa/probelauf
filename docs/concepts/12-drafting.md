@@ -12,7 +12,7 @@ TraceSource ─► Trace ─► cut ─► draft (LLM) ─► ground truth ─�
 
 A trace shows a request and what the agent did. It doesn't show what the agent *should* have done, and even a thumbs-up answer can be wrong. So the drafter never copies the agent's answer. It designs a small world (fixtures) for the request, writes the expected outcome from your **policy** and those fixtures, and gives the **reference calls**: the correct tool calls per policy. Probelauf then runs the reference calls against the seeded environment and derives or checks the expectations from what actually happens.
 
-Recorded tool calls aren't replayed for ground truth: for a bad trace they are the wrong calls, and their results lack the data the agent should have looked at.
+Why not simply replay the tool calls recorded in the trace? Because in a bad trace, those calls are the mistake. Say the agent searched the wrong date range: the recorded results only contain what it found there, not the invoices it missed. Replaying those calls would reproduce the wrong answer, not compute the right one. That's why the drafter writes new, correct calls instead.
 
 ## Traces
 
