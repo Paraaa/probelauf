@@ -286,7 +286,11 @@ def drafts_command(ctx: typer.Context) -> None:
         typer.echo(
             f"{d.id:<{width}}  {d.archetype:<14} validation {d.validation:<7} from {sources}{state}"
         )
-    typer.echo(f"\nevidence: {project.draft.drafts_dir}/<id>.review.md")
+    example = project.draft.drafts_dir / f"{drafts[0].id}.review.md"
+    typer.echo(
+        "\nthe evidence for each draft is in its review file, e.g.\n"
+        f"{example.relative_to(project.root.parent)}"
+    )
 
 
 @app.command("approve")
@@ -306,11 +310,15 @@ def reject_command(
     ctx: typer.Context,
     draft_id: Annotated[str, typer.Argument(help="Draft id.")],
     reason: Annotated[str, typer.Option(help="Why; the drafter learns from it.")],
+    redraft: Annotated[
+        bool, typer.Option(help="Draft its trace again on the next `probelauf draft`.")
+    ] = False,
 ) -> None:
     """Delete a draft and record the reason in drafts/rejected.jsonl."""
     project = _project(ctx)
-    reject(project, draft_id, reason)
-    typer.echo(f"rejected {draft_id}")
+    reject(project, draft_id, reason, redraft=redraft)
+    suffix = "; its trace will be drafted again on the next `probelauf draft`" if redraft else ""
+    typer.echo(f"rejected {draft_id}{suffix}")
 
 
 @app.command("runs")

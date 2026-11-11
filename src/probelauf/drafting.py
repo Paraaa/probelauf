@@ -7,6 +7,7 @@ run the draft against the policy config; write it with its review file.
 
 import fnmatch
 import functools
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -21,6 +22,7 @@ from probelauf.review import (
     ValidationStatus,
     processed_trace_ids,
     rejection_reasons,
+    rejection_reasons_by_trace,
     taken_ids,
     write_draft,
 )
@@ -101,6 +103,7 @@ def draft_traces(
     limit: int | None = None,
     extractor: FactExtractor | None = None,
     out: Output = print,
+    clock: Callable[[], float] = time.monotonic,
 ) -> DraftRunSummary:
     """Draft scenarios from the project's traces and write them for review.
 
@@ -112,7 +115,10 @@ def draft_traces(
         extractor (FactExtractor | None): For validating drafts with ``answer_facts``.
             Defaults to :meth:`~probelauf.extract.Extractor.from_env` when needed; if that
             isn't configured, validation is skipped with a note.
-        out (Output): Receives the progress lines.
+        out (Output): Receives the progress lines: one when a trace starts, one per
+            rejected attempt, one before validation, and one per finished trace with the
+            elapsed time and an estimate of the time left.
+        clock (Callable[[], float]): Seconds, for the time estimates.
 
     Returns:
         DraftRunSummary: What was done, see :class:`DraftRunSummary`.
@@ -165,17 +171,45 @@ def draft_traces(
             env.setup()
         except Exception as e:
             raise RunError(f"environment setup failed: {type(e).__name__}: {e}") from e
-        inputs = DraftInputs(env.describe(), policy, rejection_reasons(project))
+        inputs = DraftInputs(
+            env.describe(),
+            policy,
+            rejection_reasons(project),
+            rejection_reasons_by_trace(project),
+        )
         ids = taken_ids(project)
-        for trace, cut in candidates:
+        total = len(candidates)
+        out(f"drafting {total} trace(s), up to {project.draft.max_retries + 1} attempt(s) each")
+        started = clock()
+        for n, (trace, cut) in enumerate(candidates, 1):
+            prefix = f"[{n}/{total}] {trace.id}"
+            turn = f"turn {cut.turn}" if cut.turn is not None else "turn picked by the drafter"
+            out(f"{prefix}  drafting ({turn}, {cut.rating} feedback)")
+            trace_started = clock()
+
+            def report(attempt: int, error: str | None, prefix: str = prefix) -> None:
+                if error is not None:
+                    out(f"{prefix}  attempt {attempt} rejected: {_clip(error)}")
+
             result = draft_scenario(
-                trace, cut, inputs, model, env, taken_ids=ids, max_retries=project.draft.max_retries
+                trace,
+                cut,
+                inputs,
+                model,
+                env,
+                taken_ids=ids,
+                max_retries=project.draft.max_retries,
+                on_attempt=report,
             )
             summary.attempts += result.attempts
             if result.scenario is None:
                 summary.failed[trace.id] = result.errors[-1] if result.errors else "no draft"
-                out(f"{trace.id}  failed after {result.attempts} attempt(s): {result.errors[-1]}")
+                out(
+                    f"{prefix}  failed after {result.attempts} attempt(s)"
+                    + _timing(clock, trace_started, started, n, total)
+                )
                 continue
+            out(f"{prefix}  validating against {policy.name}")
             extractor = _extractor_for(result.scenario, extractor)
             validation = validate_draft(
                 env,
@@ -191,8 +225,9 @@ def draft_traces(
             summary.drafted.append(result.scenario.id)
             summary.validation[result.scenario.id] = validation.status
             out(
-                f"{trace.id}  → {path.name}  ({result.attempts} attempt(s), "
+                f"{prefix}  → {path.name}  ({result.attempts} attempt(s), "
                 f"validation {validation.status})"
+                + _timing(clock, trace_started, started, n, total)
             )
     finally:
         try:
@@ -262,3 +297,24 @@ def _extractor_for(scenario: Scenario, extractor: FactExtractor | None) -> FactE
         return Extractor.from_env()
     except ExtractionError:
         return None
+
+
+def _timing(
+    clock: Callable[[], float], trace_started: float, started: float, done: int, total: int
+) -> str:
+    """``, 2m 06s`` for this trace, plus the estimated time left if traces remain."""
+    now = clock()
+    text = f", {_duration(now - trace_started)}"
+    if done < total:
+        text += f", about {_duration((now - started) / done * (total - done))} left"
+    return text
+
+
+def _duration(seconds: float) -> str:
+    seconds = round(seconds)
+    return f"{seconds // 60}m {seconds % 60:02d}s" if seconds >= 60 else f"{seconds}s"
+
+
+def _clip(text: str, limit: int = 120) -> str:
+    line = text.splitlines()[0] if text else text
+    return line if len(line) <= limit else line[: limit - 1] + "…"

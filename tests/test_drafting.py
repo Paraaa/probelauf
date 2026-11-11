@@ -91,7 +91,15 @@ def _draft(project: Project, replies: list[Any], **kwargs):
     lines: list[str] = []
     model = FakeDraftModel(replies)
     extractor = FakeExtractor({"open": ["INV-1"], "all_paid": False})
-    summary = draft_traces(project, model, extractor=extractor, out=lines.append, **kwargs)
+    ticks = iter(range(0, 10_000, 45))  # every clock reading is 45 s later
+    summary = draft_traces(
+        project,
+        model,
+        extractor=extractor,
+        out=lines.append,
+        clock=lambda: float(next(ticks)),
+        **kwargs,
+    )
     return summary, model, lines
 
 
@@ -103,7 +111,16 @@ def test_draft_writes_drafts_with_review_files(project: Project) -> None:
     assert summary.drafted == ["open-since-august-001", "open-since-august-002"]
     assert summary.validation == {d: "pass" for d in summary.drafted}
     assert summary.attempts == 2 and not summary.failed
-    assert lines[0] == "t-1  → open-since-august-001.yaml  (1 attempt(s), validation pass)"
+    assert lines == [
+        "drafting 2 trace(s), up to 2 attempt(s) each",
+        "[1/2] t-1  drafting (turn 1, negative feedback)",
+        "[1/2] t-1  validating against baseline",
+        "[1/2] t-1  → open-since-august-001.yaml  (1 attempt(s), validation pass), 45s, "
+        "about 1m 30s left",
+        "[2/2] t-4  drafting (turn 1, positive feedback)",
+        "[2/2] t-4  validating against baseline",
+        "[2/2] t-4  → open-since-august-002.yaml  (1 attempt(s), validation pass), 45s",
+    ]
 
     drafts_dir = project.draft.drafts_dir
     scenario = load_scenario(drafts_dir / "open-since-august-001.yaml")
@@ -132,7 +149,14 @@ def test_failed_drafts_are_reported_and_not_written(project: Project) -> None:
     summary, model, lines = _draft(project, ["not json"], only="t-1")
     assert summary.drafted == [] and len(model.calls) == 2
     assert "isn't valid JSON" in summary.failed["t-1"]
-    assert lines[0].startswith("t-1  failed after 2 attempt(s): the reply isn't valid JSON")
+    assert lines[1:] == [
+        "[1/1] t-1  drafting (turn 1, negative feedback)",
+        "[1/1] t-1  attempt 1 rejected: the reply isn't valid JSON: Expecting value: "
+        "line 1 column 1 (char 0)",
+        "[1/1] t-1  attempt 2 rejected: the reply isn't valid JSON: Expecting value: "
+        "line 1 column 1 (char 0)",
+        "[1/1] t-1  failed after 2 attempt(s), 45s",
+    ]
     assert list_drafts(project) == []
 
 
@@ -167,6 +191,20 @@ def test_approve_and_reject(project: Project) -> None:
 
     with pytest.raises(ReviewError, match="no draft"):
         approve(project, first)
+
+
+def test_redraft_drafts_the_trace_again_with_the_reason(project: Project) -> None:
+    _draft(project, [PROPOSAL], only="t-1")
+    reject(project, "open-since-august-001", "The date window is wrong.", redraft=True)
+    assert "t-1" not in processed_trace_ids(project)
+
+    summary, model, _ = _draft(project, [PROPOSAL], only="t-1")
+
+    assert summary.drafted == ["open-since-august-001"]
+    prompt = model.calls[0][1]["content"]
+    assert "## This trace was drafted before, and the draft was rejected" in prompt
+    reject(project, "open-since-august-001", "Still wrong.")
+    assert "t-1" in processed_trace_ids(project)
 
 
 def test_rejections_reach_the_next_prompt(project: Project) -> None:
@@ -214,6 +252,7 @@ def test_cli_draft_review_cycle(project: Project, monkeypatch: pytest.MonkeyPatc
 
     listed = runner.invoke(cli.app, ["drafts"])
     assert "open-since-august-001  read_only      validation skipped from t-1" in listed.output
+    assert listed.output.endswith(".probelauf/drafts/open-since-august-001.review.md\n")
 
     assert runner.invoke(cli.app, ["validate"]).exit_code == 0
     approved = runner.invoke(cli.app, ["approve", "open-since-august-001"])

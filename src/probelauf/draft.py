@@ -9,6 +9,7 @@ compute_ground_truth`; errors go back to the model until it's valid or the retri
 
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol, runtime_checkable
 
@@ -119,11 +120,14 @@ class DraftInputs:
         policy (AgentConfig): The reference config whose content defines the expected
             behaviour.
         rejections (list[str]): Reasons reviewers gave for rejecting earlier drafts.
+        rejections_by_trace (dict[str, list[str]]): Trace id to the reasons its own earlier
+            drafts were rejected for, when it's drafted again (``reject --redraft``).
     """
 
     description: EnvironmentDescription
     policy: AgentConfig
     rejections: list[str] = field(default_factory=list)
+    rejections_by_trace: dict[str, list[str]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -164,6 +168,7 @@ def draft_scenario(
     *,
     taken_ids: set[str],
     max_retries: int = 2,
+    on_attempt: Callable[[int, str | None], None] | None = None,
 ) -> DraftResult:
     """Draft one scenario from a trace, retrying with the error until it's consistent.
 
@@ -175,6 +180,8 @@ def draft_scenario(
         env (DraftingEnvironment): Set up; used to seed and run the reference calls.
         taken_ids (set[str]): Scenario and draft ids already in use.
         max_retries (int): Further attempts after the first invalid one.
+        on_attempt (Callable[[int, str | None], None] | None): Called after each attempt
+            with its number and the error, or ``None`` if it was accepted. For progress output.
 
     Returns:
         DraftResult: With :attr:`DraftResult.scenario` set on success.
@@ -193,6 +200,8 @@ def draft_scenario(
             truth = compute_ground_truth(env, scenario)
         except (DraftError, GroundTruthError) as e:
             errors.append(str(e))
+            if on_attempt is not None:
+                on_attempt(attempt, str(e))
             messages += [
                 {"role": "assistant", "content": reply},
                 {
@@ -202,6 +211,8 @@ def draft_scenario(
                 },
             ]
             continue
+        if on_attempt is not None:
+            on_attempt(attempt, None)
         return DraftResult(trace, cut, attempt, errors, model.model, proposal, truth)
     return DraftResult(trace, cut, max_retries + 1, errors, model.model)
 
@@ -323,6 +334,12 @@ def build_messages(trace: Trace, cut: Cut, inputs: DraftInputs) -> list[dict[str
     if inputs.rejections:
         reasons = "\n".join(f"- {r}" for r in inputs.rejections)
         parts.append(f"## Reviewers rejected earlier drafts for these reasons\n\n{reasons}")
+    if own := inputs.rejections_by_trace.get(trace.id):
+        reasons = "\n".join(f"- {r}" for r in own)
+        parts.append(
+            "## This trace was drafted before, and the draft was rejected\n\n"
+            f"{reasons}\n\nAvoid these mistakes this time."
+        )
     return [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": "\n\n".join(parts)},
