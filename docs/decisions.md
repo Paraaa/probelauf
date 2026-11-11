@@ -48,6 +48,7 @@ Decided on 2026-11-09 while planning drafting scenarios from traces; the tasks a
 
 - **Core first.** The first milestone is one trace in, one reviewed, runnable scenario out. Sampling, labeling, clustering, variants, dedup, realism, splits and the tool graph come afterwards.
 - **Traces through a protocol.** `Trace` is a pydantic model; a `TraceSource` protocol, wired by name in `probelauf.toml`, converts the user's own format. Probelauf knows only `Trace`.
+- **Consent is filtered at the source.** A `TraceSource` leaves out traces without the user's consent, ideally in its query, so their data is never processed. `Trace.consent` stays a required field and a safety net: traces that still arrive without consent are skipped and counted.
 - **Multi-turn as single steps.** A scenario can carry `user.history` (text only, no tool calls) and tests the next turn; fixtures hold the world state at the cut. This keeps grading deterministic and history independent of tool names. It doesn't catch compounding errors across turns; a user simulator stays deferred.
 - **Cut before the first mistake.** Later turns aren't used, because their history already contains the old agent's error.
 - **The trace is a template, not the truth.** The drafter designs fixtures and a reference solution (`origin.reference_calls`). The calls recorded in the trace aren't replayed: they are only as good as the agent that made them, and their results lack whatever a correct agent would have looked at. Replaying them reproduces the agent's answer, right or wrong.

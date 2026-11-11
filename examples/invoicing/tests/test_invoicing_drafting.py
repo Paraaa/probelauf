@@ -108,5 +108,5 @@ def test_e2e_draft_the_test_set(tmp_path: Path) -> None:
         f"pass the policy config {sum(s == 'pass' for s in summary.validation.values())}/{n}, "
         f"expectation matches {matched}/{n}"
     )
-    assert summary.skipped_no_consent == 1 and summary.skipped_no_feedback == 1
+    assert summary.skipped_no_consent == 0 and summary.skipped_no_feedback == 1
     assert by_trace, "no trace could be drafted"

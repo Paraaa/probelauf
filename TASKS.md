@@ -108,7 +108,7 @@ Multi-turn scenarios as single steps.
 ### B03 Trace model and source · S
 - `Trace` (pydantic, `extra="forbid"`): id, timestamp, consent flag, turns (user/assistant text, tool calls with args, result or error), feedback per trace and per assistant turn (`positive` / `negative`, optional comment)
 - `TraceSource` protocol: `traces() -> Iterable[Trace]`, wired in `probelauf.toml` as `module:function`
-- Traces without consent are skipped and counted
+- Sources leave out traces without consent; any that still arrive are skipped and counted as a safety net
 
 **Done when:** the invoicing example loads traces from its own file format through a `TraceSource`.
 

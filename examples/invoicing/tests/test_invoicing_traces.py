@@ -16,7 +16,7 @@ def test_project_loads_the_chat_logs_as_traces() -> None:
 
     loaded = load_traces(source)
 
-    assert len(loaded.traces) == 11 and loaded.skipped_no_consent == 1
+    assert len(loaded.traces) == 11 and loaded.skipped_no_consent == 0
     by_id = {t.id: t for t in loaded.traces}
     first = by_id["c-001"]
     assert [t.role for t in first.turns] == ["user", "assistant"]

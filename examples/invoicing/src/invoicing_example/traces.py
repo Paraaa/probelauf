@@ -51,10 +51,13 @@ class ChatLogSource:
         self.directory = directory
 
     def traces(self) -> Iterator[Trace]:
-        """Yield every chat log in :attr:`directory` as a trace, sorted by file name.
+        """Yield every chat log with ``training_ok`` as a trace, sorted by file name.
+
+        Chat logs without consent are skipped before they're converted. A database-backed
+        source would leave them out in its query instead.
 
         Yields:
-            Trace: One per file.
+            Trace: One per chat log with consent.
 
         Raises:
             TraceError: A file can't be read or isn't a valid chat log.
@@ -64,6 +67,8 @@ class ChatLogSource:
                 data = json.loads(path.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError) as e:
                 raise TraceError(f"{path}: {e}") from e
+            if isinstance(data, dict) and data.get("training_ok") is False:
+                continue
             try:
                 converted = to_trace_data(data)
             except (KeyError, TypeError) as e:

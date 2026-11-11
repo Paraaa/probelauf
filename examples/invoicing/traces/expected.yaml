@@ -5,7 +5,8 @@
 #   fact_values         values that must appear in answer_facts
 #   fact_values_absent  values that must not appear in answer_facts (the trace's mistake)
 #   tools_forbidden     tools that must be in tools_forbidden
-# c-011 has no consent and c-012 no feedback; neither may be drafted.
+# c-011 has no consent (the trace source leaves it out) and c-012 no feedback; neither may be
+# drafted.
 
 c-001:  # read_only, no date filter
   cut_turn: 1

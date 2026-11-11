@@ -37,7 +37,7 @@ def make_trace_source() -> MyTraceSource:
 traces = "my_package.probelauf_adapter:make_trace_source"
 ```
 
-Your source converts whatever your system logs. Yield every trace: Probelauf skips the ones without `consent` itself and counts them. The invoicing example reads JSON chat logs in its own format, see [`traces.py`](../../examples/invoicing/src/invoicing_example/traces.py).
+Your source converts whatever your system logs. **Leave out traces without the user's consent** as early as you can, ideally in the query, so their data isn't processed at all. Still set `consent` from your data: if a trace without it slips through, Probelauf skips it and reports it as "without consent" in the summary. The invoicing example reads JSON chat logs in its own format, see [`traces.py`](../../examples/invoicing/src/invoicing_example/traces.py).
 
 **Personal data:** traces go to the drafter model. Until Probelauf has an anonymizer, use a local model or anonymize in your trace source before production data reaches an external API.
 

@@ -80,8 +80,9 @@ class Trace(_Model):
         id (str): Stable id from the production system.
         timestamp (datetime): When the conversation started. Timezone-aware; it becomes the
             frozen clock of scenarios drafted from it.
-        consent (bool): Whether the trace may be used for testing. Traces without consent
-            are skipped.
+        consent (bool): Whether the user agreed that the trace may be used for testing. A
+            safety net: sources should leave such traces out, and Probelauf skips any that
+            still arrive.
         turns (list[TraceTurn]): The messages, oldest first. Starts with a user turn and has
             at least one assistant turn.
         feedback (Feedback | None): Feedback on the conversation as a whole.
@@ -114,10 +115,12 @@ class TraceSource(Protocol):
     """Adapter that reads traces from the production system. Implement :meth:`traces`."""
 
     def traces(self) -> Iterable[Trace]:
-        """Yield the available traces.
+        """Yield the traces that may be used for testing.
 
-        Convert the production format to :class:`Trace` here, and leave out nothing on
-        purpose: Probelauf skips traces without consent itself, and counts them.
+        Convert the production format to :class:`Trace` here. Leave out traces without the
+        user's consent as early as possible, e.g. in the database query, so their data isn't
+        processed at all. Set ``consent`` from the production data anyway: Probelauf skips
+        and counts any trace without it as a safety net.
 
         Returns:
             Iterable[Trace]: The traces, in any order.
@@ -131,7 +134,8 @@ class TraceLoad:
 
     Attributes:
         traces (list[Trace]): Traces with consent, in source order.
-        skipped_no_consent (int): Traces left out because ``consent`` is false.
+        skipped_no_consent (int): Traces left out because ``consent`` is false. Should be
+            0 when the source filters them itself.
     """
 
     traces: list[Trace]
