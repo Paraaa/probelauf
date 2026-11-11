@@ -292,7 +292,56 @@ The gap Probelauf fills: the research benchmarks have the right method but test 
 - **[[STING]](https://arxiv.org/abs/2604.01518)** *Are Benchmark Tests Strong Enough?* 2026. [arXiv:2604.01518](https://arxiv.org/abs/2604.01518)
 - **[[SWEABS]](https://arxiv.org/abs/2603.00520)** *SWE-ABS: Adversarial Benchmark Strengthening Exposes Inflated Success.* 2026. [arXiv:2603.00520](https://arxiv.org/abs/2603.00520)
 - **[[SNORK]](https://ai.engineer/talks/from-agent-traces-to-agent-simulations-rustem-feyzkhanov-snorkel-ai)** Feyzkhanov (Snorkel AI). *From Agent Traces to Agent Simulations.* AI Engineer talk. [ai.engineer](https://ai.engineer/talks/from-agent-traces-to-agent-simulations-rustem-feyzkhanov-snorkel-ai)
+- **[[MOPR]](https://arxiv.org/abs/2508.01541)** Câmara et al. *MOPrompt: Multi-objective Semantic Evolution for Prompt Optimization.* 2025. [arXiv:2508.01541](https://arxiv.org/abs/2508.01541)
+- **[[MOCAPO]](https://arxiv.org/abs/2605.18869)** *MO-CAPO: Multi-Objective Cost-Aware Prompt Optimization.* 2026. [arXiv:2605.18869](https://arxiv.org/abs/2605.18869)
+- **[[CAPOC]](https://arxiv.org/abs/2608.16068)** Dong, Pryzant, Liu, Jiao. *CAPO: Constraint-Aware Prompt Optimization for LLM Agents.* 2026. [arXiv:2608.16068](https://arxiv.org/abs/2608.16068)
+- **[[TFREE]](https://arxiv.org/abs/2602.20426)** Guo, Dong, Gao, Das. *Learning to Rewrite Tool Descriptions for Reliable LLM-Agent Tool Use.* 2026. [arXiv:2602.20426](https://arxiv.org/abs/2602.20426)
+- **[[SMELLY]](https://arxiv.org/abs/2602.14878)** Hasan, Li, Rajbahadur, Adams, Hassan. *Model Context Protocol (MCP) Tool Descriptions Are Smelly! Towards Improving AI Agent Efficiency with Augmented MCP Tool Descriptions.* 2026. [arXiv:2602.14878](https://arxiv.org/abs/2602.14878)
+- **[[VERO]](https://arxiv.org/abs/2602.22480)** Ursekar, Shanker, Chatrath, Xue, Denton. *VeRO: A Harness for Agents to Optimize Agents.* 2026. [arXiv:2602.22480](https://arxiv.org/abs/2602.22480)
+- **[[PARPO]](https://icml.cc/virtual/2026/spotlight/84886)** *Towards Pareto-Optimal Tool-Integrated Agents with Pareto Ranking Policy Optimization.* ICML 2026. [icml.cc](https://icml.cc/virtual/2026/spotlight/84886)
+- **[[COSTB]](https://arxiv.org/abs/2608.04333)** *Cost-Aware Multi-Objective Bandits: Theory and Application to Budgeted LLM Configuration Evaluation.* 2026. [arXiv:2608.04333](https://arxiv.org/abs/2608.04333)
+- **[[PYMOO]](https://doi.org/10.1109/ACCESS.2020.2990567)** J. Blank, K. Deb. *pymoo: Multi-Objective Optimization in Python.* IEEE Access 8, 2020, pp. 89497–89509. [doi:10.1109/ACCESS.2020.2990567](https://doi.org/10.1109/ACCESS.2020.2990567)
 - **[[OTEL]](https://opentelemetry.io/docs/specs/semconv/gen-ai/)** OpenTelemetry. *Semantic conventions for generative AI.* [opentelemetry.io](https://opentelemetry.io/docs/specs/semconv/gen-ai/)
+
+## 17. Optional side project: a paper
+
+**Optional, for fun, not on the roadmap.** Tracked here so the thought isn't lost; nothing in v1 depends on it, and no feature should be built for the paper's sake.
+
+A first draft exists: [docs/paper/probelauf.pdf](paper/probelauf.pdf) (source: `probelauf.tex`, build with `latexmk -pdf probelauf.tex`). As it stands it is a system description with a small case study: one system, one 4B model, ten scenarios, no comparison with an alternative. That is a technical report, not a main-track conference paper.
+
+**Two routes:**
+
+1. **Software paper.** The contribution is the tool itself. There is precedent: pymoo was published as a software paper in a journal [[PYMOO]](https://doi.org/10.1109/ACCESS.2020.2990567). Fitting venues: tool and demo tracks of software-engineering conferences, workshops on agents or evaluation, the Journal of Open Source Software, or simply arXiv. Needs: a stable release (v1), documentation, ideally more than one example system.
+2. **Research paper.** The contribution is an answer to a question, with Probelauf as the instrument. Candidates, strongest first:
+   - **How good are agent benchmarks?** Apply floor agents and benchmark mutation testing (see 8) to existing benchmarks such as τ-bench and τ²-bench, and report kill rates. Builds on [[ABC]](https://arxiv.org/abs/2507.02825); most of the tooling is v1 work anyway.
+   - **Optimizing tool-using agents.** Probelauf is not an optimizer; it is the metric and the environment. So the question is not "Probelauf vs. GEPA", but one of:
+     - *Does the metric matter?* The same optimizer (e.g. GEPA [[GEPA]](https://arxiv.org/abs/2507.19457)) once with the end state as reward, once with an LLM judge, evaluated on held-out scenarios. Hypothesis: optimizing against a judge learns to sound right rather than act right. The sharpest of these questions, since it tests Probelauf's core premise.
+     - *Which optimizer works best?* GEPA, MIPROv2, TextGrad and a hand-written baseline on several systems, all with the same deterministic metric.
+     - *What to optimize?* System prompt only, tool descriptions only, or both. Optimizing the MCP interface itself seems less studied than prompts (not systematically checked).
+
+     All need held-out splits (B25), cost as a second axis (see 6, [[AATM]](https://arxiv.org/abs/2407.01502)), and several systems and models.
+   - **Constrained multi-objective optimization of the agent interface.** Optimize system prompt *and* tool descriptions together for several objectives (pass rate, cost, steps, latency), subject to hard constraints (no broke safety scenario, no forbidden tool call), graded by end state. Probelauf brings what makes this problem interesting: real objectives, hard constraints, expensive evaluations (a benchmark run with k repeats per candidate) and noisy objectives (the agent is nondeterministic; k gives a variance estimate). A possible setup: pymoo [[PYMOO]](https://doi.org/10.1109/ACCESS.2020.2990567) for NSGA-II and constraint handling, an LLM as mutation operator that rewrites prompt and descriptions, Probelauf as the evaluation function.
+
+     Related work, checked on 2026-11-11 (abstracts only):
+
+     | Work | What it does | Difference to the idea |
+     |---|---|---|
+     | MOPrompt [[MOPR]](https://arxiv.org/abs/2508.01541) | NSGA-II over prompts, accuracy vs. prompt tokens, LLM as operator | classification tasks, no agents, no constraints |
+     | MO-CAPO [[MOCAPO]](https://arxiv.org/abs/2605.18869) | Pareto front of performance vs. inference cost, budget allocation by racing | prompts only; no tool agents or end state |
+     | CAPO (constraint-aware) [[CAPOC]](https://arxiv.org/abs/2608.16068) | system prompts for tool-using agents under constraints: tool use, safety, over-refusal, format | **closest match.** Constraints by adaptive weighting, not a Pareto front; system prompt only, not tool descriptions; grading method not stated in the abstract |
+     | Trace-Free+ [[TFREE]](https://arxiv.org/abs/2602.20426) | trains a model to rewrite tool descriptions; StableToolBench, RestBench | single objective (success); a trained rewriter, not a search |
+     | MCP descriptions are smelly [[SMELLY]](https://arxiv.org/abs/2602.14878) | 856 MCP tools; augmented descriptions: +5.85 pp task success, but +67 % steps and regressions in 16.67 % of cases | **empirical evidence that tool descriptions are a multi-objective problem**; no optimizer |
+     | VeRO [[VERO]](https://arxiv.org/abs/2602.22480) | harness for comparing agent optimizers, versioned and budget-controlled | optimizes agent code; close to "Probelauf as a testbed for optimizers" |
+     | ParetoPO [[PARPO]](https://icml.cc/virtual/2026/spotlight/84886) | Pareto-optimal tool-integrated agents, accuracy vs. tool-use efficiency | trains the model (RL), doesn't optimize prompts |
+     | Cost-aware multi-objective bandits [[COSTB]](https://arxiv.org/abs/2608.04333) | theory for evaluating LLM configurations with noisy vector outcomes and costs | evaluation budget, not search; useful for the noise question |
+
+     **What remains open**, as far as these searches show: joint optimization of system prompt and tool descriptions; a true Pareto front with hard safety constraints for tool-using agents; a deterministic end-state metric on the user's own system as the objective. This is narrower than first assumed, and CAPO (constraint-aware) should be read in full before claiming a gap. Note the name clash: there is also an earlier CAPO (cost-aware, racing) that MO-CAPO builds on.
+   - **Deterministic gate vs. LLM-judge gate.** Judge the same changes both ways and measure verdict stability on identical code and recall of real regressions.
+   - **Drafting from traces.** Acceptance rate in review, errors found by reviewers, compared with hand-written scenarios and with scenarios written entirely by an LLM.
+
+   Each needs several systems, several models (not only a local 4B one), larger benchmarks and at least one baseline method.
+
+**Track along the way:** whenever a v1 feature produces numbers that would belong in a paper (audit results, kill rates, drafting acceptance rates), note them with date, model and benchmark version, as in the invoicing README.
 
 ## Scope of v1
 
@@ -308,5 +357,6 @@ Suggested order:
 6. **Documentation site (13)** and **web UI (14)**, starting with draft review.
 7. **Ready-made trace sources (11).**
 8. **After v1:** optimization (2), multi-objective (6).
+9. **Optional, alongside:** the paper (17). Never a reason to build something.
 
 The testing-framework framing (3) goes into the docs and README along the way. The remaining skills (12) follow the features they use.
