@@ -3,14 +3,14 @@
 Writing scenarios by hand is slow, and you only write the ones you think of. Your production traffic shows what users actually ask and where your agent actually fails. `probelauf draft` turns recorded conversations (**traces**) into draft scenarios, and you review each one before it joins the benchmark.
 
 ```
-TraceSource ─► Trace ─► cut ─► draft (LLM) ─► ground truth ─► validation run ─► drafts/ ─► approve ─► scenarios/
-                                   ▲                │
-                                   └─ retry on error┘
+TraceSource ─► Trace ─► cut ─► scaffold ─► judgment (LLM) ─► ground truth ─► validation run ─► drafts/ ─► approve
+                                 (code)           ▲                │
+                                                  └─ retry on error┘
 ```
 
 ## The idea: a trace is a template, not the truth
 
-A trace shows a request and what the agent did. It doesn't show what the agent *should* have done, and even a thumbs-up answer can be wrong. So the drafter never copies the agent's answer. It designs a small world (fixtures) for the request, writes the expected outcome from your **policy** and those fixtures, and gives the **reference calls**: the correct tool calls per policy. Probelauf then runs the reference calls against the seeded environment and derives or checks the expectations from what actually happens.
+A trace shows a request and what the agent did. It doesn't show what the agent *should* have done, and even a thumbs-up answer can be wrong. So the expected outcome never comes from the agent's answer. It comes from your **policy**, the **reference calls** (the tool calls a correct agent makes) and what happens when Probelauf runs them against the seeded environment.
 
 Why not simply replay the tool calls recorded in the trace? Because they are only as good as the agent that made them. If it called the wrong tool, passed wrong arguments or stopped too early, the trace holds exactly those calls and only the results they returned; whatever a correct agent would have looked at is missing. Replaying them reproduces the agent's answer, right or wrong. So the drafter writes the calls a correct agent would make, and Probelauf runs those.
 
@@ -53,6 +53,30 @@ A scenario tests one assistant turn, with the conversation before it as `user.hi
 | on the trace only, negative | the only assistant turn, or the drafter picks the first faulty one and says why |
 | none | not drafted |
 
+## Code first, the LLM only for judgment
+
+Most of a scenario follows mechanically from the trace. Probelauf builds this **scaffold** without any model:
+
+| Part | Comes from |
+|---|---|
+| `clock` | the trace's start time |
+| `user.history` | the text of the turns before the message under test, consecutive messages of one role merged |
+| `user.opening_message` | the user message(s) right before the turn under test |
+| `fixtures` | every object in the recorded tool results whose fields match a table's columns (from `describe()`); for a row seen several times, the last version wins, so changes from earlier turns are included. In the turn under test, only reads before its first writing call count |
+
+The drafter model then adds only what needs judgment:
+
+| Part | Meaning |
+|---|---|
+| `reference_calls` | the tool calls a correct agent makes, per policy |
+| `answer_facts` | the facts the reply must state, if any |
+| `extra_fixtures` | records the trace doesn't show: what the reference calls need, what the old agent never looked at (e.g. records hidden by a filter nobody asked for), and a distractor |
+| `guards` | for changes: records that must stay untouched |
+
+The prompt lists the dates relative requests usually mean ("3 months ago: 2026-07-14"), computed from the clock, so the model doesn't calculate dates itself. After the ground truth, code sets the rest: `tools_forbidden` is every writing tool (per the tools' read-only flag) the reference solution doesn't use, and `max_steps` is the number of reference calls plus 2.
+
+**No model at all** is needed for a positively rated turn that changed state, such as a correctly recorded payment: its recorded calls are the reference solution, and the expected end state is their effect. If they don't run on the scaffold (e.g. a record they need isn't in the trace), the model is asked after all.
+
 ## The policy
 
 The expected behaviour comes from one agent config, named in `probelauf.toml`:
@@ -81,7 +105,7 @@ For each draft, Probelauf seeds the fixtures, freezes the clock and runs `origin
 
 - **Something changed:** the state diff becomes `end_state`, computed rather than drafted. Predicates the drafter added, such as "INV-2 stays open", are kept if they hold.
 - **Nothing changed:** `state_unchanged: true`.
-- **Facts:** every expected string in `answer_facts` must appear in a call result, otherwise the agent couldn't know it. Booleans, and numbers that don't appear (totals, counts), are marked **confirm by hand** for the reviewer.
+- **Facts:** every expected string in `answer_facts` must appear in a call result, otherwise the agent couldn't know it. Booleans, and numbers that aren't a value in any result (totals, counts), are marked **confirm by hand** for the reviewer.
 - A call that's supposed to fail, such as looking up an unknown id, is marked `expect_error: true`.
 
 Any inconsistency (fixtures that don't seed, a failing call, a forbidden tool in the reference solution, a fact missing from the results) goes back to the drafter with the error, up to `max_retries` times.
@@ -99,7 +123,7 @@ Each draft then runs against the policy config's agent (`validation_k` times, de
   rejected.jsonl                            rejection log
 ```
 
-The review file shows the drafter's reasoning, the source trace with the turn under test marked, every reference call with its actual result, the expected outcome with the facts to confirm, the validation transcript, and earlier rejected attempts.
+The review file shows the drafter's reasoning, the source trace with the turn under test marked, which fixtures came from the trace and which the drafter added (check those), every reference call with its actual result, the expected outcome with the facts to confirm, the validation transcript, and earlier rejected attempts.
 
 ```bash
 probelauf draft [--only 'c-00*'] [--limit N]   # draft new traces
@@ -141,7 +165,8 @@ Use a strong model for drafting: designing fixtures, distractors and a reference
 |---|---|
 | [`trace.py`](../../src/probelauf/trace.py) | `Trace`, `TraceSource`, `load_traces()`, `parse_trace()` |
 | [`cut.py`](../../src/probelauf/cut.py) | `select_cut()` |
-| [`draft.py`](../../src/probelauf/draft.py) | the drafter prompt, `DraftProposal`, `draft_scenario()` with the retry loop |
+| [`scaffold.py`](../../src/probelauf/scaffold.py) | `build_scaffold()`, `fixtures_from_calls()` |
+| [`draft.py`](../../src/probelauf/draft.py) | the drafter prompt, `DraftProposal` (the judgment part), `draft_scenario()` with the recorded-calls path and the retry loop |
 | [`truth.py`](../../src/probelauf/truth.py) | `compute_ground_truth()`, `state_predicates()` |
 | [`drafting.py`](../../src/probelauf/drafting.py) | `draft_traces()` (the pipeline), `validate_draft()` |
 | [`review.py`](../../src/probelauf/review.py) | draft and review files, `approve()`, `reject()`, `processed_trace_ids()` |

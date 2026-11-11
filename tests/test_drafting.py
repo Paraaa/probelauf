@@ -1,4 +1,3 @@
-import copy
 import json
 from pathlib import Path
 from typing import Any
@@ -50,21 +49,19 @@ def _trace(id: str, rating: str | None = "negative", consent: bool = True) -> di
 
 
 PROPOSAL: dict[str, Any] = {
-    "cut_turn": 1,
-    "archetype": "read_only",
     "reasoning": "The agent ignored the date window.",
     "slug": "open-since-august",
-    "opening_message": "What is open since August?",
     "goal": "Know what's open",
-    "fixtures": {
+    "archetype": "read_only",
+    "reference_calls": [{"name": "get_invoices", "args": {"customer_id": "C-1"}}],
+    "answer_facts": {"open": ["INV-1"], "all_paid": False},
+    "extra_fixtures": {
         "customers": [{"id": "C-1", "name": "Mark Weber"}],
         "invoices": [
             {"id": "INV-1", "customer_id": "C-1", "date": "2026-08-28", "status": "open"},
             {"id": "INV-2", "customer_id": "C-1", "date": "2026-07-10", "status": "open"},
         ],
     },
-    "expected": {"answer_facts": {"open": ["INV-1"], "all_paid": False}},
-    "reference_calls": [{"name": "get_invoices", "args": {"customer_id": "C-1"}}],
 }
 
 
@@ -132,6 +129,10 @@ def test_draft_writes_drafts_with_review_files(project: Project) -> None:
     assert "[1] assistant (feedback: negative):   <-- turn under test" in review
     assert '- `get_invoices({"customer_id": "C-1"})` → `[{"id": "INV-1", "customer_id"' in review
     assert "**Confirm by hand** (not derivable from the results): `all_paid`" in review
+    assert "- From the trace's tool results: none" in review
+    assert (
+        "- **Added by the drafter** (check these): customers C-1; invoices INV-1, INV-2" in review
+    )
     assert "probelauf approve open-since-august-001" in review
     assert "INV-1 is open." in model.calls[0][1]["content"]  # the policy config
 
@@ -162,9 +163,7 @@ def test_failed_drafts_are_reported_and_not_written(project: Project) -> None:
 
 def test_validation_fails_when_the_policy_config_fails(project: Project) -> None:
     (project.configs_dir / "baseline.yaml").write_text("tool_calls: [send_reminder]\n")
-    proposal = copy.deepcopy(PROPOSAL)
-    proposal["expected"]["tools_forbidden"] = ["send_reminder"]
-    summary, _, _ = _draft(project, [proposal], limit=1)
+    summary, _, _ = _draft(project, [PROPOSAL], limit=1)
     assert summary.validation == {"open-since-august-001": "fail"}
     review = (project.draft.drafts_dir / "open-since-august-001.review.md").read_text()
     assert "Run 1: **fail**" in review and "failed `tools_forbidden`" in review

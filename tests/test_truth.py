@@ -141,3 +141,11 @@ def test_state_predicates_cover_added_changed_and_removed_rows() -> None:
         StatePredicate(table="invoices", where={"id": "C"}, equals={"status": "open"}),
         StatePredicate(table="invoices", where={"id": "B"}, absent=True),
     ]
+
+
+def test_numbers_count_as_checked_only_if_a_result_has_that_value(env) -> None:
+    facts = {"count": 0, "customer": "C-1", "amount": 1}
+    truth = compute_ground_truth(env, _draft({"answer_facts": facts}, [GET]))
+    # "0" and "1" occur as digits in "C-1" and the dates, but no result value equals them
+    assert truth.checked_facts == ["customer"]
+    assert truth.unchecked_facts == ["count", "amount"]

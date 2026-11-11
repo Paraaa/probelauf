@@ -374,6 +374,10 @@ def _review_text(scenario: Scenario, result: DraftResult, validation: Validation
         _mark_cut(render_trace(result.trace), cut_turn),
         "```",
         "",
+        "## Fixtures",
+        "",
+        *_fixture_lines(result),
+        "",
         "## Reference calls, executed against the fixtures",
         "",
         *(_call_lines(truth.calls) or ["No tool calls: the agent should call nothing."]),
@@ -421,6 +425,25 @@ def _review_text(scenario: Scenario, result: DraftResult, validation: Validation
         "",
     ]
     return "\n".join(lines)
+
+
+def _fixture_lines(result: DraftResult) -> list[str]:
+    """Which rows came from the trace and which the drafter added."""
+    recorded = result.scaffold.fixtures if result.scaffold else {}
+    added = result.proposal.extra_fixtures if result.proposal else {}
+
+    def describe(fixtures: dict[str, list[dict[str, Any]]]) -> str:
+        parts = [
+            f"{table} " + ", ".join(str(r.get("id", "(row)")) for r in rows)
+            for table, rows in fixtures.items()
+            if rows
+        ]
+        return "; ".join(parts) or "none"
+
+    return [
+        f"- From the trace's tool results: {describe(recorded)}",
+        f"- **Added by the drafter** (check these): {describe(added)}",
+    ]
 
 
 def _mark_cut(rendered: str, cut_turn: int) -> str:

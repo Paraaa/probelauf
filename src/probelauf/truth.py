@@ -7,7 +7,8 @@ reference calls run against the freshly seeded environment:
   drafter wrote are kept only if they hold afterwards.
 - **No state change** means ``state_unchanged: true``.
 - **Facts** are checked, not computed: every expected string must appear in a call result.
-  Booleans, and numbers that don't appear (totals, counts), are left for the reviewer.
+  Booleans, and numbers that aren't a value in any result (totals, counts), are left for
+  the reviewer.
 
 Anything inconsistent raises :exc:`GroundTruthError`, whose message goes back to the drafter.
 """
@@ -46,13 +47,18 @@ class GroundTruth:
     unchecked_facts: list[str] = field(default_factory=list)
 
 
-def compute_ground_truth(env: DraftingEnvironment, scenario: Scenario) -> GroundTruth:
+def compute_ground_truth(
+    env: DraftingEnvironment, scenario: Scenario, *, derive_state: bool = False
+) -> GroundTruth:
     """Run the reference calls of a draft and derive its expected state.
 
     Args:
         env (DraftingEnvironment): Set up; it's reset to the scenario's fixtures here.
         scenario (Scenario): A draft with ``origin.reference_calls``. No calls is valid for
             a scenario where the agent should call nothing, e.g. an out-of-scope request.
+        derive_state (bool): Treat the drafted ``state_unchanged`` as a placeholder: the
+            state expectation comes only from the execution, and drafted ``end_state``
+            predicates are guards that must hold.
 
     Returns:
         GroundTruth: The completed scenario and the evidence, see :class:`GroundTruth`.
@@ -98,7 +104,7 @@ def compute_ground_truth(env: DraftingEnvironment, scenario: Scenario) -> Ground
     after = env.snapshot()
     diff = diff_snapshots(before, after)
 
-    updated = _expected_state(expected, before, after, diff)
+    updated = _expected_state(expected, before, after, diff, derive_state)
     checked, unchecked = _check_facts(expected.answer_facts or {}, calls)
     return GroundTruth(
         scenario=scenario.model_copy(update={"expected": updated}),
@@ -110,7 +116,7 @@ def compute_ground_truth(env: DraftingEnvironment, scenario: Scenario) -> Ground
 
 
 def _expected_state(
-    expected: Expected, before: Snapshot, after: Snapshot, diff: list[str]
+    expected: Expected, before: Snapshot, after: Snapshot, diff: list[str], derive_state: bool
 ) -> Expected:
     """``expected`` with ``state_unchanged`` / ``end_state`` matching the execution."""
     drafted = expected.end_state or []
@@ -132,7 +138,7 @@ def _expected_state(
         return Expected.model_validate(
             {**_dump(expected), "state_unchanged": True, "end_state": None}
         )
-    if expected.state_unchanged:
+    if expected.state_unchanged and not derive_state:
         raise GroundTruthError(
             "state_unchanged is true, but the reference calls change the state: " + "; ".join(diff)
         )
@@ -193,6 +199,7 @@ def _check_facts(facts: dict[str, Fact], calls: list[ToolCall]) -> tuple[list[st
         json.dumps(c.result, ensure_ascii=False, default=str) + "\n" + (c.error or "")
         for c in calls
     )
+    numbers = [v for c in calls for v in _scalars_in(c.result) if _is_number(v)]
     checked: list[str] = []
     unchecked: list[str] = []
     missing: list[str] = []
@@ -205,7 +212,7 @@ def _check_facts(facts: dict[str, Fact], calls: list[ToolCall]) -> tuple[list[st
         absent = [v for v in strings if v not in haystack]
         if absent:
             missing.append(f"{name}: {', '.join(map(repr, absent))}")
-        elif all(isinstance(v, str) or _number_in(v, haystack) for v in values):
+        elif all(isinstance(v, str) or any(values_equal(v, n) for n in numbers) for v in values):
             checked.append(name)
         else:
             unchecked.append(name)
@@ -217,8 +224,17 @@ def _check_facts(facts: dict[str, Fact], calls: list[ToolCall]) -> tuple[list[st
     return checked, unchecked
 
 
-def _number_in(value: Any, haystack: str) -> bool:
-    return isinstance(value, int | float) and json.dumps(value) in haystack
+def _scalars_in(value: Any) -> list[Any]:
+    """Every scalar in a JSON value, at any depth."""
+    if isinstance(value, dict):
+        return [s for v in value.values() for s in _scalars_in(v)]
+    if isinstance(value, list):
+        return [s for v in value for s in _scalars_in(v)]
+    return [value]
+
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool)
 
 
 def _changes(predicate: StatePredicate, before: Snapshot) -> bool:

@@ -1,0 +1,93 @@
+import pytest
+
+from probelauf import parse_trace
+from probelauf.adapters import EnvironmentDescription, ToolSpec
+from probelauf.scaffold import ScaffoldError, build_scaffold, fixtures_from_calls
+from probelauf.trace import TraceToolCall
+
+DESCRIPTION = EnvironmentDescription(
+    tools=[
+        ToolSpec("get_invoices", "", read_only=True),
+        ToolSpec("mark_invoice_paid", "", read_only=False),
+    ],
+    tables={
+        "customers": ["id", "name", "email"],
+        "invoices": ["id", "customer_id", "date", "status", "paid_at"],
+    },
+)
+OPEN = {"id": "INV-1", "customer_id": "C-1", "date": "2026-10-01", "status": "open"}
+PAID = {**OPEN, "status": "paid", "paid_at": "2026-10-14T09:30:00Z"}
+
+
+def _call(name: str, result=None, error=None, **args) -> dict:
+    return {"name": name, "args": args, "result": result, "error": error}
+
+
+TRACE = parse_trace(
+    {
+        "id": "t-1",
+        "timestamp": "2026-10-14T09:30:00+00:00",
+        "consent": True,
+        "turns": [
+            {"role": "user", "content": "Markus paid INV-1."},
+            {"role": "user", "content": "Please mark it."},
+            {
+                "role": "assistant",
+                "content": "Marked as paid.",
+                "tool_calls": [_call("mark_invoice_paid", PAID, invoice_id="INV-1")],
+            },
+            {"role": "user", "content": "Anything open?"},
+            {
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [
+                    _call("get_invoices", [PAID, {"id": "C-1", "name": "Markus"}]),
+                    _call("mark_invoice_paid", {**PAID, "status": "cancelled"}),
+                ],
+            },
+        ],
+    },
+    "test",
+)
+
+
+def test_scaffold_of_a_later_turn() -> None:
+    scaffold = build_scaffold(TRACE, 4, DESCRIPTION)
+    assert scaffold.clock == "2026-10-14T09:30:00Z"
+    assert [(m.role, m.content) for m in scaffold.history] == [
+        ("user", "Markus paid INV-1.\n\nPlease mark it."),
+        ("assistant", "Marked as paid."),
+    ]
+    assert scaffold.opening_message == "Anything open?"
+    # the paid version from turn 2 and the read before the write in turn 4; not the write
+    assert scaffold.fixtures == {
+        "invoices": [PAID],
+        "customers": [{"id": "C-1", "name": "Markus"}],
+    }
+    assert [c.name for c in scaffold.tested_calls] == ["get_invoices", "mark_invoice_paid"]
+
+
+def test_scaffold_of_the_first_turn_merges_the_user_messages() -> None:
+    scaffold = build_scaffold(TRACE, 2, DESCRIPTION)
+    assert scaffold.history == []
+    assert scaffold.opening_message == "Markus paid INV-1.\n\nPlease mark it."
+    assert scaffold.fixtures == {}
+
+
+def test_cut_must_be_an_assistant_turn() -> None:
+    with pytest.raises(ScaffoldError, match="isn't an assistant turn"):
+        build_scaffold(TRACE, 3, DESCRIPTION)
+
+
+def test_rows_are_mapped_to_the_best_matching_table() -> None:
+    calls = [
+        TraceToolCall(name="x", result={"invoices": [OPEN], "total": 3}),
+        TraceToolCall(name="x", result={"id": "C-2", "name": "Anna", "vip": True, "x": 1}),
+        TraceToolCall(name="x", result={"sent": True, "invoice_id": "INV-1"}),
+        TraceToolCall(name="x", result=[{"id": "C-3", "name": "Jo", "email": "jo@x"}]),
+        TraceToolCall(name="x", error="boom", result=[OPEN]),
+    ]
+    assert fixtures_from_calls(calls, DESCRIPTION.tables) == {
+        "invoices": [OPEN],
+        "customers": [{"id": "C-3", "name": "Jo", "email": "jo@x"}],
+    }
