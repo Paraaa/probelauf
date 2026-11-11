@@ -118,6 +118,12 @@ def test_draft_writes_drafts_with_review_files(project: Project) -> None:
     assert "probelauf approve open-since-august-001" in review
     assert "INV-1 is open." in model.calls[0][1]["content"]  # the policy config
 
+    assert summary.lines()[:3] == [
+        "traces read        4",
+        "not selected       0",
+        "skipped            0 already processed, 1 without feedback, 1 without consent",
+    ]
+
     again, _, lines = _draft(project, [PROPOSAL])
     assert again.skipped_processed == 2 and again.drafted == [] and lines == ["nothing to draft"]
 
@@ -225,3 +231,11 @@ def test_cli_draft_without_drafter_model(project: Project, monkeypatch: pytest.M
     result = CliRunner().invoke(cli.app, ["draft"])
     assert result.exit_code == 1
     assert "drafting needs a model: set PROBELAUF_DRAFTER_MODEL" in result.output
+
+
+def test_summary_accounts_for_only_and_limit(project: Project) -> None:
+    summary, _, _ = _draft(project, [PROPOSAL], only="t-[12]", limit=0)
+    assert summary.lines()[1:3] == [
+        "not selected       2 (1 not matching --only t-[12], 1 over --limit 0)",
+        "skipped            0 already processed, 1 without feedback, 1 without consent",
+    ]

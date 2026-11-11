@@ -36,8 +36,14 @@ type Output = Callable[[str], None]
 class DraftRunSummary:
     """What one ``probelauf draft`` run did.
 
+    Every trace read ends up in exactly one bucket: not selected, skipped, drafted or failed.
+
     Attributes:
         traces_read (int): Traces from the source, including those without consent.
+        only (str | None): The ``--only`` glob, if any.
+        limit (int | None): The ``--limit``, if any.
+        not_selected_only (int): Not matching ``only``.
+        not_selected_limit (int): Draftable, but over ``limit``.
         skipped_no_consent (int): Left out because ``consent`` is false.
         skipped_processed (int): Already in a scenario, draft or rejection.
         skipped_no_feedback (int): No feedback, so no cut.
@@ -48,6 +54,10 @@ class DraftRunSummary:
     """
 
     traces_read: int = 0
+    only: str | None = None
+    limit: int | None = None
+    not_selected_only: int = 0
+    not_selected_limit: int = 0
     skipped_no_consent: int = 0
     skipped_processed: int = 0
     skipped_no_feedback: int = 0
@@ -63,11 +73,18 @@ class DraftRunSummary:
             list[str]: One line per number, then one per failed trace.
         """
         passed = sum(1 for s in self.validation.values() if s == "pass")
+        reasons = []
+        if self.only is not None:
+            reasons.append(f"{self.not_selected_only} not matching --only {self.only}")
+        if self.limit is not None:
+            reasons.append(f"{self.not_selected_limit} over --limit {self.limit}")
+        not_selected = self.not_selected_only + self.not_selected_limit
         out = [
             f"traces read        {self.traces_read}",
-            f"skipped            {self.skipped_no_consent} without consent, "
-            f"{self.skipped_processed} already processed, {self.skipped_no_feedback} without "
-            "feedback",
+            f"not selected       {not_selected}" + (f" ({', '.join(reasons)})" if reasons else ""),
+            f"skipped            {self.skipped_processed} already processed, "
+            f"{self.skipped_no_feedback} without feedback, {self.skipped_no_consent} without "
+            "consent",
             f"drafts written     {len(self.drafted)} ({passed} pass validation)",
             f"failed             {len(self.failed)}",
             f"drafter calls      {self.attempts}",
@@ -111,12 +128,15 @@ def draft_traces(
     loaded = load_traces(project.make_trace_source())
     summary = DraftRunSummary(
         traces_read=len(loaded.traces) + loaded.skipped_no_consent,
+        only=only,
+        limit=limit,
         skipped_no_consent=loaded.skipped_no_consent,
     )
     done = processed_trace_ids(project)
     candidates = []
     for trace in loaded.traces:
         if only is not None and not fnmatch.fnmatchcase(trace.id, only):
+            summary.not_selected_only += 1
             continue
         if trace.id in done:
             summary.skipped_processed += 1
@@ -127,6 +147,7 @@ def draft_traces(
             continue
         candidates.append((trace, cut))
     if limit is not None:
+        summary.not_selected_limit = max(0, len(candidates) - limit)
         candidates = candidates[:limit]
     if not candidates:
         out("nothing to draft")
