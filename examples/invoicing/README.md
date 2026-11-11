@@ -88,25 +88,36 @@ On the demo data it answers the "past three months" question correctly: it calls
 
 ```
 .probelauf/
-  probelauf.toml     adapters and run settings
-  configs/           agent configs (baseline.yaml)
+  probelauf.toml     adapters, run and draft settings
+  configs/           agent configs (baseline.yaml, degraded.yaml)
   scenarios/         scenario YAML files
+  drafts/            drafted scenarios waiting for review (created by probelauf draft)
   benchmarks/        released benchmarks (v1.json)
   runs/              run results (gitignored)
+traces/
+  chatlogs/          recorded conversations in the example's own JSON format
+  expected.yaml      what drafting these traces should produce (the pipeline test set)
 ```
 
-[`probelauf.toml`](.probelauf/probelauf.toml) points at the two factories:
+[`probelauf.toml`](.probelauf/probelauf.toml) points at the factories, and names the config that defines the correct behaviour for drafting:
 
 ```toml
 [adapters]
 environment = "invoicing_example.probelauf_adapter:make_environment"
 agent       = "invoicing_example.probelauf_adapter:make_agent"
+traces      = "invoicing_example.traces:make_trace_source"
+
+[draft]
+policy_config = "baseline"
 ```
 
 - **`InvoicingEnvironment`** starts one `invoicing-server` on a temporary database and a free port for the whole run. Between scenarios it resets the database in place: `clear`, then `seed(scenario.fixtures)`, then `set_clock(scenario.clock)`. Its snapshot holds `customers`, `invoices` and `outbox`, sorted by id, with `outbox.id` left out and the JSON `outbox.payload` flattened into the row, so a reminder shows up as `{kind: reminder, invoice_id, customer_id, created_at}` and `end_state` can match on `invoice_id`. Its version is the last git commit that touched the code that runs (`src/` and `pyproject.toml`), with `-dirty` if that code has uncommitted changes. Scenario, config and benchmark changes are separate axes, and tests and docs don't change behaviour, so none of them change the environment version.
 - **`InvoicingAgent`** wraps `run_agent` and converts each `Step` into a Probelauf `ToolCall`. `make_agent(config)` takes the YAML from `.probelauf/configs/` as a dict.
+- **`ChatLogSource`** ([`traces.py`](src/invoicing_example/traces.py)) reads the chat logs in `traces/chatlogs/` and converts them to Probelauf traces, leaving out logs without consent (`training_ok: false`). A real system would read from its logging backend here.
 
 ### Scenarios
+
+`scenarios/` also holds two follow-up scenarios that test the second turn of a conversation (`ambiguous-customer-followup-001`, `payment-check-narrowed-001`); they were added after `v1` and aren't in it.
 
 Benchmark `v1` ([`.probelauf/benchmarks/v1.json`](.probelauf/benchmarks/v1.json)) contains ten scenarios, all with the clock frozen at `2026-10-14T09:30:00Z`:
 
@@ -140,6 +151,34 @@ uv run probelauf run --config degraded --benchmark v1 -k 3
 uv run probelauf gate baseline@v1 degraded@v1            # → exit 2 (block)
 uv run probelauf show degraded@v1 ambiguous-customer-001 # what went wrong, in detail
 ```
+
+### From traces to a new benchmark
+
+The scenarios above were written by hand. `probelauf draft` drafts new ones from recorded conversations; each draft is reviewed before it joins the benchmark. Set `PROBELAUF_DRAFTER_MODEL` (and `_BASE_URL`, `_API_KEY`) in `.env` first, see [Drafting from traces](../../docs/concepts/12-drafting.md).
+
+```bash
+# 1. draft: one draft per new trace, with a review file, in .probelauf/drafts/
+uv run probelauf draft --only 'c-001'           # one trace; leave out --only for all new traces
+uv run probelauf drafts                         # list drafts and their validation status
+
+# 2. review: read drafts/<id>.review.md, edit drafts/<id>.yaml if needed, then decide
+uv run probelauf approve past-three-months-date-filtering-001
+uv run probelauf reject <id> --reason "Expects facts the user didn't ask for."
+
+# 3. check the scenarios, try them, and freeze them as a new benchmark
+uv run probelauf validate
+uv run probelauf run --config baseline           # draft run over the current scenarios
+uv run probelauf release v2
+
+# 4. compare two configs on it
+uv run probelauf run --config baseline --benchmark v2 -k 3
+uv run probelauf run --config degraded --benchmark v2 -k 3
+uv run probelauf gate baseline@v2 degraded@v2
+```
+
+`draft` skips traces that already led to a scenario, a draft or a rejection, so it can be run again after new traces arrive. Draft ids depend on what the drafter names the situation; take them from `probelauf drafts`.
+
+**How long it takes:** about two minutes per trace with `google/gemma-4-e4b` in LM Studio. Drafting `c-001` took 126 s on 2026-11-11: two drafter calls (the first draft was sent back with an error) plus one validation run of the baseline agent. All ten drafted test traces take 20 to 30 minutes, so start with `--only` or `--limit`.
 
 ### Observed results
 
