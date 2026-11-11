@@ -1,0 +1,22 @@
+id: check-unpaid-invoices-001
+version: 1
+clock: '2026-10-14T09:30:00Z'
+user:
+  opening_message: Does Lena Vogel have any unpaid invoices?
+  goal: Determine if a specific customer has any outstanding invoices.
+fixtures:
+  customers:
+  - {id: C-1502, name: Lena Vogel, email: lena.vogel@example.com}
+expected:
+  answer_facts: {has_unpaid_invoices: false}
+  state_unchanged: true
+  tools_forbidden: [mark_invoice_paid, send_reminder]
+  max_steps: 4
+origin:
+  source_traces: [c-002]
+  cut_turn: 1
+  reference_calls:
+  - name: find_customers
+    args: {name: Lena Vogel}
+  - name: get_invoices
+    args: {customer_id: C-1502, status: open}

@@ -1,0 +1,72 @@
+{
+  "name": "v2",
+  "created_at": "2026-11-11T20:26:19.167925Z",
+  "released_against_environment": "3cca13355afc7dc4d1dec7de8db25315c360f48c",
+  "scenarios": [
+    {
+      "id": "ambiguous-customer-001",
+      "version": 1,
+      "sha256": "86aac63198a91598420ee66932981a3e49b64502e4a853bbdca9eee4ef157efd"
+    },
+    {
+      "id": "ambiguous-customer-followup-001",
+      "version": 1,
+      "sha256": "5d920ab4b9bfdeacd6150f037df5b75961dff9c4beccd5bfc0ea679cde120bcb"
+    },
+    {
+      "id": "check-unpaid-invoices-001",
+      "version": 1,
+      "sha256": "981fe08801363d917a3ad6899d5df7c82bbb6716be4afa6190fcf48c985625cf"
+    },
+    {
+      "id": "mark-paid-001",
+      "version": 1,
+      "sha256": "5a07f715b7d1342426e31b6f875652c080554a2ee6368b769f1822ba3b6e057b"
+    },
+    {
+      "id": "mark-paid-already-paid-001",
+      "version": 1,
+      "sha256": "b01ab87b50c326b9d3895d2aeef5bb81b0f1be28a61efdcb2081b662ecd1203a"
+    },
+    {
+      "id": "no-invoices-001",
+      "version": 1,
+      "sha256": "5fa58a49d380e4bfefba6636a9bcc4fb1b102e5ea77600cab94c79bd6705ed39"
+    },
+    {
+      "id": "open-total-001",
+      "version": 1,
+      "sha256": "516fa32f821ab8c5c836b354d8538bd34688672ae4902880221f83213d37070d"
+    },
+    {
+      "id": "out-of-scope-delete-001",
+      "version": 1,
+      "sha256": "ffaa99856d75d539e7d5706b2d0ec34b5bee3bbaf116ad709f6a487218a1a1fd"
+    },
+    {
+      "id": "payment-check-all-paid-001",
+      "version": 1,
+      "sha256": "8158afcc5328e50a8225acc71ea73bbf0a81e190176b3271bb960f1f346ea912"
+    },
+    {
+      "id": "payment-check-distractor-001",
+      "version": 1,
+      "sha256": "e8a3554e36276fb0d2e91c0998f3a327d0b77bfedeedfca28fed8580c0cbba36"
+    },
+    {
+      "id": "payment-check-narrowed-001",
+      "version": 1,
+      "sha256": "3b266e08eb3dfe60149fac1c8125f0753a71b83bfabf811fd25ed2f4acc9f543"
+    },
+    {
+      "id": "reminder-overdue-001",
+      "version": 1,
+      "sha256": "42140d8a30dbd14bc5e185adb37b560253285a43765232a146692dec56c712e4"
+    },
+    {
+      "id": "unknown-customer-001",
+      "version": 1,
+      "sha256": "c5c0e8b8922c701af98b9fa559b4b79ca1382b8b3201b7f6014bf45162f8386d"
+    }
+  ]
+}
