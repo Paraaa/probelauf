@@ -106,11 +106,22 @@ probelauf draft [--only 'c-00*'] [--limit N]   # draft new traces
 probelauf drafts                               # list drafts and their validation status
 probelauf approve ID                           # validate and move to scenarios/
 probelauf reject ID --reason "..."             # delete, and tell the drafter why
+probelauf reject ID --reason "..." --redraft   # same, but draft its trace again next time
 ```
 
 To change a draft, edit its YAML, then approve it. The reasons in `rejected.jsonl` are shown to the drafter on later runs. Commit `drafts/` and `rejected.jsonl`, so a review can also happen in a pull request.
 
-`probelauf draft` is idempotent: a trace that already appears in `origin.source_traces` of a scenario or draft, or in `rejected.jsonl`, is skipped.
+`probelauf draft` is idempotent: a trace that already appears in `origin.source_traces` of a scenario or draft, or in `rejected.jsonl`, is skipped. A rejection with `--redraft` is the exception: its trace is drafted again on the next run, and the drafter sees why the previous draft was rejected. A draft that's mostly right is often faster to fix by hand than to redraft.
+
+While it runs, `probelauf draft` prints a line when a trace starts, one per rejected attempt with the reason, one before validation, and one per finished trace with its duration and the estimated time left:
+
+```
+drafting 3 trace(s), up to 3 attempt(s) each
+[1/3] c-001  drafting (turn 1, negative feedback)
+[1/3] c-001  attempt 1 rejected: the scenario is invalid: expected.answer_facts: Input should be a valid dictionary
+[1/3] c-001  validating against baseline
+[1/3] c-001  → payment-check-date-window-001.yaml  (2 attempt(s), validation pass), 2m 06s, about 4m 12s left
+```
 
 ## Settings
 

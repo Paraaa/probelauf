@@ -164,6 +164,7 @@ uv run probelauf drafts                         # list drafts and their validati
 # 2. review: read drafts/<id>.review.md, edit drafts/<id>.yaml if needed, then decide
 uv run probelauf approve past-three-months-date-filtering-001
 uv run probelauf reject <id> --reason "Expects facts the user didn't ask for."
+uv run probelauf reject <id> --reason "Wrong date window." --redraft   # try this trace again
 
 # 3. check the scenarios, try them, and freeze them as a new benchmark
 uv run probelauf validate

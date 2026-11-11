@@ -169,13 +169,15 @@ def approve(project: Project, draft_id: str) -> Path:
     return target
 
 
-def reject(project: Project, draft_id: str, reason: str) -> None:
+def reject(project: Project, draft_id: str, reason: str, redraft: bool = False) -> None:
     """Delete a draft and record why, for the drafter's next runs.
 
     Args:
         project (Project): The project.
         draft_id (str): The draft's id.
         reason (str): Why it's rejected, in a sentence the drafter can learn from.
+        redraft (bool): Draft its trace again on the next ``probelauf draft``, with this
+            reason in the prompt. Otherwise the trace counts as processed.
 
     Raises:
         ReviewError: The draft is missing or the reason is empty.
@@ -192,6 +194,7 @@ def reject(project: Project, draft_id: str, reason: str) -> None:
         "id": draft_id,
         "source_traces": sources,
         "reason": reason.strip(),
+        "redraft": redraft,
         "rejected_at": datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z"),
     }
     with (path.parent / REJECTED_FILE).open("a", encoding="utf-8") as f:
@@ -237,6 +240,23 @@ def rejection_reasons(project: Project) -> list[str]:
     return [str(e["reason"]) for e in load_rejections(project)][-MAX_REJECTIONS_IN_PROMPT:]
 
 
+def rejection_reasons_by_trace(project: Project) -> dict[str, list[str]]:
+    """Return the rejection reasons per source trace, for traces drafted again.
+
+    Args:
+        project (Project): The project.
+
+    Returns:
+        dict[str, list[str]]: Trace id to the reasons its drafts were rejected for, oldest
+        first.
+    """
+    reasons: dict[str, list[str]] = {}
+    for entry in load_rejections(project):
+        for trace_id in entry.get("source_traces", []):
+            reasons.setdefault(trace_id, []).append(str(entry["reason"]))
+    return reasons
+
+
 def processed_trace_ids(project: Project) -> set[str]:
     """Return the traces that already led to a scenario, a draft or a rejection.
 
@@ -245,7 +265,8 @@ def processed_trace_ids(project: Project) -> set[str]:
 
     Returns:
         set[str]: Trace ids from ``origin.source_traces`` in ``scenarios/`` and
-        ``drafts/``, and from ``rejected.jsonl``. Files that don't load are ignored.
+        ``drafts/``, and from ``rejected.jsonl`` except rejections with ``redraft``. Files
+        that don't load are ignored.
     """
     ids: set[str] = set()
     for directory in (project.scenarios_dir, project.draft.drafts_dir):
@@ -253,7 +274,8 @@ def processed_trace_ids(project: Project) -> set[str]:
             if scenario.origin:
                 ids.update(scenario.origin.source_traces)
     for entry in load_rejections(project):
-        ids.update(entry.get("source_traces", []))
+        if not entry.get("redraft"):
+            ids.update(entry.get("source_traces", []))
     return ids
 
 

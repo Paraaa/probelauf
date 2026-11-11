@@ -31,7 +31,7 @@ Run inside a project, i.e. anywhere below a `.probelauf/` folder (e.g. `cd examp
 | `probelauf draft [--only GLOB] [--limit N]` | Drafts scenarios from new production traces into `drafts/` for review |
 | `probelauf drafts` | Lists drafts with archetype, validation status and source trace |
 | `probelauf approve ID` | Validates a draft and moves it to `scenarios/` |
-| `probelauf reject ID --reason TEXT` | Deletes a draft and records why, for the drafter |
+| `probelauf reject ID --reason TEXT [--redraft]` | Deletes a draft and records why, for the drafter; `--redraft` drafts its trace again |
 
 `RUN`, `BASELINE` and `CANDIDATE` are a run id or `config@benchmark`, e.g. `baseline@v1` or `baseline@draft`. Global options go before the command: `--project PATH`, `--debug`, `--version`. Details are in [CLI](docs/concepts/10-cli.md) and [Drafting from traces](docs/concepts/12-drafting.md).
 

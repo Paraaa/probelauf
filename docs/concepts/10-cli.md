@@ -22,10 +22,10 @@ Global options go before the command: `probelauf --debug run -c baseline`.
 | `runs [-c CONFIG] [-b BENCHMARK]` | Lists runs, oldest first: id, config, benchmark, environment, k, success rate. |
 | `show RUN [SCENARIO] [--repeat N] [--failed]` | A run's summary, or attempts in detail: checks, conversation history, tool calls, reply, extracted facts, state diff. `--repeat` picks one repeat, `--failed` only attempts that didn't pass. Both work without a scenario: `show RUN --failed` shows every failed attempt of the run. |
 | `compare BASELINE CANDIDATE` | The comparison report. |
-| `draft [--only GLOB] [--limit N]` | Drafts scenarios from new traces into `drafts/`, with a review file each. See [Drafting from traces](12-drafting.md). |
+| `draft [--only GLOB] [--limit N]` | Drafts scenarios from new traces into `drafts/`, with a review file each, and shows progress and the estimated time left. `--limit` caps the number of traces per run. See [Drafting from traces](12-drafting.md). |
 | `drafts` | Lists the drafts waiting for review, with archetype, validation status and source trace. |
 | `approve ID` | Validates a draft and moves it to `scenarios/`. |
-| `reject ID --reason TEXT` | Deletes a draft and records the reason in `drafts/rejected.jsonl` for the drafter. |
+| `reject ID --reason TEXT [--redraft]` | Deletes a draft and records the reason in `drafts/rejected.jsonl` for the drafter. With `--redraft`, its trace is drafted again on the next `draft`. |
 | `gate BASELINE CANDIDATE` | The same report, then exits with the decision code. |
 
 `RUN`, `BASELINE` and `CANDIDATE` are a run id, or `config@benchmark` for the newest complete run of that config on that benchmark, e.g. `baseline@v1` or `baseline@draft`.
