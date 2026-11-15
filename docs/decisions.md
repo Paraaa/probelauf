@@ -1,6 +1,6 @@
 # Decisions
 
-Design decisions behind Probelauf core v0.1, and why. How things work is described in [concepts/](concepts/README.md); this page records the choices that shaped them. Add new decisions here when you make them.
+Design decisions behind Probelauf core v0.1, and why. How things work is described in [concepts/](concepts/); this page records the choices that shaped them. Add new decisions here when you make them.
 
 ## Architecture
 
@@ -66,6 +66,11 @@ Decided on 2026-11-09 while planning drafting scenarios from traces; the tasks a
 - **Expected failures are explicit.** A reference call can carry `expect_error: true` (unknown id in an error-handling scenario); an unexpected failure, or an expected one that succeeds, sends the draft back. A draft may also have no reference calls at all, when the agent should call nothing.
 - **Validation doesn't write runs.** Drafts are checked against the policy config with `run_attempt()`, so `baseline@draft` keeps meaning the newest real draft run.
 - **Drafter settings are environment variables**, `PROBELAUF_DRAFTER_*`, like the extractor's: the endpoint is deployment, not project content.
+
+## Documentation
+
+- **VitePress for the site.** `docs/` is the VitePress source folder, with `docs/package.json` as its own small npm project so the Python root stays free of Node files. The Markdown files stay readable on GitHub: `concepts/README.md` is rewritten to `/concepts/`, and links to files outside `docs/` (source, examples) point to the repository if `DOCS_REPO_URL` is set, otherwise they render as plain text. The paper is excluded.
+- **API reference still open.** VitePress doesn't understand the Sphinx roles in the docstrings. Generating API pages separately (Sphinx or mkdocstrings) is decided when the reference is written.
 
 ## Deferred
 

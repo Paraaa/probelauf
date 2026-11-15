@@ -20,7 +20,7 @@ Sources of truth:
 
 ## Status
 
-Core v0.1 is complete. The acceptance test passed on 2026-11-08: the gate blocks the degraded config (exit 2) and passes two baseline runs against each other (exit 0); results are in the invoicing README. The package is documented in `docs/concepts/`; keep those pages in sync with the code, and record design decisions in `docs/decisions.md`.
+Core v0.1 is complete. The acceptance test passed on 2026-11-08: the gate blocks the degraded config (exit 2) and passes two baseline runs against each other (exit 0); results are in the invoicing README. The package is documented in `docs/concepts/`, built as a VitePress site from `docs/`; keep those pages in sync with the code, and record design decisions in `docs/decisions.md`.
 
 Benchmark creation from traces: the core (B01–B10 in [TASKS.md](TASKS.md)) is implemented on branch `feat/benchmark-creation`: multi-turn scenarios via `user.history`, `TraceSource`, `probelauf draft` with ground truth by execution, validation and file-based review ([docs/concepts/12-drafting.md](docs/concepts/12-drafting.md)). Next: B11–B14. Decisions are under "Benchmark creation" in `docs/decisions.md`.
 
@@ -32,6 +32,7 @@ tests/                  core tests; tests/fakes.py holds fake adapters
 examples/<name>/        one system under test per folder, each its own uv workspace member
   .probelauf/           everything Probelauf owns for that system: probelauf.toml,
                         scenarios/, configs/, benchmarks/ (committed), runs/ (gitignored)
+docs/                   VitePress site (config in docs/.vitepress/, own package.json)
 docs/concepts/          documentation, one page per concept
 docs/decisions.md       design decisions
 ```
@@ -58,7 +59,13 @@ uv run probelauf release v1
 uv run probelauf gate baseline@v1 candidate@v1      # exit 0 pass, 1 review, 2 block, 3 invalid
 uv run probelauf draft [--only 'c-00*'] [--limit N]  # draft scenarios from traces into drafts/
 uv run probelauf drafts | approve ID | reject ID --reason '...'
+
+# documentation site (inside docs/, needs Node)
+npm install && npm run dev      # local preview with hot reload
+npm run build                   # static site in docs/.vitepress/dist/, fails on dead links
 ```
+
+Docs pages are plain Markdown that must read well on GitHub too. Link between pages with relative `.md` paths; new pages go into the sidebar in `docs/.vitepress/config.mts`.
 
 Local model for e2e tests and manual runs: LM Studio at `http://127.0.0.1:1234/v1` with `google/gemma-4-e4b`. The drafter uses its own `PROBELAUF_DRAFTER_*` settings. Settings go in `.env` (gitignored; template in `.env.example`). The CLIs load it via python-dotenv.
 

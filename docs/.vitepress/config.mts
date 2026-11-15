@@ -1,0 +1,82 @@
+import path from 'node:path'
+import { defineConfig } from 'vitepress'
+import { repoLinks } from './repo-links'
+
+// Base URL of the repository, e.g. https://github.com/<owner>/probelauf. Links from the docs to
+// files outside docs/ (source code, examples) point there. Without it they render as plain text.
+const repoUrl = process.env.DOCS_REPO_URL
+
+export default defineConfig({
+  title: 'Probelauf',
+  description: 'Trial runs for your agents before they meet real users.',
+  lang: 'en-US',
+  cleanUrls: true,
+  lastUpdated: true,
+
+  // The paper is LaTeX with its own build.
+  srcExclude: ['paper/**'],
+
+  // concepts/README.md stays the entry page on GitHub and becomes /concepts/ on the site.
+  rewrites: {
+    'concepts/README.md': 'concepts/index.md',
+  },
+
+  markdown: {
+    config: (md) => {
+      md.use(repoLinks, { docsDir: path.resolve(__dirname, '..'), repoUrl })
+    },
+  },
+
+  themeConfig: {
+    nav: [
+      { text: 'Guide', link: '/concepts/01-overview' },
+      { text: 'Decisions', link: '/decisions' },
+      { text: 'Ideas', link: '/ideas' },
+    ],
+
+    sidebar: [
+      {
+        text: 'Introduction',
+        items: [
+          { text: 'Documentation', link: '/concepts/' },
+          { text: 'Overview', link: '/concepts/01-overview' },
+        ],
+      },
+      {
+        text: 'Concepts',
+        items: [
+          { text: 'Scenario', link: '/concepts/02-scenario' },
+          { text: 'Environment', link: '/concepts/03-environment' },
+          { text: 'Agent', link: '/concepts/04-agent' },
+          { text: 'Checks', link: '/concepts/05-checks' },
+          { text: 'Run', link: '/concepts/06-run' },
+          { text: 'Benchmarks and versioning', link: '/concepts/07-benchmarks' },
+          { text: 'Comparing runs', link: '/concepts/08-comparing-runs' },
+        ],
+      },
+      {
+        text: 'Using it',
+        items: [
+          { text: 'Project setup', link: '/concepts/09-project-setup' },
+          { text: 'CLI', link: '/concepts/10-cli' },
+          { text: 'Integrating your own system', link: '/concepts/11-integrating' },
+          { text: 'Drafting from traces', link: '/concepts/12-drafting' },
+        ],
+      },
+      {
+        text: 'Design',
+        items: [
+          { text: 'Decisions', link: '/decisions' },
+          { text: 'Ideas', link: '/ideas' },
+        ],
+      },
+    ],
+
+    outline: [2, 3],
+    search: { provider: 'local' },
+    socialLinks: repoUrl ? [{ icon: 'github', link: repoUrl }] : [],
+    editLink: repoUrl
+      ? { pattern: `${repoUrl}/edit/main/docs/:path`, text: 'Edit this page' }
+      : undefined,
+  },
+})

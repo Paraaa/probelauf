@@ -200,9 +200,9 @@ Ship them in the repository (and as a plugin), so they stay versioned with the C
 
 ## 13. Documentation site
 
-Publish `docs/concepts/` as a documentation site. The pages are Markdown already, so VitePress works with little effort: navigation, search, a landing page with the pitch (see 3).
+Publish `docs/` as a documentation site. **Set up with VitePress** (see [decisions.md](decisions.md#documentation)): navigation, local search and a landing page. Still open: hosting (e.g. GitHub Pages once the repository has a remote), expanding the pages, and the pitch on the landing page (see 3).
 
-Open point: the API reference. The docstrings use Sphinx roles, which VitePress doesn't understand. Either generate API pages separately (Sphinx, or MkDocs with mkdocstrings, both read Google style with Sphinx roles), or pick MkDocs Material for the whole site to keep one tool. Decide before writing the site.
+Open point: the API reference. The docstrings use Sphinx roles, which VitePress doesn't understand. Generate API pages separately (Sphinx, or mkdocstrings, both read Google style with Sphinx roles) and link them from the site.
 
 ## 14. Self-hosted web UI
 
