@@ -51,24 +51,49 @@ Released scenarios are never edited in place. To change one:
 
 After the bump, `v1` can no longer be loaded. `probelauf validate` reports it as a warning, not an error: retiring old releases this way is normal. The `id` stays the same across versions, so you can still follow one scenario over time.
 
+::: warning Why `v1` stops loading
+Retiring `v1` is a deliberate design choice. A benchmark should always measure the system as it is now. Outdated scenarios describe behaviour the current system no longer has, so running them yields insights that no longer hold. Probelauf could keep old scenario versions around, but it doesn't, for three reasons:
+
+- **A bumped scenario replaces an outdated one.** You change a released scenario because it no longer describes correct behaviour: the policy changed, the expected state was wrong, or the system now works differently. A run on `v1` would measure your agent against a standard you've already rejected. A pass there means nothing, and a fail may not be a regression.
+- **Old results don't carry over anyway.** Results are only compared within one benchmark, so a `v1` baseline can't be compared with a `v2` candidate. When a scenario changes, you need a fresh baseline on `v2` regardless; keeping `v1` alive wouldn't save that run.
+- **One version per scenario keeps the project simple.** A manifest pins scenarios by hash but holds no copy of them; `.probelauf/scenarios/` holds exactly one version of each. Keeping `v1` loadable would mean archiving every old version next to the current one, and every run would have to pick the right copy. Agents, prompts and environments change fast, so old versions would pile up while being run less and less.
+
+Nothing is lost: the `v1` manifest stays committed, its runs stay in `.probelauf/runs/`, and git history has the scenario files as they were at release. To reproduce an old result, check out that commit.
+:::
+
 ## The three axes of a run
 
-Every run records three independent things:
+A score changes for one of three reasons: the scenarios changed, the agent changed, or the system it works against changed. To tell which, every run records all three as separate **axes**:
 
-| Axis | Recorded as | Changes when |
-|---|---|---|
-| **Benchmark** | `benchmark`: name or `draft` | you release a new set of scenarios |
-| **Agent config** | `config.name` and `config.sha256` | you change the prompt, model, temperature, … |
-| **Environment** | `environment_version` | you change the system's code: server, tools, tool descriptions |
+| Axis | Recorded as | Changes when | Examples |
+|---|---|---|---|
+| **Benchmark** | `benchmark`: release name or `draft` | you release a new set of scenarios | `v1` → `v2` after bumping a scenario |
+| **Agent config** | `config.name` and `config.sha256` | you edit or switch the agent config | new system prompt, other model, different temperature |
+| **Environment** | `environment_version` | you change the code of the system under test | server logic, tool signatures, tool descriptions |
 
-`compare` requires the **same benchmark** and reports which of the other two axes changed. That gives you two kinds of experiments on one benchmark:
+The axes are independent: changing one says nothing about the others. A new prompt doesn't change the environment version, and a new server release doesn't change the config hash.
 
-- **Config change:** same environment, new config. "Does the new prompt help?"
-- **Environment change:** same config, new environment version. "Did rewriting the tool descriptions in the server break anything?"
+### What `compare` checks
 
-If both changed, the comparison warns that flips can't be attributed to either.
+- **The benchmark must be the same.** It's the measuring stick. Runs on different benchmarks, or on `draft`, measure different things, so the comparison is invalid and `gate` exits with 3.
+- **The other two axes may differ, and the report names which did.** That's what tells you what the comparison is about.
 
-Keep the axes apart in your adapter too: compute the environment version from the code that runs only, not from `.probelauf/`, tests or docs, so committing a benchmark or fixing a README doesn't count as an environment change.
+That gives you these experiments on one benchmark:
+
+| Config | Environment | Experiment | Question it answers |
+|---|---|---|---|
+| changed | same | **config change** | *Does the new prompt or model help interacting with the system?* |
+| same | changed | **environment change** | *Did rewriting the tool descriptions break anything?* |
+| same | same | **rerun** | *How consistent is the agent on its own?* |
+| changed | changed | **mixed change** | Valid, but `compare` warns. Avoid it: you can't tell whether a changed result comes from the new config or from the environment change. |
+
+A rerun is a calibration check. Since nothing changed between the two runs, every difference is random. If scenarios still come out as `broke` or `fixed`, a single comparison can't be trusted at this k. Increase k to reduce the noise and randomness in the result.
+
+Change one axis at a time. If you have to change both, compare in two steps: config first on the old environment, then the environment with the new config.
+
+### Keeping the axes apart in your adapter
+
+The axes only help if each one changes for its own reason. A config's hash comes from its content, so that part is automatic. The environment version is up to your adapter: compute it from the code that runs, not from the whole repository. Leave out `.probelauf/` (scenarios, configs and benchmarks are axes of their own), tests and docs (they don't change behaviour). Otherwise, committing a benchmark or fixing a README would look like an environment change, and every comparison after it would report one that didn't happen. See [the version](03-environment.md#the-version) for how the invoicing example does it.
 
 ## Draft runs
 

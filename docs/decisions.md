@@ -21,6 +21,7 @@ Design decisions behind Probelauf core v0.1, and why. How things work is describ
 - **Three independent axes.** Every run records the benchmark, the agent config (name and hash) and the environment version. `compare` requires the same benchmark and reports which of the other two changed.
 - **The environment version covers only the code that runs.** Scenario, config and benchmark changes are separate axes, and tests and docs don't change behaviour, so none of them count as environment changes. In the invoicing example that's `src/` and `pyproject.toml`.
 - **Immutable releases, pinned by hash.** A manifest lists `(id, version, sha256)` per scenario. Content changed without a version bump, or a bump without a new release, is an error. `released_against_environment` is informational and never enforced.
+- **A version bump retires the old release.** Only the current version of each scenario is kept, so older benchmarks that pin it stop loading. A bumped scenario replaces an outdated standard, and results aren't comparable across benchmarks anyway, so archiving old versions would add complexity without saving a run. Git history keeps the old files.
 - **Drafts don't block releases.** `load_benchmark` ignores scenario files that aren't in the release, including broken ones. Broken files are named only if a released scenario is missing.
 
 ## Running and grading
