@@ -2,7 +2,7 @@ import re
 from pathlib import Path
 
 import pytest
-from typer.testing import CliRunner
+from typer.testing import CliRunner, Result
 
 from probelauf.cli import app
 from probelauf.config import ConfigError
@@ -38,7 +38,7 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return tmp_path
 
 
-def _cli(*args: str):
+def _cli(*args: str) -> Result:
     return runner.invoke(app, list(args))
 
 

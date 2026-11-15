@@ -19,14 +19,14 @@ CUSTOMER = {"id": "C-1", "name": "Mark Weber"}
 
 
 def test_seed_rejects_unknown_table(conn: sqlite3.Connection) -> None:
-    with pytest.raises(db.SeedError, match="unknown table.*payments"):
+    with pytest.raises(db.SeedError, match=r"unknown table.*payments"):
         db.seed(conn, {"customers": [CUSTOMER], "payments": [{"id": "P-1"}]})
     assert conn.execute("SELECT COUNT(*) FROM customers").fetchone()[0] == 0
 
 
 def test_seed_rejects_unknown_column_before_inserting(conn: sqlite3.Connection) -> None:
     invoice = {"id": "INV-1", "customer": "C-1", "date": "2026-07-01", "status": "open"}
-    with pytest.raises(db.SeedError, match="invoices: customer$"):
+    with pytest.raises(db.SeedError, match=r"invoices: customer$"):
         db.seed(conn, {"customers": [CUSTOMER], "invoices": [invoice]})
     assert conn.execute("SELECT COUNT(*) FROM customers").fetchone()[0] == 0
 

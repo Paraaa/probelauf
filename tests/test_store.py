@@ -139,7 +139,7 @@ def test_unreleased_and_broken_scenarios_are_ignored(project: Project) -> None:
 def test_missing_scenario_mentions_broken_files(project: Project) -> None:
     release(project, "v1", env_version="a")
     (project.scenarios_dir / "second.yaml").write_text("id: second-scenario\nversion: [")
-    with pytest.raises(StoreError, match="'second-scenario' not found; unreadable.*second.yaml"):
+    with pytest.raises(StoreError, match=r"'second-scenario' not found; unreadable.*second\.yaml"):
         load_benchmark(project, "v1")
 
 
@@ -194,9 +194,14 @@ def test_run_written_with_run_writer_is_readable(project: Project) -> None:
 
 def test_ctrl_c_marks_the_run_interrupted_and_keeps_results(project: Project) -> None:
     writer = RunWriter(project, DRAFT, CONFIG, environment_version="e", k=1)
-    with pytest.raises(KeyboardInterrupt), writer:
-        writer.write(_result())
-        raise KeyboardInterrupt
+
+    def interrupted_run() -> None:
+        with writer:
+            writer.write(_result())
+            raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        interrupted_run()
 
     run = load_run(project, writer.run_id)
     assert run.info.interrupted and not run.info.complete
@@ -212,7 +217,7 @@ def test_closed_writer_rejects_results(project: Project) -> None:
 
 
 def test_latest_run_picks_the_newest_complete_match(project: Project) -> None:
-    def make(config: str, benchmark: str, *, close: bool = True, interrupted: bool = False):
+    def make(config: str, benchmark: str, *, close: bool = True, interrupted: bool = False) -> str:
         writer = RunWriter(
             project,
             benchmark,

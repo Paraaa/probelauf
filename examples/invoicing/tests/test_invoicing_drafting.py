@@ -9,7 +9,7 @@ import pytest
 import yaml
 from dotenv import find_dotenv, load_dotenv
 
-from probelauf import JsonCompleter, Scenario, load_scenario, load_traces, select_cut
+from probelauf import JsonCompleter, Scenario, Trace, load_scenario, load_traces, select_cut
 from probelauf.config import load_project
 from probelauf.drafting import draft_traces
 
@@ -19,7 +19,7 @@ EXPECTED: dict[str, dict[str, Any]] = yaml.safe_load(
 )
 
 
-def _traces():
+def _traces() -> list[Trace]:
     return load_traces(load_project(EXAMPLE_DIR).make_trace_source()).traces
 
 

@@ -12,6 +12,7 @@ from invoicing_example.agent import (
     MAX_STEPS_REACHED,
     AgentConfig,
     AgentConfigError,
+    Step,
     load_config,
     run_agent,
 )
@@ -19,7 +20,9 @@ from invoicing_example.agent import (
 CONFIG = AgentConfig(model="stub-model", system_prompt="You are a test agent.")
 
 
-def _run(stub: StubOpenAI, server: RunningServer, max_steps: int = 5, config: AgentConfig = CONFIG):
+def _run(
+    stub: StubOpenAI, server: RunningServer, max_steps: int = 5, config: AgentConfig = CONFIG
+) -> tuple[str, list[Step]]:
     client: AsyncOpenAI = stub  # type: ignore[assignment]
     return run_agent(config, "question", server.url, max_steps, client=client)
 
@@ -222,11 +225,11 @@ def test_config_errors(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.delenv("AGENT_MODEL", raising=False)
     with pytest.raises(AgentConfigError, match="no model"):
         AgentConfig.from_dict({"system_prompt": "x"})
-    with pytest.raises(AgentConfigError, match="unknown config key.*promt"):
+    with pytest.raises(AgentConfigError, match=r"unknown config key.*promt"):
         AgentConfig.from_dict({"model": "m", "system_prompt": "x", "promt": "y"})
     with pytest.raises(AgentConfigError, match="temperature"):
         AgentConfig.from_dict({"model": "m", "system_prompt": "x", "temperature": "hot"})
     bad = tmp_path / "bad.yaml"
     bad.write_text("- a list\n")
-    with pytest.raises(AgentConfigError, match="bad.yaml: expected a mapping"):
+    with pytest.raises(AgentConfigError, match=r"bad\.yaml: expected a mapping"):
         load_config(bad)

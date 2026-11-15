@@ -156,7 +156,9 @@ def test_load_project_errors(tmp_path: Path, toml: str, match: str) -> None:
 
 
 def test_load_project_missing(tmp_path: Path) -> None:
-    with pytest.raises(ConfigError, match="no .probelauf/probelauf.toml found .* or its parents"):
+    with pytest.raises(
+        ConfigError, match=r"no \.probelauf/probelauf\.toml found .* or its parents"
+    ):
         load_project(tmp_path)
 
 

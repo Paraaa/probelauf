@@ -120,7 +120,7 @@ def test_send_exception_yields_harness_error(project: Project) -> None:
 
 def test_snapshot_and_grading_errors(project: Project) -> None:
     class BrokenSnapshotEnv(FakeEnvironment):
-        def snapshot(self):
+        def snapshot(self) -> Snapshot:
             raise OSError("db locked")
 
     def bad_grader(*args: Any) -> list[Check]:

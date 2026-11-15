@@ -9,7 +9,7 @@ from typer.testing import CliRunner
 import probelauf.cli as cli
 from probelauf import load_scenario
 from probelauf.config import ConfigError, Project, load_project
-from probelauf.drafting import draft_traces
+from probelauf.drafting import DraftRunSummary, draft_traces
 from probelauf.review import (
     REJECTED_FILE,
     ReviewError,
@@ -84,7 +84,9 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Project:
     return load_project(tmp_path)
 
 
-def _draft(project: Project, replies: list[Any], **kwargs: Any):
+def _draft(
+    project: Project, replies: list[Any], **kwargs: Any
+) -> tuple[DraftRunSummary, FakeDraftModel, list[str]]:
     lines: list[str] = []
     model = FakeDraftModel(replies)
     extractor = FakeExtractor({"open": ["INV-1"], "all_paid": False})
@@ -106,7 +108,7 @@ def test_draft_writes_drafts_with_review_files(project: Project) -> None:
     assert summary.traces_read == 4
     assert (summary.skipped_no_consent, summary.skipped_no_feedback) == (1, 1)
     assert summary.drafted == ["open-since-august-001", "open-since-august-002"]
-    assert summary.validation == {d: "pass" for d in summary.drafted}
+    assert summary.validation == dict.fromkeys(summary.drafted, "pass")
     assert summary.attempts == 2 and not summary.failed
     assert lines == [
         "drafting 2 trace(s), up to 2 attempt(s) each",

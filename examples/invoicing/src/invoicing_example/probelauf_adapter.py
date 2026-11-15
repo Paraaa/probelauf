@@ -129,8 +129,15 @@ class InvoicingEnvironment:
         self._port = _free_port()
         log = (self._tmp_dir / "server.log").open("wb")
         self._proc = subprocess.Popen(
-            [sys.executable, "-m", "invoicing_example.server"]
-            + ["--db", str(self.db_path), "--port", str(self._port)],
+            [
+                sys.executable,
+                "-m",
+                "invoicing_example.server",
+                "--db",
+                str(self.db_path),
+                "--port",
+                str(self._port),
+            ],
             stdout=log,
             stderr=subprocess.STDOUT,
         )

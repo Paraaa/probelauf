@@ -346,6 +346,8 @@ class FakeDraftModel:
 
 
 def make_drafting_environment() -> FakeDraftingEnvironment:
-    """Return a new :class:`FakeDraftingEnvironment`. Referenced as
-    ``fakes:make_drafting_environment``."""
+    """Return a new :class:`FakeDraftingEnvironment`.
+
+    Referenced as ``fakes:make_drafting_environment``.
+    """
     return FakeDraftingEnvironment()

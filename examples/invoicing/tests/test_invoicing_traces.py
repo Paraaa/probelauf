@@ -29,5 +29,5 @@ def test_project_loads_the_chat_logs_as_traces() -> None:
 
 def test_invalid_chat_log_names_the_file(tmp_path: Path) -> None:
     (tmp_path / "bad.json").write_text(json.dumps({"conversation": "x"}))
-    with pytest.raises(TraceError, match="bad.json: not a chat log"):
+    with pytest.raises(TraceError, match=r"bad\.json: not a chat log"):
         list(ChatLogSource(tmp_path).traces())

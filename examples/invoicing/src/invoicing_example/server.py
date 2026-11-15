@@ -169,7 +169,7 @@ def _parse_date(value: str, field: str) -> str:
 
 
 def _escape_like(text: str) -> str:
-    """Escape ``%``, ``_`` and ``\\`` for a ``LIKE ... ESCAPE '\\'`` pattern."""
+    r"""Escape ``%``, ``_`` and ``\`` for a ``LIKE ... ESCAPE '\'`` pattern."""
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 

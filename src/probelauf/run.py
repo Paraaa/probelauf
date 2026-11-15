@@ -203,7 +203,9 @@ def run_attempt(
         opening_message=scenario.user.opening_message,
     )
 
-    def finish(status: Status, checks: list[Check] | None = None, error: str | None = None):
+    def finish(
+        status: Status, checks: list[Check] | None = None, error: str | None = None
+    ) -> tuple[Result, Transcript]:
         result = Result(
             scenario_id=scenario.id,
             scenario_version=scenario.version,

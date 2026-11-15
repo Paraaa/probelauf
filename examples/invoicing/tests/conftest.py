@@ -1,5 +1,7 @@
-"""Fixtures for the invoicing tests: a real server subprocess, a seeded database and an
-OpenAI stub."""
+"""Fixtures for the invoicing tests.
+
+A real server subprocess, a seeded database and an OpenAI stub.
+"""
 
 import asyncio
 import json

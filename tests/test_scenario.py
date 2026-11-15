@@ -118,7 +118,7 @@ def test_absent_predicate_accepted() -> None:
 def test_invalid_id_rejected(bad_id: str) -> None:
     data = _raw()
     data["id"] = bad_id
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"\bid\b"):
         Scenario.model_validate(data)
 
 
@@ -141,7 +141,7 @@ def test_duplicate_ids_rejected(tmp_path: Path) -> None:
 def test_invalid_yaml_names_file(tmp_path: Path) -> None:
     path = tmp_path / "broken.yaml"
     path.write_text("id: [unclosed\n")
-    with pytest.raises(ScenarioError, match="broken.yaml"):
+    with pytest.raises(ScenarioError, match=r"broken\.yaml"):
         load_scenario(path)
 
 

@@ -440,6 +440,7 @@ class RunWriter:
         return self.info
 
     def __enter__(self) -> Self:
+        """Return the writer; it closes when the ``with`` block ends."""
         return self
 
     def __exit__(
@@ -448,6 +449,7 @@ class RunWriter:
         exc: BaseException | None,
         tb: TracebackType | None,
     ) -> None:
+        """Close the run, as interrupted if the block ended with :exc:`KeyboardInterrupt`."""
         self.close(interrupted=exc_type is not None and issubclass(exc_type, KeyboardInterrupt))
 
     def _write_info(self) -> None:

@@ -40,7 +40,22 @@ line-length = 100
 extend-exclude = ["*.md"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B"]
+select = ["E", "F", "I", "UP", "B", "ANN", "D", "RUF", "SIM", "C4", "PERF", "PT"]
+# ANN401: Any is allowed where data is open JSON; pyright checks the rest.
+# PT018: `assert a and b` in one line is fine in tests.
+# RUF012: flags list defaults of pydantic fields, which pydantic copies per instance; ruff
+# doesn't see that our models derive from pydantic through probelauf._model.Model.
+# PERF401: loops that append several lines in a fixed order read better than extend().
+ignore = ["ANN401", "PERF401", "PT018", "RUF012"]
+# En dash and multiplication sign are deliberate in CLI output.
+allowed-confusables = ["–", "×"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+# Test functions and modules need no docstrings when their names say what they test.
+"**/test_*.py" = ["D100", "D103"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["probelauf", "invoicing_example"]
