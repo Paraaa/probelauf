@@ -82,7 +82,9 @@ class MyAgent:
                                        max_tool_calls=max_steps, **self.config)
         return AgentTurn(
             reply=reply,
-            tool_calls=[ToolCall(s.name, s.args, s.result, s.error) for s in steps],
+            tool_calls=[
+                ToolCall(name=s.name, args=s.args, result=s.result, error=s.error) for s in steps
+            ],
         )
 
 

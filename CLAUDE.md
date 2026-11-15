@@ -39,6 +39,7 @@ uv sync                         # install core, examples and dev tools
 uv run pytest                   # all offline tests (core + examples); e2e is deselected by default
 uv run pytest -m e2e -s         # end-to-end tests against the real model from .env
 uv run ruff check . && uv run ruff format --check .
+uv run pyright                  # strict mode over src, examples and tests
 
 # inside a project (e.g. cd examples/invoicing)
 uv run probelauf validate [--env]           # --env: re-run history tool calls against the fixtures
@@ -58,16 +59,17 @@ Model settings go in `.env` (gitignored, template in `.env.example`): agent, fac
 
 ## Stack
 
-Python ≥ 3.13, uv workspace, pydantic v2, Typer, PyYAML, pytest, ruff (line length 100). The examples use the official `mcp` SDK **2.x** (`mcp.server.mcpserver.MCPServer`, `mcp.Client`; FastMCP no longer exists) with SQLite over streamable HTTP. The example agent uses the OpenAI Chat Completions API with a configurable `base_url`.
+Python ≥ 3.13, uv workspace, pydantic v2, Typer, PyYAML, pytest, ruff (line length 100), pyright (strict). The examples use the official `mcp` SDK **2.x** (`mcp.server.mcpserver.MCPServer`, `mcp.Client`; FastMCP no longer exists) with SQLite over streamable HTTP. The example agent uses the OpenAI Chat Completions API with a configurable `base_url`.
 
 ## Coding guidelines
 
 - The core is synchronous and sequential. Examples may be async internally but expose sync entry points.
 - Keep modules flat and small. Add new public names to `src/probelauf/__init__.py` and `__all__`.
-- Full type hints on everything public, with built-in generics (`list[str]`, `X | None`).
+- Full type hints everywhere, with built-in generics (`list[str]`, `X | None`). pyright runs in strict mode on `src`, `examples` and `tests`, and must pass, like ruff and pytest. Use `cast` or a `# pyright: ignore[rule]` only where the data really is unknown, e.g. right after parsing YAML or JSON.
 - No `from __future__ import annotations`. Import annotated types directly; on an import cycle, restructure or quote the single annotation (`"Scenario"`).
 - Validate external input (YAML, TOML, fixtures, CLI args) at the boundary. Each module raises one specific error type (`ScenarioError`, `ConfigError`, ...) whose message names the offending file, field or value.
-- Data as frozen dataclasses or pydantic models with `extra="forbid"`. Private helpers start with `_`.
+- Data models derive from `probelauf._model.Model` (pydantic, `extra="forbid"`, frozen); a model that must be mutable says why. Plain frozen dataclasses are fine for results that are never parsed. Private helpers start with `_`.
+- Give structured data a model instead of passing `dict[str, Any]` around. Open JSON (fixture rows, tool arguments and results) uses the aliases `Row`, `Fixtures`, `Snapshot` and `ToolArgs` at the public API, and `pydantic.JsonValue` in code that walks it.
 - No hidden global state; pass paths, connections and configs explicitly.
 
 ### Docstrings

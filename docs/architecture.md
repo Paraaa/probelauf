@@ -8,8 +8,10 @@ Everything lives in `src/probelauf/`, one flat module per concern. The public AP
 
 | Module | Role |
 |---|---|
+| `_model.py` | The private base of every pydantic model: unknown fields rejected, frozen |
+| `toolcall.py` | `ToolCall`, the one shape of a tool call everywhere |
 | `scenario.py` | The scenario model, loading YAML, the content hash |
-| `adapters.py` | The two protocols you implement, plus `McpServer`, `ToolCall`, `AgentTurn`, `Snapshot` |
+| `adapters.py` | The two protocols you implement, plus `McpServer`, `AgentTurn`, `Snapshot` |
 | `config.py` | Finding and loading `.probelauf/probelauf.toml`, adapter factories, agent configs |
 | `run.py` | The runner: setup, then reset → send → snapshot → grade per repeat, then teardown |
 | `grade.py` | The hard checks and the snapshot diff |

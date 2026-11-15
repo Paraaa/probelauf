@@ -8,6 +8,11 @@ Design decisions behind Probelauf core v0.1, and why. How things work is describ
 - **Synchronous and sequential.** The core runs one attempt at a time on one environment instance. Parallel runs would need one environment per worker.
 - **Flat modules.** `src/probelauf/` has one module per concern, with the public API re-exported from `probelauf`. Built with Typer, pydantic, pytest and ruff.
 - **Files only.** Scenarios and configs are YAML, benchmark manifests and run results are JSON. There's no database or server.
+- **Typed package, checked strictly.** Probelauf ships `py.typed`, and pyright runs in strict mode on `src`, `examples` and `tests`. Strict everywhere, not only in the core, so that tests and examples show how the typed API is meant to be used.
+- **One model base.** Every pydantic model derives from `probelauf._model.Model`: unknown fields are rejected and instances are frozen. Nothing needed to be mutable. The base is private, so it isn't API to keep stable.
+- **One `ToolCall` everywhere.** The agent's turn, the scenario history, traces and transcripts all use the same `ToolCall` model in its own module (`toolcall.py`, to avoid an import cycle between `adapters` and `scenario`). It replaced a dataclass and two identical models, `HistoryToolCall` and `TraceToolCall`. Content hashes stayed the same; a test pins one.
+- **Models for structure, aliases for open JSON.** Records with a known shape are models (`Rejection`, `ChatMessage`), not dicts. Fixture rows, tool arguments and results are open JSON: the public API names them with aliases over `Any` (`Row`, `Fixtures`, `Snapshot`, `ToolArgs`), because `pydantic.JsonValue` there would reject implementers' more precise types (`dict` is invariant). Internally, code that walks JSON uses `JsonValue`.
+- **ruff rules.** On top of the defaults: annotations, docstrings (Google), ruff's own rules, simplifications, comprehensions, performance and pytest style. Ignored on purpose: `ANN401` (`Any` at open JSON boundaries), `PERF401` (loops that append in a fixed order read better), `PT018` (`assert a and b` is fine in tests) and `RUF012` (a false positive on pydantic field defaults).
 
 ## Project and versioning
 

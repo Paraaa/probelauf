@@ -218,22 +218,16 @@ The files in `.probelauf/` stay the source of truth: the UI reads them and write
 
 Probelauf should be a correct, typed Python package by the standards, so it is safe to depend on.
 
-State today (2026-11-11), from `pyproject.toml` and `src/`:
+**Done on 2026-11-15** (see [decisions.md](decisions.md#architecture)): `py.typed`; pyright in strict mode over `src`, `examples` and `tests`; ruff with `ANN`, `D` (Google), `RUF`, `SIM`, `C4`, `PERF` and `PT`; one shared pydantic base (`probelauf._model.Model`, frozen, `extra="forbid"`); one `ToolCall` model instead of four shapes; models instead of dicts for rejections, chat messages and review front matter; aliases (`Row`, `Fixtures`, `ToolArgs`) and `pydantic.JsonValue` instead of bare `Any`.
 
-- `src/` layout, PEP 621 metadata, `uv_build` backend, `__version__` read from the installed metadata: good.
-- **No `py.typed` marker** (PEP 561). Type checkers in projects that install Probelauf ignore its type hints. One empty file fixes it.
-- **No type checker** in the dev tools or CI. The hints are written but never checked. Add pyright or mypy in strict mode for `src/`, and run it with ruff.
-- **ruff rules are narrow** (`E`, `F`, `I`, `UP`, `B`). Candidates: `ANN` (missing annotations), `D` with the Google convention (docstrings, as CLAUDE.md requires), `RUF`, `SIM`, `PT`.
-- **Pydantic is used unevenly.** Four modules each define their own private `_Model` base, some with `frozen=True` (`scenario`, `store`, `trace`) and some without (`config`, `draft`). One shared base with `extra="forbid", frozen=True`, and a stated exception where a model must be mutable.
-- **Project metadata is minimal:** no `authors`, `classifiers`, `keywords` or `[project.urls]`. Needed before a PyPI release.
-- **About 120 uses of `Any`** in `src/`. Many are justified (fixture rows, tool arguments are JSON), but a `JsonValue` alias or pydantic's `JsonValue` would say what is actually allowed.
+Left for a release:
 
-Further points for a release:
-
-- **Public API is stable and checked:** a test that `__all__` matches what is documented, and that every public name has a docstring.
+- **Project metadata:** `authors`, `classifiers`, `keywords` and `[project.urls]`. Needed before a PyPI release.
+- **Public API is stable and checked:** a test that `__all__` matches what is documented, and that every public name has a docstring. Some public names aren't exported yet (e.g. `Fact`).
 - **Optional dependencies as extras** where a feature isn't needed by everyone, for example `probelauf[ui]` for the web UI (14). `openai` stays a core dependency, since grading uses it for fact extraction.
 - **Release pipeline:** build wheel and sdist, check them with `twine check`, install the wheel into a clean environment and run the CLI, publish with PyPI trusted publishing.
 - **Supported versions:** test against every Python version from the minimum upwards.
+- **CI:** none yet; the checks run locally (`ruff`, `pyright`, `pytest`).
 
 ## 16. Prior work and comparison
 
@@ -375,7 +369,7 @@ All of the above is a candidate for v1, except optimization (2), which waits for
 
 Suggested order:
 
-1. **Usable by others:** package quality and typing (15), `init` (4), report formats (7), tokens and cost (6), Claude Code skills for integration (12).
+1. **Usable by others:** package quality and typing (15, typing done; release items left), `init` (4), report formats (7), tokens and cost (6), Claude Code skills for integration (12).
 2. **Trustworthy benchmark:** benchmark quality (8) with floor agents, flaky detection and benchmark mutation testing, coverage (9).
 3. **Policies and guards (10)**, together with the `medical-advisory` example (5).
 4. **More scenarios:** B12 with request mutations, adversarial mutators and grouping by `template_id` (1), and scenarios built in code from the environment (18).

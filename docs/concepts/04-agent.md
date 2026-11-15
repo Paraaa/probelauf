@@ -31,13 +31,14 @@ class AgentTurn:
     reply: str                    # the final text reply
     tool_calls: list[ToolCall]    # every tool call, in order
 
-@dataclass
-class ToolCall:
+class ToolCall(BaseModel):         # frozen; build it with keyword arguments
     name: str                     # tool name
-    args: dict[str, Any]          # arguments the agent sent
+    args: dict[str, Any] = {}     # arguments the agent sent
     result: Any = None            # JSON-serializable result
     error: str | None = None      # error message, if the call failed
 ```
+
+The same `ToolCall` appears in the scenario history, in traces and in stored transcripts.
 
 `AgentTurn.steps` is `len(tool_calls)`. Probelauf counts steps as tool calls, so the count doesn't depend on how your agent is built inside.
 
