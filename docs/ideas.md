@@ -343,6 +343,32 @@ A first draft exists: [docs/paper/probelauf.pdf](paper/probelauf.pdf) (source: `
 
 **Track along the way:** whenever a v1 feature produces numbers that would belong in a paper (audit results, kill rates, drafting acceptance rates), note them with date, model and benchmark version, as in the invoicing README.
 
+## 18. Building scenarios in code, from the environment
+
+Write scenarios as Python instead of YAML: build a `Scenario` in code and write it with `dump_scenario`, so the YAML is an output, not something you type. The environment does the work that's error-prone by hand:
+
+- **Fixtures from the system:** take a snapshot of a seeded or staging environment and keep only the rows that matter (a filter by table and id, plus their foreign keys).
+- **History by execution:** script the earlier turns as tool calls against the environment (`call_tool`), and record the results as `user.history` tool calls. They agree with the fixtures by construction, so `check_history_calls` can't fail.
+- **Expected outcome by execution:** reference calls run through `compute_ground_truth`, as in drafting.
+- **Many scenarios from one template:** a loop over customers, dates or edge cases, the same way variants (1) are generated.
+
+A small builder API could tie this together, for example:
+
+```python
+s = (
+    ScenarioBuilder(env, id="ambiguous-customer-followup-calls-001", clock="2026-10-14T09:30:00Z")
+    .fixtures_from(snapshot, customers=["C-1182", "C-1307"])
+    .user("Please send Mark a payment reminder for his open invoice.")
+    .assistant("Which Mark do you mean?", calls=[("find_customers", {"name": "Mark"})])
+    .ask("Mark Weber.")
+    .reference_calls([("send_reminder", {"invoice_id": "INV-1043"})])
+    .build()
+)
+write_scenario(project, s)  # dump_scenario + validate
+```
+
+Open points: whether generated scenarios are committed as YAML (reviewable, released like any other) or generated at load time (not reviewable, hashes depend on code). Committed YAML fits the rest of Probelauf better. And which parts belong in the core versus the `DraftingEnvironment` that already has `call_tool` and `describe`.
+
 ## Scope of v1
 
 All of the above is a candidate for v1, except optimization (2), which waits for splits (B25).
@@ -352,7 +378,7 @@ Suggested order:
 1. **Usable by others:** package quality and typing (15), `init` (4), report formats (7), tokens and cost (6), Claude Code skills for integration (12).
 2. **Trustworthy benchmark:** benchmark quality (8) with floor agents, flaky detection and benchmark mutation testing, coverage (9).
 3. **Policies and guards (10)**, together with the `medical-advisory` example (5).
-4. **More scenarios:** B12 with request mutations, adversarial mutators and grouping by `template_id` (1).
+4. **More scenarios:** B12 with request mutations, adversarial mutators and grouping by `template_id` (1), and scenarios built in code from the environment (18).
 5. **Maintenance:** benchmark migration (2), also the model-free CI check for every push.
 6. **Documentation site (13)** and **web UI (14)**, starting with draft review.
 7. **Ready-made trace sources (11).**
