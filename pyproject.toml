@@ -19,8 +19,10 @@ probelauf = "probelauf.cli:app"
 [dependency-groups]
 dev = [
     "invoicing-example",
+    "pyright>=1.1.414",
     "pytest>=8.0",
     "ruff>=0.6",
+    "types-pyyaml>=6.0.12.20261113",
 ]
 
 [tool.uv.sources]
@@ -42,6 +44,13 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["probelauf", "invoicing_example"]
+
+[tool.pyright]
+include = ["src"]
+typeCheckingMode = "strict"
+pythonVersion = "3.13"
+venvPath = "."
+venv = ".venv"
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "examples/invoicing/tests"]
