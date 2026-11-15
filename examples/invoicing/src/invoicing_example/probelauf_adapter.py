@@ -333,8 +333,8 @@ class InvoicingAgent:
             mcp_servers (list[McpServer]): Endpoints from
                 :meth:`InvoicingEnvironment.mcp_servers`. Only the first is used.
             max_steps (int): Maximum number of tool calls.
-            history (list[HistoryMessage]): Earlier messages, passed to the agent as
-                ``{"role", "content"}`` dicts.
+            history (list[HistoryMessage]): Earlier messages, passed to the agent as dicts
+                with ``role``, ``content`` and ``tool_calls``.
 
         Returns:
             AgentTurn: The reply and every step as a :class:`~probelauf.ToolCall`.
@@ -349,7 +349,7 @@ class InvoicingAgent:
             message,
             mcp_servers[0].url,
             max_steps,
-            history=[{"role": m.role, "content": m.content} for m in history],
+            history=[m.model_dump(mode="json") for m in history],
             client=self._client,
         )
         return AgentTurn(

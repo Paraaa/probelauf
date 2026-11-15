@@ -22,6 +22,7 @@ from probelauf import (
     Environment,
     Scenario,
     Snapshot,
+    check_history_calls,
     load_scenario,
 )
 from probelauf.config import load_agent_config, load_project
@@ -213,6 +214,21 @@ def test_call_tool_runs_against_the_seeded_state(env: InvoicingEnvironment) -> N
     assert missing.result is None and "C-404 not found" in missing.error
     assert paid.result["status"] == "paid"
     assert env.snapshot()["invoices"][0]["paid_at"] == "2026-10-14T09:30:00Z"
+
+
+CALLS_FILE = EXAMPLE_DIR / ".probelauf" / "scenarios" / "ambiguous-customer-followup-calls-001.yaml"
+
+
+def test_history_calls_of_the_followup_scenario_match_its_fixtures(
+    env: InvoicingEnvironment,
+) -> None:
+    scenario = load_scenario(CALLS_FILE)
+    assert check_history_calls(env, scenario) == []
+
+    data = scenario.model_dump(mode="json")
+    data["fixtures"]["customers"].append({"id": "C-1400", "name": "Marko Petrovic"})
+    problems = check_history_calls(env, Scenario.model_validate(data))
+    assert len(problems) == 1 and "C-1400" in problems[0]
 
 
 # --- agent -----------------------------------------------------------------------------

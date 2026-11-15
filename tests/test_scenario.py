@@ -261,3 +261,25 @@ def test_dump_scenario_round_trips(tmp_path: Path) -> None:
     path.write_text(text)
     assert load_scenario(path) == original
     assert content_hash(load_scenario(path)) == content_hash(original)
+
+
+def test_history_tool_calls_load_and_keep_the_hash_when_empty(tmp_path: Path) -> None:
+    raw = _raw()
+    raw["user"]["history"] = HISTORY
+    plain = load_scenario(_write(tmp_path, raw))
+    raw["user"]["history"] = [HISTORY[0], {**HISTORY[1], "tool_calls": []}]
+    assert content_hash(Scenario.model_validate(raw)) == content_hash(plain)
+
+    call = {"name": "find_customers", "args": {"name": "Mark"}, "result": [{"id": "C-1"}]}
+    raw["user"]["history"] = [HISTORY[0], {**HISTORY[1], "tool_calls": [call]}]
+    s = Scenario.model_validate(raw)
+    assert s.user.history[1].tool_calls[0].name == "find_customers"
+    assert s.user.history[1].tool_calls[0].result == [{"id": "C-1"}]
+    assert content_hash(s) != content_hash(plain)
+
+
+def test_tool_calls_on_a_user_message_are_rejected(tmp_path: Path) -> None:
+    raw = _raw()
+    raw["user"]["history"] = [{**HISTORY[0], "tool_calls": [{"name": "x"}]}, HISTORY[1]]
+    with pytest.raises(ScenarioError, match="tool_calls are only allowed on assistant messages"):
+        load_scenario(_write(tmp_path, raw))

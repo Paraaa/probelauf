@@ -91,3 +91,37 @@ def test_rows_are_mapped_to_the_best_matching_table() -> None:
         "invoices": [OPEN],
         "customers": [{"id": "C-3", "name": "Jo", "email": "jo@x"}],
     }
+
+
+def test_history_keeps_the_tool_calls_of_earlier_turns() -> None:
+    scaffold = build_scaffold(TRACE, 4, DESCRIPTION)
+    calls = scaffold.history[1].tool_calls
+    assert [(c.name, c.args, c.result) for c in calls] == [
+        ("mark_invoice_paid", {"invoice_id": "INV-1"}, PAID)
+    ]
+    assert scaffold.history[0].tool_calls == []
+
+
+def test_tool_calls_of_an_empty_assistant_turn_go_to_the_next_reply() -> None:
+    lookup = _call("get_invoices", [OPEN], customer_id="C-1")
+    trace = parse_trace(
+        {
+            "id": "t-2",
+            "timestamp": "2026-10-14T09:30:00+00:00",
+            "consent": True,
+            "turns": [
+                {"role": "user", "content": "Anything open?"},
+                {"role": "assistant", "content": "", "tool_calls": [lookup]},
+                {"role": "assistant", "content": "INV-1 is open."},
+                {"role": "user", "content": "Mark it paid."},
+                {"role": "assistant", "content": "Done."},
+            ],
+        },
+        "test",
+    )
+    scaffold = build_scaffold(trace, 4, DESCRIPTION)
+    assert [(m.role, m.content) for m in scaffold.history] == [
+        ("user", "Anything open?"),
+        ("assistant", "INV-1 is open."),
+    ]
+    assert [c.name for c in scaffold.history[1].tool_calls] == ["get_invoices"]

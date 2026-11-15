@@ -10,8 +10,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from probelauf.adapters import EnvironmentDescription
-from probelauf.scenario import HistoryMessage
-from probelauf.trace import Trace, TraceToolCall
+from probelauf.scenario import HistoryMessage, HistoryToolCall
+from probelauf.trace import Trace, TraceToolCall, TraceTurn
 
 MIN_MATCHING_FIELDS = 2
 """A result object needs at least this many fields that are columns of a table."""
@@ -32,8 +32,8 @@ class Scaffold:
         trace_id (str): The source trace.
         cut_turn (int): Index of the assistant turn under test.
         clock (str): The trace's start time, ISO 8601 with ``Z``.
-        history (list[HistoryMessage]): Text of the turns before the message under test,
-            consecutive messages of one role merged.
+        history (list[HistoryMessage]): The turns before the message under test, with the
+            agent's tool calls; consecutive messages of one role merged.
         opening_message (str): The user message(s) right before the turn under test.
         fixtures (dict[str, list[dict[str, Any]]]): Rows found in the tool results up to
             the cut, by table; the last version of a row wins.
@@ -80,9 +80,9 @@ def build_scaffold(trace: Trace, cut_turn: int, description: EnvironmentDescript
     if not asked:
         raise ScaffoldError(f"no user message before turn {cut_turn} of trace {trace.id}")
 
-    history = _merge([(t.role, t.content) for t in turns[:start]])
-    if history and history[-1][0] == "user":
-        asked = [history.pop()[1], *asked]
+    history = _merge(turns[:start])
+    if history and history[-1].role == "user":
+        asked = [history.pop().content, *asked]
 
     writes = {t.name for t in description.tools if t.read_only is False}
     calls = [c for t in turns[:cut_turn] if t.role == "assistant" for c in t.tool_calls]
@@ -95,7 +95,7 @@ def build_scaffold(trace: Trace, cut_turn: int, description: EnvironmentDescript
         trace_id=trace.id,
         cut_turn=cut_turn,
         clock=trace.timestamp.isoformat().replace("+00:00", "Z"),
-        history=[HistoryMessage(role=r, content=c) for r, c in history],  # type: ignore[arg-type]
+        history=history,
         opening_message="\n\n".join(asked),
         fixtures=fixtures_from_calls(calls, description.tables),
         tested_calls=list(turns[cut_turn].tool_calls),
@@ -159,14 +159,30 @@ def _table_for(obj: dict[str, Any], tables: dict[str, list[str]]) -> str | None:
     return best_table
 
 
-def _merge(messages: list[tuple[str, str]]) -> list[tuple[str, str]]:
-    """Drop empty messages and merge consecutive messages of the same role."""
-    merged: list[tuple[str, str]] = []
-    for role, content in messages:
-        if not content.strip():
+def _merge(turns: list[TraceTurn]) -> list[HistoryMessage]:
+    """Merge consecutive turns of one role, dropping empty ones.
+
+    The tool calls of an empty assistant turn go to the next assistant text of the same
+    run; without one, they are dropped with the turn.
+    """
+    merged: list[HistoryMessage] = []
+    pending: list[HistoryToolCall] = []
+    for turn in turns:
+        calls = [HistoryToolCall(**c.model_dump()) for c in turn.tool_calls]
+        if not turn.content.strip():
+            pending = [*pending, *calls] if turn.role == "assistant" else []
             continue
-        if merged and merged[-1][0] == role:
-            merged[-1] = (role, merged[-1][1] + "\n\n" + content)
+        if turn.role == "user":
+            pending = []
+        calls, pending = [*pending, *calls], []
+        if merged and merged[-1].role == turn.role:
+            last = merged[-1]
+            merged[-1] = last.model_copy(
+                update={
+                    "content": last.content + "\n\n" + turn.content,
+                    "tool_calls": [*last.tool_calls, *calls],
+                }
+            )
         else:
-            merged.append((role, content))
+            merged.append(HistoryMessage(role=turn.role, content=turn.content, tool_calls=calls))
     return merged

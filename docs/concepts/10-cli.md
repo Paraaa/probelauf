@@ -16,7 +16,7 @@ Global options go before the command: `probelauf --debug run -c baseline`.
 
 | Command | Does |
 |---|---|
-| `validate` | Checks scenarios, configs, adapter factories, the policy config and benchmarks, and warns about drafts that don't load. Exit `1` on any error. |
+| `validate [--env]` | Checks scenarios, configs, adapter factories, the policy config and benchmarks, and warns about drafts that don't load. With `--env` it also starts the environment and re-runs the tool calls in each scenario's history against its fixtures (needs a [`DraftingEnvironment`](12-drafting.md)). Exit `1` on any error. |
 | `release NAME` | Freezes the current scenarios as benchmark `NAME`, recording the environment version. |
 | `run -c CONFIG [-b BENCHMARK] [-k N] [--only GLOB]` | Runs the scenarios and prints one line per attempt, then a summary. Without `-b` it's a draft run. |
 | `runs [-c CONFIG] [-b BENCHMARK]` | Lists runs, oldest first: id, config, benchmark, environment, k, success rate. |

@@ -102,16 +102,37 @@ user:
     - role: user
       content: Please send Mark a payment reminder for his open invoice.
     - role: assistant
+      tool_calls:                         # optional: what the agent did before replying
+        - name: find_customers
+          args: { name: Mark }
+          result:
+            - { id: C-1182, name: Mark Weber }
+            - { id: C-1307, name: Markus Weberling }
       content: I found two customers named Mark, Mark Weber and Markus Weberling. Which one?
   opening_message: Mark Weber.
   goal: A reminder goes to Mark Weber, and to nobody else
 ```
 
-- The history is **text only**, without tool calls. The agent looks up again what it needs, so the history doesn't depend on tool names or on how the earlier agent was built. Leave room for that in `max_steps`.
 - The **fixtures hold the world at this point**. If an earlier turn changed something, such as marking an invoice paid, the fixtures already contain the change.
 - The history starts with a user message, alternates, and ends with an assistant message.
 
-This checks whether an agent continues a conversation correctly. It doesn't check whether the agent would have got there itself: each earlier turn needs its own scenario for that.
+### Tool calls in the history
+
+An assistant message can carry the **tool calls** the agent made before it, each with `name`, `args` and `result` (or `error`), in order. The agent gets them as its own earlier calls, so the turn under test sees the same context as in production: here, it already knows both customers and their ids.
+
+They're optional. Without them, the agent only sees what was said and has to look up again whatever it needs; leave room for that in `max_steps`.
+
+Tool results are a second copy of the world, so they must agree with the fixtures. If the fixtures held a third Mark, the agent would have seen him in `find_customers`. `probelauf validate --env` starts the environment and re-runs the calls against each scenario's fixtures:
+
+- A call must return what was recorded. Lists may come back in any order, and the actual result may have extra fields.
+- A recorded error must still be an error, and a success still a success.
+- Calls before a writing call aren't compared: they saw the state before that write, while the fixtures hold the state after it. Writing calls themselves aren't re-run either.
+
+Drafting runs the same check on every draft (see [Drafting from traces](12-drafting.md)).
+
+### What this tests
+
+Whether an agent continues a conversation correctly from a given point. It doesn't check whether the agent would have got to that point itself: each earlier turn needs its own scenario for that.
 
 ## Origin
 
@@ -128,25 +149,9 @@ origin:
 
 Grading never looks at `origin`; a scenario passes or fails the same with or without it. `reference_calls` is what the drafting pipeline runs against the fixtures to compute and check the expected outcome. Changing `origin` changes the content hash, so it needs a version bump like any other change.
 
-## Distractors
-
-A **distractor** is a fixture record that's there to catch a sloppy agent. In the anatomy example, ORD-12 is also unshipped, but it's from the week *before*. An agent that skips the date filter reports it, and fails `answer_facts`.
-
-Without distractors, most scenarios pass by accident. Good distractors sit where an agent is most likely to go wrong:
-
-- a record just outside a filter: a date window, a status
-- a second customer with a similar name ("Jane Doe" and "Janet Doerr")
-- a second record of the same customer that must *not* be touched
-- records that must not be counted: cancelled, refunded, archived
-
 ## Writing good scenarios
 
-- **Derive the expected outcome from the data and your policy**, never from what the agent happened to do. Write `expected` before you run it.
-- **Keep the path loose.** Forbid harmful tools and cap the steps, but don't require one exact sequence of tool calls. There's usually more than one correct way.
-- **One situation per scenario.** When one fails, the id alone should tell you what went wrong.
-- **Small fixtures.** Only the records that matter, plus the distractors.
-- **Name facts so they can be read from a reply:** `unshipped`, `all_shipped`, `refund_total_eur`. A separate model reads the facts out of the reply without knowing the expected values, so the names are all it has to go on.
-- **Cover the unhappy paths:** unknown entity, ambiguous name, already done, not allowed, out of scope.
+ORD-12 in the anatomy example is a **distractor**: a record that's there to catch a sloppy agent. How to place distractors, and what else makes a scenario catch real mistakes, is on its own page: [Writing good scenarios](13-writing-scenarios.md).
 
 ## In the code
 

@@ -272,3 +272,63 @@ def test_show_prints_the_history(project: Path) -> None:
     assert detail.exit_code == 0, detail.output
     assert "  user:  Did Mark pay?   (history)\n  agent: Which Mark?   (history)\n" in detail.output
     assert "  user:  Did Mark Weber pay" in detail.output
+
+
+def test_show_prints_the_tool_calls_in_the_history(project: Path) -> None:
+    history = (
+        "user:\n  history:\n"
+        '    - { role: user, content: "Did Mark pay?" }\n'
+        "    - role: assistant\n"
+        '      content: "Which Mark?"\n'
+        "      tool_calls:\n"
+        "        - { name: find_customers, args: { name: Mark }, result: [{ id: C-1 }] }\n"
+    )
+    scenario = project / ".probelauf" / "scenarios" / "a.yaml"
+    scenario.write_text(NO_FACTS.replace("user:\n", history, 1))
+
+    run_id = _run_id(_cli("run", "-c", "baseline", "-k", "1").output)
+    detail = _cli("show", run_id, SCENARIO_ID)
+
+    assert detail.exit_code == 0, detail.output
+    assert (
+        '  tool:  find_customers({"name": "Mark"}) → [{"id": "C-1"}]   (history)\n'
+        "  agent: Which Mark?   (history)\n"
+    ) in detail.output
+
+
+def _history_scenario(project: Path, result: str) -> None:
+    history = (
+        "user:\n  history:\n"
+        '    - { role: user, content: "Did Mark pay?" }\n'
+        "    - role: assistant\n"
+        '      content: "Two are open."\n'
+        "      tool_calls:\n"
+        f"        - {{ name: get_invoices, args: {{ customer_id: C-1182 }}, result: {result} }}\n"
+    )
+    scenario = project / ".probelauf" / "scenarios" / "a.yaml"
+    scenario.write_text(NO_FACTS.replace("user:\n", history, 1))
+
+
+def test_validate_env_needs_a_drafting_environment(project: Path) -> None:
+    _history_scenario(project, "[]")
+    assert _cli("validate").exit_code == 0
+
+    result = _cli("validate", "--env")
+
+    assert result.exit_code == 1
+    assert "--env needs describe() and call_tool() (DraftingEnvironment)" in result.output
+
+
+def test_validate_env_reports_history_calls_the_fixtures_contradict(project: Path) -> None:
+    toml = project / ".probelauf" / "probelauf.toml"
+    toml.write_text(
+        toml.read_text().replace("fakes:make_environment", "fakes:make_drafting_environment")
+    )
+    _history_scenario(project, "[]")
+
+    result = _cli("validate", "--env")
+
+    assert result.exit_code == 1
+    assert re.search(
+        r"a\.yaml: history\[1\]\.tool_calls\[0\] get_invoices\(.*\) recorded \[\]", result.output
+    )

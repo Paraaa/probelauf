@@ -117,7 +117,7 @@ policy_config = "baseline"
 
 ### Scenarios
 
-`scenarios/` also holds two follow-up scenarios that test the second turn of a conversation (`ambiguous-customer-followup-001`, `payment-check-narrowed-001`); they were added after `v1` and aren't in it.
+`scenarios/` also holds follow-up scenarios that test the second turn of a conversation (`ambiguous-customer-followup-001`, `payment-check-narrowed-001`); they were added after `v1` and aren't in it. `ambiguous-customer-followup-calls-001` is the same situation with the `find_customers` call in the history, as in production; it isn't in any benchmark yet.
 
 Benchmark `v1` ([`.probelauf/benchmarks/v1.json`](.probelauf/benchmarks/v1.json)) contains ten scenarios, all with the clock frozen at `2026-10-14T09:30:00Z`:
 

@@ -18,6 +18,7 @@ import typer
 from dotenv import find_dotenv, load_dotenv
 
 from probelauf import __version__
+from probelauf.adapters import DraftingEnvironment
 from probelauf.compare import compare, gate, metrics
 from probelauf.config import (
     PROJECT_DIR,
@@ -35,7 +36,7 @@ from probelauf.llm import JsonCompleter, LlmError
 from probelauf.report import format_report
 from probelauf.review import ReviewError, approve, list_drafts, reject
 from probelauf.run import RunError, run
-from probelauf.scenario import ScenarioError, load_scenario
+from probelauf.scenario import Scenario, ScenarioError, load_scenario
 from probelauf.store import (
     Result,
     Run,
@@ -49,6 +50,7 @@ from probelauf.store import (
     release,
 )
 from probelauf.trace import TraceError
+from probelauf.truth import check_history_calls
 
 app = typer.Typer(
     help="Trial runs for your agents before they meet real users.", no_args_is_help=True
@@ -138,13 +140,24 @@ def _rate(value: float | None) -> str:
 
 @app.command()
 @_handle_errors()
-def validate(ctx: typer.Context) -> None:
+def validate(
+    ctx: typer.Context,
+    env: Annotated[
+        bool,
+        typer.Option(
+            "--env",
+            help="Also start the environment and re-run the tool calls in each scenario's "
+            "history against its fixtures.",
+        ),
+    ] = False,
+) -> None:
     """Check scenarios, agent configs, adapter factories and benchmarks."""
     project = _project(ctx)
     errors: list[str] = []
     warnings: list[str] = []
 
     ids: dict[str, Path] = {}
+    loaded: list[tuple[Path, Scenario]] = []
     files = sorted([*project.scenarios_dir.glob("*.yaml"), *project.scenarios_dir.glob("*.yml")])
     for path in files:
         try:
@@ -157,6 +170,7 @@ def validate(ctx: typer.Context) -> None:
                 f"{path}: duplicate scenario id {scenario.id!r} (also in {ids[scenario.id]})"
             )
         ids[scenario.id] = path
+        loaded.append((path, scenario))
 
     configs = sorted(
         {p.stem for ext in ("yaml", "yml") for p in project.configs_dir.glob(f"*.{ext}")}
@@ -192,6 +206,9 @@ def validate(ctx: typer.Context) -> None:
         except StoreError as e:
             warnings.append(f"{e} (it can no longer be run)")
 
+    if env:
+        errors += _check_histories(project, loaded)
+
     for line in errors:
         typer.echo(f"error    {line}", err=True)
     for line in warnings:
@@ -202,6 +219,34 @@ def validate(ctx: typer.Context) -> None:
     )
     if errors:
         raise typer.Exit(1)
+
+
+def _check_histories(project: Project, scenarios: list[tuple[Path, Scenario]]) -> list[str]:
+    """Run :func:`~probelauf.truth.check_history_calls` for scenarios with history calls."""
+    with_calls = [(p, s) for p, s in scenarios if any(m.tool_calls for m in s.user.history)]
+    if not with_calls:
+        return []
+    environment = project.make_environment()
+    if not isinstance(environment, DraftingEnvironment):
+        return [
+            f"--env needs describe() and call_tool() (DraftingEnvironment), but "
+            f"{project.environment_factory} returned {type(environment).__name__}"
+        ]
+    try:
+        environment.setup()
+    except Exception as e:
+        raise RunError(f"environment setup failed: {type(e).__name__}: {e}") from e
+    errors: list[str] = []
+    try:
+        for path, scenario in with_calls:
+            try:
+                problems = check_history_calls(environment, scenario)
+            except Exception as e:
+                problems = [f"history can't be checked: {type(e).__name__}: {e}"]
+            errors += [f"{path}: {line}" for line in problems]
+    finally:
+        environment.teardown()
+    return errors
 
 
 @app.command("release")
@@ -429,6 +474,9 @@ def _show_attempt(project: Project, run_id: str, result: Result) -> None:
         return
     typer.echo("")
     for message in transcript.history:
+        for call in message.tool_calls:
+            outcome = f"error: {call.error}" if call.error else _short(call.result)
+            typer.echo(f"  tool:  {call.name}({_short(call.args)}) → {outcome}   (history)")
         label = "user: " if message.role == "user" else "agent:"
         typer.echo(f"  {label} {message.content}   (history)")
     typer.echo(f"  user:  {transcript.opening_message}")

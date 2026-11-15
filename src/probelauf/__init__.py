@@ -51,6 +51,7 @@ from probelauf.review import (
 from probelauf.scenario import (
     Expected,
     HistoryMessage,
+    HistoryToolCall,
     Origin,
     ReferenceCall,
     Scenario,
@@ -96,7 +97,13 @@ from probelauf.trace import (
     load_traces,
     parse_trace,
 )
-from probelauf.truth import GroundTruth, GroundTruthError, compute_ground_truth, state_predicates
+from probelauf.truth import (
+    GroundTruth,
+    GroundTruthError,
+    check_history_calls,
+    compute_ground_truth,
+    state_predicates,
+)
 
 __version__ = _version("probelauf")
 
@@ -112,6 +119,7 @@ __all__ = [
     "ToolSpec",
     "Expected",
     "HistoryMessage",
+    "HistoryToolCall",
     "Origin",
     "ReferenceCall",
     "Scenario",
@@ -166,6 +174,7 @@ __all__ = [
     "select_cut",
     "GroundTruth",
     "GroundTruthError",
+    "check_history_calls",
     "compute_ground_truth",
     "state_predicates",
     "Archetype",

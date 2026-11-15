@@ -14,7 +14,7 @@ Work breakdown for turning production traces into reviewed scenarios. The core c
 
 **Why not replay the recorded calls.** A trace only contains the tool results the agent actually got. If it used the wrong date window, the invoices it should have seen are missing. Fixtures built from those results and checked by replaying the same calls only prove the fixtures are consistent, not that the expectation is right.
 
-**Multi-turn as single steps.** A multi-turn trace becomes one scenario per cut: the conversation up to turn n−1 is given as `user.history` (text only), and turn n is under test. The fixtures hold the world state at the cut, including mutations made earlier in the conversation. The agent re-fetches what it needs, so history survives tool renames and doesn't depend on the old agent's message format. Trade-off: this tests whether an agent continues a conversation correctly, not whether it gets there by itself; compounding errors across turns need a user simulator (deferred).
+**Multi-turn as single steps.** A multi-turn trace becomes one scenario per cut: the conversation up to turn n−1 is given as `user.history`, and turn n is under test. The fixtures hold the world state at the cut, including mutations made earlier in the conversation. B01 kept the history text only; B28 added the tool calls, so the turn under test sees the same context as in production. Trade-off: this tests whether an agent continues a conversation correctly, not whether it gets there by itself; compounding errors across turns need a user simulator (deferred).
 
 **Policy.** The expected behaviour comes from a reference config named in `probelauf.toml` (`[draft] policy_config = "baseline"`), never from the config under test. Otherwise a config that drops "ask when ambiguous" would draft scenarios that expect it not to ask.
 
@@ -75,7 +75,7 @@ origin:
 |---|---|---|
 | 1 Core: foundations | B01–B04 | Conversation history, provenance, traces, test set · **done** |
 | 2 Core: drafting | B05–B10 | `probelauf draft`: trace → validated draft → reviewed scenario · **done** |
-| 3 Next | B11–B14 | Prod-ready (anonymizer), more scenarios per trace, sampling, stronger validation |
+| 3 Next | B11–B14, B28 | Prod-ready (anonymizer), more scenarios per trace, sampling, stronger validation, tool calls in history (B28 **done**) |
 | 4 Later | B15–B27 | Labeling, clustering, dedup, tool graph, splits, user simulator |
 
 ```
@@ -217,6 +217,20 @@ Required before real production traces go to an external drafter model.
 
 **Done when:** every draft carries a classification with evidence.
 **Depends on:** B09
+
+### B28 Tool calls in history · M
+The turn under test sees the same context as in production: what was said, and the tool calls and results behind it.
+
+- `HistoryMessage.tool_calls`: list of `{name, args, result, error}`, the same shape as `TraceToolCall`; assistant messages only, made before that message's text; default empty
+- Optional, so existing scenarios run unchanged and their content hashes stay the same (defaults are excluded from the hash)
+- `AgentUnderTest.send` passes the tool calls on; the invoicing agent turns them into its provider's format (assistant `tool_calls`, then `tool` messages, then the reply text)
+- The scaffold (B07) copies the tool calls of the turns before the cut from the trace
+- Consistency: each read-only call in the history is run against the seeded fixtures (`DraftingEnvironment.call_tool`) and its result compared with the recorded one. Mismatches fail draft validation (B09) and are reported by `probelauf validate --env` for hand-written scenarios. Calls that change state aren't re-run: the fixtures already hold their effect.
+- `probelauf show`, reports and `review.md` display the tool calls in the history
+- `max_steps` and all checks still apply to the turn under test only
+
+**Done when:** the "which Mark?" scenario carries the `find_customer` call and its result in the history and passes against baseline; a scenario whose history result contradicts the fixtures is rejected with a message naming the call.
+**Depends on:** B01, B07, B08
 
 ---
 

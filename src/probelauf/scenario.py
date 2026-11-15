@@ -25,16 +25,41 @@ class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
+class HistoryToolCall(_Model):
+    """One tool call the agent made in an earlier turn, with what it got back.
+
+    Attributes:
+        name (str): Tool name.
+        args (dict[str, Any]): Arguments as sent.
+        result (Any): The tool's result, ``None`` on error.
+        error (str | None): Error message if the call failed.
+    """
+
+    name: str = Field(min_length=1)
+    args: dict[str, Any] = {}
+    result: Any = None
+    error: str | None = None
+
+
 class HistoryMessage(_Model):
-    """One earlier message of the conversation, text only.
+    """One earlier message of the conversation.
 
     Attributes:
         role (Literal["user", "assistant"]): Who wrote it.
         content (str): The message text.
+        tool_calls (list[HistoryToolCall]): Tool calls the agent made before this message,
+            in order. Assistant messages only.
     """
 
     role: Literal["user", "assistant"]
     content: str = Field(min_length=1)
+    tool_calls: list[HistoryToolCall] = []
+
+    @model_validator(mode="after")
+    def _tool_calls_only_for_assistant(self) -> Self:
+        if self.tool_calls and self.role != "assistant":
+            raise ValueError("tool_calls are only allowed on assistant messages")
+        return self
 
 
 class UserSpec(_Model):
@@ -42,8 +67,9 @@ class UserSpec(_Model):
 
     Attributes:
         history (list[HistoryMessage]): The conversation before the turn under test. It
-            starts with a user message, alternates and ends with an assistant message. Tool
-            calls aren't part of it; the fixtures hold the world state at this point.
+            starts with a user message, alternates and ends with an assistant message.
+            Assistant messages may carry the tool calls behind them. The fixtures hold the
+            world state at this point.
         opening_message (str): The message under test, sent to the agent via
             :meth:`~probelauf.adapters.AgentUnderTest.send`.
         goal (str): What the user wants to achieve. Documentation for scenario authors only.

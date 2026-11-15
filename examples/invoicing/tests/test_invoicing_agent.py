@@ -63,6 +63,47 @@ def test_history_goes_between_system_prompt_and_message(server: RunningServer) -
     ]
 
 
+def test_history_tool_calls_become_calls_and_tool_results(server: RunningServer) -> None:
+    stub = StubOpenAI(lambda i, _: completion("Reminder sent."))
+    client: AsyncOpenAI = stub  # type: ignore[assignment]
+    found = [{"id": "C-1", "name": "Mark Weber"}]
+    history = [
+        {"role": "user", "content": "Remind Mark."},
+        {
+            "role": "assistant",
+            "content": "Which Mark?",
+            "tool_calls": [
+                {"name": "find_customers", "args": {"name": "Mark"}, "result": found},
+                {"name": "get_customer", "args": {"customer_id": "C-9"}, "error": "not found"},
+            ],
+        },
+    ]
+
+    run_agent(CONFIG, "Weber", server.url, 5, history=history, client=client)
+
+    messages = stub.requests[0]["messages"]
+    assert messages[1] == {"role": "user", "content": "Remind Mark."}
+    calls = messages[2]["tool_calls"]
+    assert messages[2]["role"] == "assistant" and messages[2]["content"] is None
+    assert [(c["id"], c["function"]["name"]) for c in calls] == [
+        ("history_1_0", "find_customers"),
+        ("history_1_1", "get_customer"),
+    ]
+    assert json.loads(calls[0]["function"]["arguments"]) == {"name": "Mark"}
+    assert messages[3] == {
+        "role": "tool",
+        "tool_call_id": "history_1_0",
+        "content": json.dumps(found, ensure_ascii=False),
+    }
+    assert messages[4] == {
+        "role": "tool",
+        "tool_call_id": "history_1_1",
+        "content": "Error: not found",
+    }
+    assert messages[5] == {"role": "assistant", "content": "Which Mark?"}
+    assert messages[6] == {"role": "user", "content": "Weber"}
+
+
 def test_stops_at_max_steps_and_asks_for_a_final_answer(server: RunningServer) -> None:
     def respond(i: int, request: dict[str, Any]) -> ChatCompletion:
         if request.get("tool_choice") == "none":

@@ -1,10 +1,16 @@
+from dataclasses import replace
 from typing import Any
 
 import pytest
 from fakes import FakeDraftingEnvironment
 
 from probelauf import DraftingEnvironment, Scenario, StatePredicate
-from probelauf.truth import GroundTruthError, compute_ground_truth, state_predicates
+from probelauf.truth import (
+    GroundTruthError,
+    check_history_calls,
+    compute_ground_truth,
+    state_predicates,
+)
 
 FIXTURES = {
     "customers": [{"id": "C-1", "name": "Mark Weber"}],
@@ -149,3 +155,82 @@ def test_numbers_count_as_checked_only_if_a_result_has_that_value(env) -> None:
     # "0" and "1" occur as digits in "C-1" and the dates, but no result value equals them
     assert truth.checked_facts == ["customer"]
     assert truth.unchecked_facts == ["count", "amount"]
+
+
+# --- tool calls in the history ---------------------------------------------------------
+
+SEEN = [
+    {"id": "INV-1", "customer_id": "C-1", "date": "2026-08-28", "status": "open"},
+    {"id": "INV-2", "customer_id": "C-1", "date": "2026-07-10", "status": "open"},
+]
+
+
+def _with_history(*calls: dict[str, Any], **fixtures) -> Scenario:
+    draft = _draft({"answer_facts": {"unpaid": ["INV-1"]}}, [GET], **fixtures)
+    history = [
+        {"role": "user", "content": "Did Mark pay?"},
+        {"role": "assistant", "content": "Two invoices are open.", "tool_calls": list(calls)},
+    ]
+    data = draft.model_dump(mode="json")
+    data["user"]["history"] = history
+    return Scenario.model_validate(data)
+
+
+def _seen(result: Any = None, error: str | None = None) -> dict[str, Any]:
+    return {**GET, "result": SEEN if result is None and error is None else result, "error": error}
+
+
+def test_history_calls_that_match_the_fixtures_pass(env) -> None:
+    # order and extra keys in the actual result don't matter
+    reordered = [{"id": r["id"], "status": r["status"]} for r in reversed(SEEN)]
+    assert check_history_calls(env, _with_history(_seen(), _seen(reordered))) == []
+    assert compute_ground_truth(env, _with_history(_seen())).checked_facts == ["unpaid"]
+
+
+def test_history_call_contradicted_by_the_fixtures_is_reported(env) -> None:
+    extra = {"id": "INV-3", "customer_id": "C-1", "date": "2026-09-01", "status": "open"}
+    scenario = _with_history(_seen(), invoices=[*FIXTURES["invoices"], extra])
+
+    problems = check_history_calls(env, scenario)
+
+    assert len(problems) == 1
+    assert problems[0].startswith('history[1].tool_calls[0] get_invoices({"customer_id": "C-1"})')
+    assert "INV-3" in problems[0]
+    with pytest.raises(GroundTruthError, match="contradict what the agent already saw"):
+        compute_ground_truth(env, scenario)
+
+
+def test_history_errors_must_still_be_errors(env) -> None:
+    failed = {**GET, "args": {"customer_id": "C-9"}, "error": "customer C-9 not found"}
+    assert check_history_calls(env, _with_history(failed)) == []
+    unknown = {**GET, "args": {"customer_id": "C-9"}, "result": []}
+    assert (
+        "now returns error 'customer C-9 not found'"
+        in (check_history_calls(env, _with_history(unknown))[0])
+    )
+    lost = {**GET, "error": "timeout"}
+    assert "recorded error 'timeout'" in check_history_calls(env, _with_history(lost))[0]
+
+
+def test_reads_before_a_write_saw_an_older_state_and_are_skipped(env) -> None:
+    before = _seen([{**SEEN[0], "status": "open"}, SEEN[1]])
+    paid = {"name": "mark_invoice_paid", "args": {"invoice_id": "INV-1"}, "result": {}}
+    after = _seen([{**SEEN[0], "status": "paid"}, SEEN[1]])
+    fixtures = [{**FIXTURES["invoices"][0], "status": "paid"}, FIXTURES["invoices"][1]]
+
+    assert check_history_calls(env, _with_history(before, paid, after, invoices=fixtures)) == []
+    assert check_history_calls(env, _with_history(before, paid, before, invoices=fixtures)) != []
+    assert "mark_invoice_paid" not in env.tool_calls
+
+
+def test_writes_of_unknown_kind_are_detected_by_the_state_change(env) -> None:
+    describe = env.describe
+    env.describe = lambda: replace(  # type: ignore[method-assign]
+        describe(), tools=[replace(t, read_only=None) for t in describe().tools]
+    )
+    stale = _seen([{"id": "INV-1", "status": "open"}, SEEN[1]])
+    paid = {"name": "mark_invoice_paid", "args": {"invoice_id": "INV-2"}, "result": {}}
+
+    assert check_history_calls(env, _with_history(stale, paid)) == []
+    assert check_history_calls(env, _with_history(paid, stale)) == []
+    assert check_history_calls(env, _with_history(paid, _seen([]))) != []

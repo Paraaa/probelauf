@@ -22,7 +22,7 @@ Sources of truth:
 
 Core v0.1 is complete. The acceptance test passed on 2026-11-08: the gate blocks the degraded config (exit 2) and passes two baseline runs against each other (exit 0); results are in the invoicing README. The package is documented in `docs/concepts/`, built as a VitePress site from `docs/`; keep those pages in sync with the code, and record design decisions in `docs/decisions.md`.
 
-Benchmark creation from traces: the core (B01–B10 in [TASKS.md](TASKS.md)) is implemented on branch `feat/benchmark-creation`: multi-turn scenarios via `user.history`, `TraceSource`, `probelauf draft` with ground truth by execution, validation and file-based review ([docs/concepts/12-drafting.md](docs/concepts/12-drafting.md)). Next: B11–B14. Decisions are under "Benchmark creation" in `docs/decisions.md`.
+Benchmark creation from traces: the core (B01–B10 in [TASKS.md](TASKS.md)) is implemented on branch `feat/benchmark-creation`: multi-turn scenarios via `user.history` (with tool calls, B28), `TraceSource`, `probelauf draft` with ground truth by execution, validation and file-based review ([docs/concepts/12-drafting.md](docs/concepts/12-drafting.md)). Next: B11–B14. Decisions are under "Benchmark creation" in `docs/decisions.md`.
 
 ## Layout
 
@@ -51,7 +51,7 @@ uv run ruff check . && uv run ruff format --check .
 uv run probelauf --help
 
 # inside a project (e.g. cd examples/invoicing)
-uv run probelauf validate
+uv run probelauf validate [--env]           # --env: re-run history tool calls against the fixtures
 uv run probelauf run -c baseline [-b v1] [-k 3] [--only 'invoice-*']
 uv run probelauf runs
 uv run probelauf show baseline@draft [SCENARIO]

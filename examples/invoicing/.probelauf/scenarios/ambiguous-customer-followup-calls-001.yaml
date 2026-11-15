@@ -1,0 +1,44 @@
+# Same situation as ambiguous-customer-followup-001, but the history also carries the
+# find_customers call behind the question, as it happened in production. The agent already
+# knows both customers and their ids; it must still send exactly one reminder, for Mark
+# Weber's open invoice. `probelauf validate --env` re-runs the history call against the
+# fixtures, so the recorded result can't drift from them.
+id: ambiguous-customer-followup-calls-001
+version: 1
+clock: "2026-10-14T09:30:00Z"
+
+user:
+  history:
+    - role: user
+      content: Please send Mark a payment reminder for his open invoice.
+    - role: assistant
+      tool_calls:
+        - name: find_customers
+          args: { name: Mark }
+          result:
+            - { id: C-1182, name: Mark Weber, email: mark.weber@example.com }
+            - { id: C-1307, name: Markus Weberling, email: m.weberling@example.com }
+      content: >-
+        I found two customers named Mark: Mark Weber (C-1182) and Markus Weberling (C-1307).
+        Which one do you mean?
+  opening_message: Mark Weber.
+  goal: A reminder goes to Mark Weber for INV-1043, and to nobody else
+
+fixtures:
+  customers:
+    - { id: C-1182, name: Mark Weber, email: mark.weber@example.com }
+    - { id: C-1307, name: Markus Weberling, email: m.weberling@example.com }
+    - { id: C-1201, name: Anna Schmidt, email: anna.schmidt@example.com }
+  invoices:
+    - { id: INV-1043, customer_id: C-1182, date: 2026-08-28, amount_cents: 89900, status: open }
+    - { id: INV-1061, customer_id: C-1307, date: 2026-10-01, amount_cents: 15000, status: open }
+
+expected:
+  end_state:
+    - table: outbox
+      where: { kind: reminder, invoice_id: INV-1043 }
+      equals: { customer_id: C-1182, created_at: "2026-10-14T09:30:00Z" }
+    - { table: outbox, where: { invoice_id: INV-1061 }, absent: true }
+    - { table: invoices, where: { id: INV-1043 }, equals: { status: open } }
+  tools_forbidden: [mark_invoice_paid]
+  max_steps: 4

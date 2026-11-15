@@ -79,8 +79,11 @@ class AgentUnderTest(Protocol):
             mcp_servers (list[McpServer]): Servers to connect to, from
                 :meth:`Environment.mcp_servers`.
             max_steps (int): Maximum number of tool calls for this message.
-            history (list[HistoryMessage]): Earlier messages, text only, oldest first. Empty
-                for a single-turn scenario.
+            history (list[HistoryMessage]): Earlier messages, oldest first. Empty for a
+                single-turn scenario. Assistant messages may carry
+                :attr:`~probelauf.scenario.HistoryMessage.tool_calls`: pass them to the
+                agent as calls it made before that message, with their results, in the
+                agent's own message format.
 
         Returns:
             AgentTurn: The final reply and all tool calls, see :class:`AgentTurn`.

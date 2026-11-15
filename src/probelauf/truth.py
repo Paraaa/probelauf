@@ -9,6 +9,8 @@ reference calls run against the freshly seeded environment:
 - **Facts** are checked, not computed: every expected string must appear in a call result.
   Booleans, and numbers that aren't a value in any result (totals, counts), are left for
   the reviewer.
+- **Tool calls in the history** must agree with the fixtures: see
+  :func:`check_history_calls`.
 
 Anything inconsistent raises :exc:`GroundTruthError`, whose message goes back to the drafter.
 """
@@ -64,9 +66,10 @@ def compute_ground_truth(
         GroundTruth: The completed scenario and the evidence, see :class:`GroundTruth`.
 
     Raises:
-        GroundTruthError: The fixtures can't be seeded, a reference call fails unexpectedly
-            or uses a forbidden tool, the step budget is too small, the expected state
-            contradicts the execution, or an expected fact isn't in any result.
+        GroundTruthError: The fixtures can't be seeded, a tool call in the history returns
+            something else on the fixtures, a reference call fails unexpectedly or uses a
+            forbidden tool, the step budget is too small, the expected state contradicts
+            the execution, or an expected fact isn't in any result.
     """
     expected = scenario.expected
     references = scenario.origin.reference_calls if scenario.origin else []
@@ -86,6 +89,14 @@ def compute_ground_truth(
         before = env.snapshot()
     except Exception as e:
         raise GroundTruthError(f"fixtures can't be seeded: {type(e).__name__}: {e}") from e
+    if any(m.tool_calls for m in scenario.user.history):
+        problems = check_history_calls(env, scenario)
+        if problems:
+            raise GroundTruthError(
+                "the fixtures contradict what the agent already saw in the history; they "
+                "must not change the results of the earlier tool calls: " + "; ".join(problems)
+            )
+        env.reset(scenario)
     calls: list[ToolCall] = []
     for i, ref in enumerate(references):
         call = env.call_tool(ref.name, dict(ref.args))
@@ -113,6 +124,83 @@ def compute_ground_truth(
         checked_facts=checked,
         unchecked_facts=unchecked,
     )
+
+
+def check_history_calls(env: DraftingEnvironment, scenario: Scenario) -> list[str]:
+    """Re-run the tool calls in a scenario's history against its fixtures.
+
+    The fixtures hold the world after the history, so a call only has to return what was
+    recorded if no writing call follows it: earlier calls saw the state before that write.
+    Writing calls are known from :meth:`~probelauf.adapters.DraftingEnvironment.describe`
+    or, for tools of unknown kind, from a state change; they aren't compared themselves.
+
+    A recorded result matches if the actual one contains it: lists match item by item in
+    any order, dicts on the recorded keys (extra keys are fine), and scalars by
+    :func:`~probelauf.grade.values_equal`. A recorded error matches any error.
+
+    Args:
+        env (DraftingEnvironment): Set up; it's reset to the scenario's fixtures here and
+            left in whatever state the calls produce.
+        scenario (Scenario): The scenario whose ``user.history`` is checked.
+
+    Returns:
+        list[str]: One line per mismatch, naming the call as
+        ``history[i].tool_calls[j]``. Empty if everything matches or there are no calls.
+    """
+    located = [
+        (f"history[{i}].tool_calls[{j}]", call)
+        for i, message in enumerate(scenario.user.history)
+        for j, call in enumerate(message.tool_calls)
+    ]
+    if not located:
+        return []
+    writes = {t.name for t in env.describe().tools if t.read_only is False}
+    last_write = max((n for n, (_, c) in enumerate(located) if c.name in writes), default=-1)
+
+    env.reset(scenario)
+    base = env.snapshot()
+    problems: list[str] = []
+    for where, recorded in located[last_write + 1 :]:
+        actual = env.call_tool(recorded.name, dict(recorded.args))
+        if diff_snapshots(base, env.snapshot()):
+            problems = []  # a write of unknown kind: the calls before it saw an older state
+            env.reset(scenario)
+            continue
+        label = f"{where} {recorded.name}({_fmt(recorded.args)})"
+        if recorded.error is not None or actual.error is not None:
+            if (recorded.error is None) != (actual.error is None):
+                was = f"error {recorded.error!r}" if recorded.error else _clip(recorded.result)
+                now = f"error {actual.error!r}" if actual.error else _clip(actual.result)
+                problems.append(f"{label} recorded {was}, but now returns {now}")
+        elif not _contains(actual.result, recorded.result):
+            problems.append(
+                f"{label} recorded {_clip(recorded.result)}, but now returns {_clip(actual.result)}"
+            )
+    return problems
+
+
+def _contains(actual: Any, recorded: Any) -> bool:
+    """Whether ``actual`` contains ``recorded``, as described in :func:`check_history_calls`."""
+    if isinstance(recorded, dict):
+        return isinstance(actual, dict) and all(
+            k in actual and _contains(actual[k], v) for k, v in recorded.items()
+        )
+    if isinstance(recorded, list):
+        if not isinstance(actual, list) or len(actual) != len(recorded):
+            return False
+        remaining = list(actual)
+        for item in recorded:
+            match = next((n for n, a in enumerate(remaining) if _contains(a, item)), None)
+            if match is None:
+                return False
+            remaining.pop(match)
+        return True
+    return values_equal(actual, recorded)
+
+
+def _clip(value: Any, limit: int = 300) -> str:
+    text = _fmt(value)
+    return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
 def _expected_state(

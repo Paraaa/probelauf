@@ -60,7 +60,7 @@ Most of a scenario follows mechanically from the trace. Probelauf builds this **
 | Part | Comes from |
 |---|---|
 | `clock` | the trace's start time |
-| `user.history` | the text of the turns before the message under test, consecutive messages of one role merged |
+| `user.history` | the turns before the message under test with the agent's tool calls, consecutive messages of one role merged |
 | `user.opening_message` | the user message(s) right before the turn under test |
 | `fixtures` | every object in the recorded tool results whose fields match a table's columns (from `describe()`); for a row seen several times, the last version wins, so changes from earlier turns are included. In the turn under test, only reads before its first writing call count |
 
@@ -70,7 +70,7 @@ The drafter model then adds only what needs judgment:
 |---|---|
 | `reference_calls` | the tool calls a correct agent makes, per policy |
 | `answer_facts` | the facts the reply must state, if any |
-| `extra_fixtures` | records the trace doesn't show: what the reference calls need, what the old agent never looked at (e.g. records hidden by a filter nobody asked for), and a distractor |
+| `extra_fixtures` | records the trace doesn't show: what the reference calls need, what the old agent never looked at (e.g. records hidden by a filter nobody asked for), and a distractor. They must not change what the tool calls in the history returned: before the reference calls run, those calls are re-run against the fixtures, and a mismatch goes back to the model as an error |
 | `guards` | for changes: records that must stay untouched |
 
 The prompt lists the dates relative requests usually mean ("3 months ago: 2026-07-14"), computed from the clock, so the model doesn't calculate dates itself. After the ground truth, code sets the rest: `tools_forbidden` is every writing tool (per the tools' read-only flag) the reference solution doesn't use, and `max_steps` is the number of reference calls plus 2.

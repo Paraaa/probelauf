@@ -138,7 +138,7 @@ def run_agent(
     server_url: str,
     max_steps: int,
     *,
-    history: list[dict[str, str]] | None = None,
+    history: list[dict[str, Any]] | None = None,
     client: AsyncOpenAI | None = None,
 ) -> tuple[str, list[Step]]:
     """Answer one user message, using the MCP server's tools.
@@ -152,9 +152,11 @@ def run_agent(
         message (str): The user's message.
         server_url (str): Streamable HTTP endpoint of the MCP server.
         max_steps (int): Maximum number of tool calls.
-        history (list[dict[str, str]] | None): Earlier messages of the conversation, each
-            with ``role`` (``user`` or ``assistant``) and ``content``, oldest first. They go
-            between the system prompt and ``message``.
+        history (list[dict[str, Any]] | None): Earlier messages of the conversation, each
+            with ``role`` (``user`` or ``assistant``) and ``content``, oldest first. An
+            assistant message may have ``tool_calls``: dicts with ``name``, ``args``,
+            ``result`` and ``error``, made before its text. They go between the system
+            prompt and ``message``, as tool calls and tool results the model made itself.
         client (AsyncOpenAI | None): OpenAI client. Defaults to one configured from
             ``OPENAI_BASE_URL`` and ``OPENAI_API_KEY``.
 
@@ -173,7 +175,7 @@ async def _run(
     message: str,
     server_url: str,
     max_steps: int,
-    history: list[dict[str, str]],
+    history: list[dict[str, Any]],
     client: AsyncOpenAI | None,
 ) -> tuple[str, list[Step]]:
     """Run :func:`_loop` in an MCP session, unwrapping the task groups the SDK raises.
@@ -207,14 +209,14 @@ async def _loop(
     config: AgentConfig,
     message: str,
     max_steps: int,
-    history: list[dict[str, str]],
+    history: list[dict[str, Any]],
     client: AsyncOpenAI,
     mcp: Client,
 ) -> tuple[str, list[Step]]:
     """The tool loop described in :func:`run_agent`."""
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": config.system_prompt},
-        *({"role": m["role"], "content": m["content"]} for m in history),
+        *_history_messages(history),
         {"role": "user", "content": message},
     ]
     steps: list[Step] = []
@@ -317,6 +319,38 @@ def _result_value(result: CallToolResult) -> Any:
 
 def _result_text(result: CallToolResult) -> str:
     return "\n".join(c.text for c in result.content if isinstance(c, TextContent))
+
+
+def _history_messages(history: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Chat messages for the history: earlier tool calls become calls and tool results."""
+    messages: list[dict[str, Any]] = []
+    for i, m in enumerate(history):
+        calls = m.get("tool_calls") or []
+        if calls:
+            ids = [f"history_{i}_{j}" for j in range(len(calls))]
+            messages.append(
+                {
+                    "role": "assistant",
+                    "content": None,
+                    "tool_calls": [
+                        {
+                            "id": call_id,
+                            "type": "function",
+                            "function": {
+                                "name": c["name"],
+                                "arguments": json.dumps(c.get("args") or {}, ensure_ascii=False),
+                            },
+                        }
+                        for call_id, c in zip(ids, calls, strict=True)
+                    ],
+                }
+            )
+            for call_id, c in zip(ids, calls, strict=True):
+                error = c.get("error")
+                content = f"Error: {error}" if error else _to_text(c.get("result"))
+                messages.append({"role": "tool", "tool_call_id": call_id, "content": content})
+        messages.append({"role": m["role"], "content": m["content"]})
+    return messages
 
 
 def _to_text(value: Any) -> str:

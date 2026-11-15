@@ -637,6 +637,8 @@ didn't ask for: the records such a filter excluded are probably missing from the
 Add them;
   3. one distractor where a careless agent would go wrong (a record just outside a date \
 window, a similar name).
+  Never add rows that the tool calls in the history would return: the agent already saw \
+those results, and the fixtures must not contradict them.
 - guards: for requests that change something, records that must stay as they are, as \
 {table, where, equals}. The state change itself is computed; don't describe it.
 - archetype, slug (short kebab-case name), goal (one sentence), reasoning (two to four \
