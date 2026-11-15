@@ -43,10 +43,11 @@ Global options go before the command: `probelauf --debug run -c baseline`.
 
 ## Workflows
 
-### Writing a scenario
+### Trying out a new scenario
+
+After writing `.probelauf/scenarios/my-scenario-001.yaml` (see [Writing scenarios](./13-writing-scenarios.md)), check that it loads and run it once:
 
 ```bash
-# 1. write .probelauf/scenarios/my-scenario-001.yaml
 uv run probelauf validate
 uv run probelauf run -c baseline --only my-scenario-001 -k 1
 uv run probelauf show baseline@draft my-scenario-001
