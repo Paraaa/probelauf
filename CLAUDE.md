@@ -106,7 +106,7 @@ def seed(conn: sqlite3.Connection, fixtures: dict[str, list[dict[str, Any]]]) ->
 
 ### Docs
 
-Plain Markdown that reads well on GitHub too. Link between pages with relative `.md` paths; new pages go into the sidebar in `docs/.vitepress/config.mts`.
+Markdown for VitePress; containers like `::: warning` are fine. Link between pages with relative `.md` paths; new pages go into the sidebar in `docs/.vitepress/config.mts`.
 
 ### Commits
 
