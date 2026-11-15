@@ -3,7 +3,7 @@
 import os
 import shutil
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 import yaml
@@ -34,7 +34,7 @@ def test_expectations_cover_exactly_the_traces_with_a_cut() -> None:
 
 def mismatches(scenario: Scenario, expectation: dict[str, Any]) -> list[str]:
     """What a drafted scenario gets wrong compared to ``traces/expected.yaml``."""
-    problems = []
+    problems: list[str] = []
     origin = scenario.origin
     if origin is None or origin.cut_turn != expectation["cut_turn"]:
         problems.append(f"cut_turn {origin and origin.cut_turn} != {expectation['cut_turn']}")
@@ -58,17 +58,19 @@ def mismatches(scenario: Scenario, expectation: dict[str, Any]) -> list[str]:
 
 
 def _covers(predicate: dict[str, Any], want: dict[str, Any]) -> bool:
+    equals: dict[str, Any] = predicate["equals"] or {}
+    wanted_equals: dict[str, Any] = want.get("equals", {})
     return (
         predicate["table"] == want["table"]
         and all(predicate["where"].get(k) == v for k, v in want["where"].items())
-        and all((predicate["equals"] or {}).get(k) == v for k, v in want.get("equals", {}).items())
+        and all(equals.get(k) == v for k, v in wanted_equals.items())
     )
 
 
 def _fact_values(facts: dict[str, Any]) -> set[Any]:
     values: set[Any] = set()
     for value in facts.values():
-        values.update(value if isinstance(value, list) else [value])
+        values.update(cast(list[Any], value) if isinstance(value, list) else [value])
     return values
 
 

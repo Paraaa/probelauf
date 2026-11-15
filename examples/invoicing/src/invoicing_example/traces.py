@@ -24,7 +24,7 @@ Chat log format::
 import json
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from probelauf import Trace, TraceError, parse_trace
 
@@ -64,13 +64,16 @@ class ChatLogSource:
         """
         for path in sorted(self.directory.glob("*.json")):
             try:
-                data = json.loads(path.read_text(encoding="utf-8"))
+                data: object = json.loads(path.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError) as e:
                 raise TraceError(f"{path}: {e}") from e
-            if isinstance(data, dict) and data.get("training_ok") is False:
+            if not isinstance(data, dict):
+                raise TraceError(f"{path}: not a chat log (expected a JSON object)")
+            chatlog = cast(dict[str, Any], data)
+            if chatlog.get("training_ok") is False:
                 continue
             try:
-                converted = to_trace_data(data)
+                converted = to_trace_data(chatlog)
             except (KeyError, TypeError) as e:
                 raise TraceError(f"{path}: not a chat log ({type(e).__name__}: {e})") from e
             yield parse_trace(converted, str(path))

@@ -7,7 +7,7 @@ Every tool call opens its own database connection, so a reset done by another pr
 import argparse
 import json
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
@@ -49,7 +49,7 @@ def build_server(db_path: str | Path) -> MCPServer:
     )
 
     @contextmanager
-    def connection() -> Iterator[sqlite3.Connection]:
+    def connection() -> Generator[sqlite3.Connection]:
         """Open a connection for one tool call and close it afterwards."""
         conn = db.connect(db_path)
         try:

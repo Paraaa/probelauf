@@ -1,16 +1,17 @@
 import json
 import sqlite3
+from typing import Any
 
-from conftest import RunningServer
+from conftest import RunningServer, result_text
 
 from invoicing_example import db
 
 
-def _ids(rows: list[dict]) -> list[str]:
+def _ids(rows: list[dict[str, Any]]) -> list[str]:
     return [r["id"] for r in rows]
 
 
-def _domain_state(conn: sqlite3.Connection) -> dict[str, list[dict]]:
+def _domain_state(conn: sqlite3.Connection) -> dict[str, list[dict[str, Any]]]:
     return {
         t: [dict(r) for r in conn.execute(f"SELECT * FROM {t} ORDER BY id")]
         for t in ("customers", "invoices")
@@ -25,11 +26,14 @@ def test_tools_and_annotations(server: RunningServer) -> None:
     read_only = {"get_current_date", "find_customers", "get_customer", "get_invoices"}
     destructive = {"mark_invoice_paid", "send_reminder"}
     assert set(tools) == read_only | destructive
+    annotations = {name: tool.annotations for name, tool in tools.items()}
     for name in read_only:
-        assert tools[name].annotations.read_only_hint is True
+        hints = annotations[name]
+        assert hints is not None and hints.read_only_hint is True
     for name in destructive:
-        assert tools[name].annotations.read_only_hint is False
-        assert tools[name].annotations.destructive_hint is True
+        hints = annotations[name]
+        assert hints is not None and hints.read_only_hint is False
+        assert hints.destructive_hint is True
     assert all(t.description for t in tools.values())
 
 
@@ -59,7 +63,7 @@ def test_get_customer(server: RunningServer) -> None:
     assert server.data("get_customer", customer_id="C-2")["name"] == "Anna Schmidt"
     result = server.call("get_customer", customer_id="C-404")
     assert result.is_error
-    assert "C-404 not found" in result.content[0].text
+    assert "C-404 not found" in result_text(result)
 
 
 def test_get_invoices_date_filter_is_inclusive(server: RunningServer) -> None:
@@ -105,7 +109,7 @@ def test_mark_invoice_paid_rejects_non_open(
     for invoice_id, status in [("INV-2", "paid"), ("INV-4", "cancelled")]:
         result = server.call("mark_invoice_paid", invoice_id=invoice_id)
         assert result.is_error
-        assert f"is {status}, not open" in result.content[0].text
+        assert f"is {status}, not open" in result_text(result)
     assert server.call("mark_invoice_paid", invoice_id="INV-404").is_error
     assert _domain_state(conn) == before
 

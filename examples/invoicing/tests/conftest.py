@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 from mcp import Client
-from mcp_types import CallToolResult, Tool
+from mcp_types import CallToolResult, TextContent, Tool
 from openai.types.chat import ChatCompletion
 
 from invoicing_example import db
@@ -169,6 +169,18 @@ def conn(server: RunningServer) -> Iterator[sqlite3.Connection]:
 
 
 # --- OpenAI stub ----------------------------------------------------------------------
+
+
+def result_text(result: CallToolResult) -> str:
+    """Return the text parts of a tool result, joined by newlines.
+
+    Args:
+        result (CallToolResult): From :meth:`RunningServer.call`.
+
+    Returns:
+        str: The text; empty if the result has no text content.
+    """
+    return "\n".join(c.text for c in result.content if isinstance(c, TextContent))
 
 
 def completion(content: str | None = None, *calls: tuple[str, Any]) -> ChatCompletion:

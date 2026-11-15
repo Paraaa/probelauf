@@ -1,6 +1,7 @@
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -51,7 +52,7 @@ def test_seed_stores_json_payloads(conn: sqlite3.Connection) -> None:
 def test_clear_empties_tables_unsets_clock_and_restarts_outbox_ids(
     conn: sqlite3.Connection,
 ) -> None:
-    row = {"kind": "reminder", "payload": {}, "created_at": "2026-01-01T00:00:00Z"}
+    row: dict[str, Any] = {"kind": "reminder", "payload": {}, "created_at": "2026-01-01T00:00:00Z"}
     db.seed(conn, {"customers": [CUSTOMER], "outbox": [row, row]})
     db.set_clock(conn, "2026-01-01T00:00:00Z")
 

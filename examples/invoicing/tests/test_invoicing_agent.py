@@ -124,7 +124,8 @@ def test_max_steps_counts_parallel_calls_and_skips_the_rest(server: RunningServe
     def respond(i: int, request: dict[str, Any]) -> ChatCompletion:
         if request.get("tool_choice") == "none":
             return completion(None)
-        return completion("Checking.", *[("get_current_date", {})] * 3)
+        call: tuple[str, Any] = ("get_current_date", {})
+        return completion("Checking.", *[call] * 3)
 
     stub = StubOpenAI(respond)
 
@@ -161,8 +162,8 @@ def test_tool_errors_are_passed_back_to_the_model(server: RunningServer) -> None
 
     assert reply == "Sorry, I couldn't find that customer."
     assert all(s.error and s.result is None for s in steps)
-    assert "C-404 not found" in steps[0].error
-    assert "not valid JSON" in steps[1].error
+    assert "C-404 not found" in (steps[0].error or "")
+    assert "not valid JSON" in (steps[1].error or "")
     tool_messages = [m for m in stub.requests[-1]["messages"] if m["role"] == "tool"]
     assert len(tool_messages) == 3
     assert all(m["content"].startswith("Error: ") for m in tool_messages)

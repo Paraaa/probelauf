@@ -212,7 +212,7 @@ def test_call_tool_runs_against_the_seeded_state(env: InvoicingEnvironment) -> N
     paid = env.call_tool("mark_invoice_paid", {"invoice_id": "INV-1"})
 
     assert found.result["name"] == "Mark Weber" and found.error is None
-    assert missing.result is None and "C-404 not found" in missing.error
+    assert missing.result is None and "C-404 not found" in (missing.error or "")
     assert paid.result["status"] == "paid"
     assert env.snapshot()["invoices"][0]["paid_at"] == "2026-10-14T09:30:00Z"
 
@@ -259,7 +259,7 @@ def test_agent_converts_steps_to_tool_calls(env: InvoicingEnvironment) -> None:
     ok, failed = turn.tool_calls
     assert (ok.name, ok.args, ok.error) == ("get_customer", {"customer_id": "C-1"}, None)
     assert ok.result["name"] == "Mark Weber"
-    assert failed.result is None and "C-404 not found" in failed.error
+    assert failed.result is None and "C-404 not found" in (failed.error or "")
 
 
 def test_agent_needs_a_server() -> None:

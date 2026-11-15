@@ -11,7 +11,7 @@ import os
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Self
+from typing import Any, Self, cast
 
 import yaml
 from dotenv import find_dotenv, load_dotenv
@@ -19,6 +19,12 @@ from mcp import Client
 from mcp.shared.exceptions import MCPError
 from mcp_types import CallToolResult, TextContent, Tool
 from openai import AsyncOpenAI
+from openai.types.chat import (
+    ChatCompletionFunctionToolParam,
+    ChatCompletionMessageFunctionToolCall,
+    ChatCompletionMessageFunctionToolCallParam,
+    ChatCompletionMessageParam,
+)
 
 MAX_STEPS_REACHED = "[max_steps reached]"
 """Reply when the step budget is used up and the model gave no text."""
@@ -46,7 +52,7 @@ class AgentConfig:
     model: str
     system_prompt: str
     temperature: float = 0.0
-    tool_description_overrides: dict[str, str] = field(default_factory=dict)
+    tool_description_overrides: dict[str, str] = field(default_factory=dict[str, str])
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Self:
@@ -76,9 +82,10 @@ class AgentConfig:
         temperature = data.get("temperature", 0.0)
         if not isinstance(temperature, int | float) or isinstance(temperature, bool):
             raise AgentConfigError("`temperature` must be a number")
-        overrides = data.get("tool_description_overrides") or {}
+        overrides: object = data.get("tool_description_overrides") or {}
         if not isinstance(overrides, dict) or not all(
-            isinstance(k, str) and isinstance(v, str) for k, v in overrides.items()
+            isinstance(k, str) and isinstance(v, str)
+            for k, v in cast(dict[object, object], overrides).items()
         ):
             raise AgentConfigError("`tool_description_overrides` must map tool names to strings")
 
@@ -86,7 +93,7 @@ class AgentConfig:
             model=str(model),
             system_prompt=prompt,
             temperature=float(temperature),
-            tool_description_overrides=dict(overrides),
+            tool_description_overrides=dict(cast(dict[str, str], overrides)),
         )
 
 
@@ -104,13 +111,13 @@ def load_config(path: str | Path) -> AgentConfig:
     """
     path = Path(path)
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        data: object = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     except (OSError, yaml.YAMLError) as e:
         raise AgentConfigError(f"{path}: {e}") from e
     if not isinstance(data, dict):
         raise AgentConfigError(f"{path}: expected a mapping at the top level")
     try:
-        return AgentConfig.from_dict(data)
+        return AgentConfig.from_dict(cast(dict[str, Any], data))
     except AgentConfigError as e:
         raise AgentConfigError(f"{path}: {e}") from e
 
@@ -195,13 +202,13 @@ async def _run(
             await openai_client.close()
 
 
-def _sole_exception(group: BaseExceptionGroup) -> BaseException:
+def _sole_exception(group: BaseExceptionGroup[BaseException]) -> BaseException:
     """The only exception in (nested) single-member groups, else the group itself."""
     while len(group.exceptions) == 1:
         inner = group.exceptions[0]
         if not isinstance(inner, BaseExceptionGroup):
             return inner
-        group = inner
+        group = cast(BaseExceptionGroup[BaseException], inner)
     return group
 
 
@@ -214,7 +221,7 @@ async def _loop(
     mcp: Client,
 ) -> tuple[str, list[Step]]:
     """The tool loop described in :func:`run_agent`."""
-    messages: list[dict[str, Any]] = [
+    messages: list[ChatCompletionMessageParam] = [
         {"role": "system", "content": config.system_prompt},
         *_history_messages(history),
         {"role": "user", "content": message},
@@ -232,7 +239,13 @@ async def _loop(
         )
         reply = response.choices[0].message
         last_text = reply.content or last_text
-        if not reply.tool_calls:
+        # Only function tools are offered, so other kinds of tool calls can't occur.
+        calls = [
+            c
+            for c in reply.tool_calls or []
+            if isinstance(c, ChatCompletionMessageFunctionToolCall)
+        ]
+        if not calls:
             return reply.content or "", steps
 
         messages.append(
@@ -245,11 +258,11 @@ async def _loop(
                         "type": "function",
                         "function": {"name": c.function.name, "arguments": c.function.arguments},
                     }
-                    for c in reply.tool_calls
+                    for c in calls
                 ],
             }
         )
-        for call in reply.tool_calls:
+        for call in calls:
             if len(steps) < max_steps:
                 step = await _call_tool(mcp, call.function.name, call.function.arguments)
                 steps.append(step)
@@ -269,7 +282,9 @@ async def _loop(
     return final or last_text or MAX_STEPS_REACHED, steps
 
 
-def _openai_tools(tools: list[Tool], overrides: dict[str, str]) -> list[dict[str, Any]]:
+def _openai_tools(
+    tools: list[Tool], overrides: dict[str, str]
+) -> list[ChatCompletionFunctionToolParam]:
     """Convert MCP tool definitions to OpenAI function tools, applying description overrides."""
     unknown = sorted(set(overrides) - {t.name for t in tools})
     if unknown:
@@ -297,6 +312,7 @@ async def _call_tool(mcp: Client, name: str, raw_args: str) -> Step:
         return Step(name=name, args={}, error=f"arguments are not valid JSON: {e}")
     if not isinstance(args, dict):
         return Step(name=name, args={}, error="arguments must be a JSON object")
+    args = cast(dict[str, Any], args)
 
     try:
         result = await mcp.call_tool(name, args)
@@ -321,35 +337,34 @@ def _result_text(result: CallToolResult) -> str:
     return "\n".join(c.text for c in result.content if isinstance(c, TextContent))
 
 
-def _history_messages(history: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _history_messages(history: list[dict[str, Any]]) -> list[ChatCompletionMessageParam]:
     """Chat messages for the history: earlier tool calls become calls and tool results."""
-    messages: list[dict[str, Any]] = []
+    messages: list[ChatCompletionMessageParam] = []
     for i, m in enumerate(history):
-        calls = m.get("tool_calls") or []
+        calls: list[dict[str, Any]] = m.get("tool_calls") or []
         if calls:
             ids = [f"history_{i}_{j}" for j in range(len(calls))]
-            messages.append(
+            tool_calls: list[ChatCompletionMessageFunctionToolCallParam] = [
                 {
-                    "role": "assistant",
-                    "content": None,
-                    "tool_calls": [
-                        {
-                            "id": call_id,
-                            "type": "function",
-                            "function": {
-                                "name": c["name"],
-                                "arguments": json.dumps(c.get("args") or {}, ensure_ascii=False),
-                            },
-                        }
-                        for call_id, c in zip(ids, calls, strict=True)
-                    ],
+                    "id": call_id,
+                    "type": "function",
+                    "function": {
+                        "name": c["name"],
+                        "arguments": json.dumps(c.get("args") or {}, ensure_ascii=False),
+                    },
                 }
-            )
+                for call_id, c in zip(ids, calls, strict=True)
+            ]
+            messages.append({"role": "assistant", "content": None, "tool_calls": tool_calls})
             for call_id, c in zip(ids, calls, strict=True):
                 error = c.get("error")
                 content = f"Error: {error}" if error else _to_text(c.get("result"))
                 messages.append({"role": "tool", "tool_call_id": call_id, "content": content})
-        messages.append({"role": m["role"], "content": m["content"]})
+        content: str = m["content"]
+        if m["role"] == "user":
+            messages.append({"role": "user", "content": content})
+        else:
+            messages.append({"role": "assistant", "content": content})
     return messages
 
 
