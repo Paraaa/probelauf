@@ -1,6 +1,12 @@
 """Terminal report for a comparison and its gate decision."""
 
-from probelauf.compare import Comparison, Decision, Metrics, ScenarioComparison
+from probelauf.compare import (
+    Comparison,
+    Decision,
+    Metrics,
+    ScenarioClass,
+    ScenarioComparison,
+)
 from probelauf.store import Result, RunInfo
 
 DETAIL_LINES = 3
@@ -38,11 +44,12 @@ def format_report(comparison: Comparison, decision: Decision) -> str:
         *_metric_rows(c.baseline_metrics, c.candidate_metrics),
     ]
 
-    for cls, sides in (
+    groups: tuple[tuple[ScenarioClass, tuple[str, ...]], ...] = (
         ("broke", ("candidate",)),
         ("fixed", ()),
         ("noise", ("baseline", "candidate")),
-    ):
+    )
+    for cls, sides in groups:
         group = c.of_class(cls)
         lines += ["", f"{cls} ({len(group)})"]
         for s in group:

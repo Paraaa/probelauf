@@ -19,6 +19,8 @@ import json
 from dataclasses import dataclass, field
 from typing import Any
 
+from pydantic import JsonValue
+
 from probelauf.adapters import DraftingEnvironment, Snapshot, ToolCall
 from probelauf.grade import check_end_state, diff_snapshots, values_equal
 from probelauf.scenario import Expected, Fact, Row, Scenario, StatePredicate
@@ -45,8 +47,8 @@ class GroundTruth:
     scenario: Scenario
     calls: list[ToolCall]
     diff: list[str]
-    checked_facts: list[str] = field(default_factory=list)
-    unchecked_facts: list[str] = field(default_factory=list)
+    checked_facts: list[str] = field(default_factory=list[str])
+    unchecked_facts: list[str] = field(default_factory=list[str])
 
 
 def compute_ground_truth(
@@ -179,7 +181,7 @@ def check_history_calls(env: DraftingEnvironment, scenario: Scenario) -> list[st
     return problems
 
 
-def _contains(actual: Any, recorded: Any) -> bool:
+def _contains(actual: JsonValue, recorded: JsonValue) -> bool:
     """Whether ``actual`` contains ``recorded``, as described in :func:`check_history_calls`."""
     if isinstance(recorded, dict):
         return isinstance(actual, dict) and all(
@@ -312,7 +314,7 @@ def _check_facts(facts: dict[str, Fact], calls: list[ToolCall]) -> tuple[list[st
     return checked, unchecked
 
 
-def _scalars_in(value: Any) -> list[Any]:
+def _scalars_in(value: JsonValue) -> list[JsonValue]:
     """Every scalar in a JSON value, at any depth."""
     if isinstance(value, dict):
         return [s for v in value.values() for s in _scalars_in(v)]

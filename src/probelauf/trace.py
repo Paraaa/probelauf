@@ -6,7 +6,7 @@ Probelauf knows only :class:`Trace`. A :class:`TraceSource`, written by the user
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Any, Literal, Protocol, Self, runtime_checkable
+from typing import Any, Literal, Protocol, Self, cast, runtime_checkable
 
 from pydantic import AwareDatetime, Field, ValidationError, model_validator
 
@@ -143,7 +143,8 @@ def load_traces(source: TraceSource) -> TraceLoad:
     traces: list[Trace] = []
     seen: set[str] = set()
     skipped = 0
-    for i, item in enumerate(source.traces()):
+    items = cast(Iterable[object], source.traces())  # user code: check what it yields
+    for i, item in enumerate(items):
         if not isinstance(item, Trace):
             raise TraceError(
                 f"trace source yielded {type(item).__name__} at position {i}, expected Trace"

@@ -9,11 +9,11 @@ import json
 import math
 import os
 import re
-from typing import Any, Protocol, Self, runtime_checkable
+from typing import Any, Protocol, Self, TypeGuard, runtime_checkable
 
 import openai
 from openai import OpenAI
-from pydantic import BaseModel, ConfigDict, ValidationError, create_model
+from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError, create_model
 
 from probelauf.llm import ChatMessage, as_openai_messages
 from probelauf.scenario import Fact
@@ -317,30 +317,32 @@ def _validator(answer_facts: dict[str, Fact]) -> type[BaseModel]:
     return create_model("ExtractedFacts", __config__=ConfigDict(extra="ignore"), **fields)
 
 
-def _fact_matches(expected: Fact, got: Any) -> bool:
+def _fact_matches(expected: Fact, got: JsonValue) -> bool:
     if got is None:
         return False
-    kind = _kind(expected)
-    if kind == "boolean":
+    if isinstance(expected, bool):
         return isinstance(got, bool) and got == expected
-    if kind == "number":
+    if isinstance(expected, int | float):
         return _is_number(got) and _close(expected, got)
-    if kind == "string":
+    if isinstance(expected, str):
         return isinstance(got, str) and _norm(got) == _norm(expected)
     if not isinstance(got, list):
         return False
-    if kind == "strings":
-        return all(isinstance(g, str) for g in got) and {_norm(g) for g in got} == {
-            _norm(e) for e in expected
+    if _kind(expected) == "strings":
+        texts = [g for g in got if isinstance(g, str)]
+        return len(texts) == len(got) and {_norm(g) for g in texts} == {
+            _norm(e) for e in expected if isinstance(e, str)
         }
-    if not all(_is_number(g) for g in got):
+    numbers = [g for g in got if _is_number(g)]
+    if len(numbers) != len(got):
         return False
-    return all(any(_close(e, g) for g in got) for e in expected) and all(
-        any(_close(e, g) for e in expected) for g in got
+    want = [e for e in expected if _is_number(e)]
+    return all(any(_close(e, g) for g in numbers) for e in want) and all(
+        any(_close(e, g) for e in want) for g in numbers
     )
 
 
-def _is_number(value: Any) -> bool:
+def _is_number(value: object) -> TypeGuard[int | float]:
     return isinstance(value, int | float) and not isinstance(value, bool)
 
 
@@ -352,7 +354,7 @@ def _norm(text: str) -> str:
     return text.strip().casefold()
 
 
-def _render(value: Any) -> str:
+def _render(value: Fact | JsonValue) -> str:
     """``{a, b}`` for lists (sorted, as sets), JSON otherwise."""
     if isinstance(value, list):
         return "{" + ", ".join(sorted(str(v) for v in value)) + "}"

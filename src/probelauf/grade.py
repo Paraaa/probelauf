@@ -9,6 +9,8 @@ plain code.
 import json
 from typing import Any
 
+from pydantic import JsonValue
+
 from probelauf.adapters import AgentTurn, Snapshot
 from probelauf.extract import ExtractionError, FactExtractor, compare_facts
 from probelauf.scenario import Row, Scenario, StatePredicate
@@ -228,14 +230,18 @@ def values_equal(a: Any, b: Any) -> bool:
     Returns:
         bool: Whether the values are equal.
     """
+    return _equal(a, b)
+
+
+def _equal(a: JsonValue, b: JsonValue) -> bool:
     if isinstance(a, bool) or isinstance(b, bool):
         return type(a) is type(b) and a == b
     if isinstance(a, int | float) and isinstance(b, int | float):
         return float(a) == float(b)
     if isinstance(a, dict) and isinstance(b, dict):
-        return a.keys() == b.keys() and all(values_equal(a[k], b[k]) for k in a)
+        return a.keys() == b.keys() and all(_equal(a[k], b[k]) for k in a)
     if isinstance(a, list) and isinstance(b, list):
-        return len(a) == len(b) and all(values_equal(x, y) for x, y in zip(a, b, strict=True))
+        return len(a) == len(b) and all(_equal(x, y) for x, y in zip(a, b, strict=True))
     return type(a) is type(b) and a == b
 
 

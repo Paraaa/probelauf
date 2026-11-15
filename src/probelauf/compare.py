@@ -141,7 +141,7 @@ class Decision:
     """
 
     code: int
-    reasons: list[str] = field(default_factory=list)
+    reasons: list[str] = field(default_factory=list[str])
 
     @property
     def name(self) -> str:

@@ -141,8 +141,8 @@ class DraftInputs:
 
     description: EnvironmentDescription
     policy: AgentConfig
-    rejections: list[str] = field(default_factory=list)
-    rejections_by_trace: dict[str, list[str]] = field(default_factory=dict)
+    rejections: list[str] = field(default_factory=list[str])
+    rejections_by_trace: dict[str, list[str]] = field(default_factory=dict[str, list[str]])
 
 
 @dataclass(frozen=True)
@@ -468,7 +468,7 @@ def reference_dates(clock: str) -> dict[str, str]:
 
 def build_messages(
     trace: Trace, cut: Cut, scaffold: Scaffold | None, inputs: DraftInputs
-) -> list[dict[str, str]]:
+) -> list[ChatMessage]:
     """Build the drafter conversation: instructions, then the trace, scaffold and context.
 
     Args:
@@ -478,7 +478,7 @@ def build_messages(
         inputs (DraftInputs): Tools, tables, policy and rejection reasons.
 
     Returns:
-        list[dict[str, str]]: A system and a user message.
+        list[ChatMessage]: A system and a user message.
     """
     d = inputs.description
     tools = [
@@ -560,7 +560,7 @@ def render_trace(trace: Trace) -> str:
 
 def _check_columns(fixtures: Fixtures, tables: dict[str, list[str]]) -> None:
     """Raise :exc:`DraftError` for an unknown table or column in ``fixtures``."""
-    problems = []
+    problems: list[str] = []
     for table, rows in fixtures.items():
         if table not in tables:
             problems.append(f"unknown table {table!r} (tables: {', '.join(tables)})")

@@ -33,7 +33,7 @@ class AgentTurn:
     """
 
     reply: str
-    tool_calls: list[ToolCall] = field(default_factory=list)
+    tool_calls: list[ToolCall] = field(default_factory=list[ToolCall])
 
     @property
     def steps(self) -> int:
@@ -138,7 +138,7 @@ class ToolSpec:
 
     name: str
     description: str
-    input_schema: dict[str, Any] = field(default_factory=dict)
+    input_schema: dict[str, Any] = field(default_factory=dict[str, Any])
     read_only: bool | None = None
 
 

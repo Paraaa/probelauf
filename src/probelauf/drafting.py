@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 
 from probelauf.adapters import AgentUnderTest, DraftingEnvironment
 from probelauf.config import ConfigError, Project, load_policy_config
-from probelauf.cut import select_cut
+from probelauf.cut import Cut, select_cut
 from probelauf.draft import DraftInputs, DraftModel, draft_scenario
 from probelauf.extract import ExtractionError, Extractor, FactExtractor
 from probelauf.grade import grade as default_grade
@@ -28,7 +28,7 @@ from probelauf.review import (
 )
 from probelauf.run import RunError, run_attempt
 from probelauf.scenario import Scenario
-from probelauf.trace import load_traces
+from probelauf.trace import Trace, load_traces
 
 type Output = Callable[[str], None]
 """Receives one progress line at a time."""
@@ -63,10 +63,10 @@ class DraftRunSummary:
     skipped_no_consent: int = 0
     skipped_processed: int = 0
     skipped_no_feedback: int = 0
-    drafted: list[str] = field(default_factory=list)
-    failed: dict[str, str] = field(default_factory=dict)
+    drafted: list[str] = field(default_factory=list[str])
+    failed: dict[str, str] = field(default_factory=dict[str, str])
     attempts: int = 0
-    validation: dict[str, ValidationStatus] = field(default_factory=dict)
+    validation: dict[str, ValidationStatus] = field(default_factory=dict[str, ValidationStatus])
 
     def lines(self) -> list[str]:
         """Return the summary as printable lines.
@@ -75,7 +75,7 @@ class DraftRunSummary:
             list[str]: One line per number, then one per failed trace.
         """
         passed = sum(1 for s in self.validation.values() if s == "pass")
-        reasons = []
+        reasons: list[str] = []
         if self.only is not None:
             reasons.append(f"{self.not_selected_only} not matching --only {self.only}")
         if self.limit is not None:
@@ -139,7 +139,7 @@ def draft_traces(
         skipped_no_consent=loaded.skipped_no_consent,
     )
     done = processed_trace_ids(project)
-    candidates = []
+    candidates: list[tuple[Trace, Cut]] = []
     for trace in loaded.traces:
         if only is not None and not fnmatch.fnmatchcase(trace.id, only):
             summary.not_selected_only += 1

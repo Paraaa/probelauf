@@ -19,7 +19,7 @@ import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import yaml
 from pydantic import Field, ValidationError
@@ -313,7 +313,8 @@ def load_agent_config(project: Project, name: str) -> AgentConfig:
         data = {}
     if not isinstance(data, dict):
         raise ConfigError(f"{file}: expected a mapping at the top level")
-    return AgentConfig(name=name, data=data, sha256=_hash(data))
+    mapping = cast(dict[str, Any], data)
+    return AgentConfig(name=name, data=mapping, sha256=_hash(mapping))
 
 
 def _hash(data: dict[str, Any]) -> str:

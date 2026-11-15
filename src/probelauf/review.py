@@ -340,7 +340,7 @@ def _lenient(directory: Path) -> list[Scenario]:
     """Every scenario in ``directory`` that loads; broken files are skipped."""
     if not directory.is_dir():
         return []
-    scenarios = []
+    scenarios: list[Scenario] = []
     for path in sorted([*directory.glob("*.yaml"), *directory.glob("*.yml")]):
         try:
             scenarios.append(load_scenario(path))
@@ -372,6 +372,7 @@ def _review_text(scenario: Scenario, result: DraftResult, validation: Validation
     assert result.truth is not None and result.proposal is not None
     truth, proposal, cut = result.truth, result.proposal, result.cut
     cut_turn = proposal.cut_turn
+    assert cut_turn is not None, "an accepted proposal always has its cut_turn set"
     meta = {
         "id": scenario.id,
         "source_trace": result.trace.id,
@@ -484,7 +485,7 @@ def _mark_cut(rendered: str, cut_turn: int) -> str:
 
 
 def _call_lines(calls: list[ToolCall]) -> list[str]:
-    lines = []
+    lines: list[str] = []
     for call in calls:
         outcome = f"error: {call.error}" if call.error else _json(call.result, 600)
         lines.append(f"- `{call.name}({_json(call.args, 200)})` → `{outcome}`")
@@ -494,7 +495,7 @@ def _call_lines(calls: list[ToolCall]) -> list[str]:
 def _validation_lines(validation: Validation) -> list[str]:
     if validation.status == "skipped":
         return [f"Skipped: {validation.note}"]
-    lines = []
+    lines: list[str] = []
     for result, transcript in zip(validation.results, validation.transcripts, strict=True):
         lines.append(f"Run {result.repeat}: **{result.status}**")
         if result.error:

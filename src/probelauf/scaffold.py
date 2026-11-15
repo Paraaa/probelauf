@@ -9,6 +9,8 @@ the records the trace doesn't show.
 from dataclasses import dataclass
 from typing import Any
 
+from pydantic import JsonValue
+
 from probelauf.adapters import EnvironmentDescription
 from probelauf.scenario import Fixtures, HistoryMessage, Row
 from probelauf.toolcall import ToolCall
@@ -128,7 +130,7 @@ def fixtures_from_calls(calls: list[ToolCall], tables: dict[str, list[str]]) -> 
     return {table: list(by_key.values()) for table, by_key in rows.items() if by_key}
 
 
-def _objects(result: Any) -> list[Row]:
+def _objects(result: JsonValue) -> list[Row]:
     """Dicts in a result: the result itself, its list items, or lists of dicts inside it."""
     if isinstance(result, list):
         return [r for r in result if isinstance(r, dict)]
