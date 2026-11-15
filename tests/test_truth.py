@@ -21,7 +21,7 @@ FIXTURES = {
 }
 
 
-def _draft(expected: dict[str, Any], calls: list[dict[str, Any]], **fixtures) -> Scenario:
+def _draft(expected: dict[str, Any], calls: list[dict[str, Any]], **fixtures: Any) -> Scenario:
     return Scenario.model_validate(
         {
             "id": "draft",
@@ -42,10 +42,12 @@ def env() -> FakeDraftingEnvironment:
     return e
 
 
-GET = {"name": "get_invoices", "args": {"customer_id": "C-1"}}
+GET: dict[str, Any] = {"name": "get_invoices", "args": {"customer_id": "C-1"}}
 
 
-def test_read_only_draft_gets_state_unchanged_and_checked_facts(env) -> None:
+def test_read_only_draft_gets_state_unchanged_and_checked_facts(
+    env: FakeDraftingEnvironment,
+) -> None:
     draft = _draft({"answer_facts": {"unpaid": ["INV-1"], "all_paid": False}}, [GET])
 
     truth = compute_ground_truth(env, draft)
@@ -56,7 +58,9 @@ def test_read_only_draft_gets_state_unchanged_and_checked_facts(env) -> None:
     assert truth.calls[0].result[0]["id"] == "INV-1"
 
 
-def test_mutation_end_state_is_computed_and_drafted_guards_kept(env) -> None:
+def test_mutation_end_state_is_computed_and_drafted_guards_kept(
+    env: FakeDraftingEnvironment,
+) -> None:
     guard = {"table": "invoices", "where": {"id": "INV-2"}, "equals": {"status": "open"}}
     draft = _draft(
         {"end_state": [guard], "tools_forbidden": ["send_reminder"]},
@@ -72,7 +76,7 @@ def test_mutation_end_state_is_computed_and_drafted_guards_kept(env) -> None:
     ]
 
 
-def test_rows_without_ids_are_matched_as_a_whole(env) -> None:
+def test_rows_without_ids_are_matched_as_a_whole(env: FakeDraftingEnvironment) -> None:
     draft = _draft(
         {
             "end_state": [{"table": "outbox", "where": {"invoice_id": "INV-1"}, "equals": {}}],
@@ -85,7 +89,7 @@ def test_rows_without_ids_are_matched_as_a_whole(env) -> None:
     assert predicate == StatePredicate(table="outbox", where={"invoice_id": "INV-1"}, equals={})
 
 
-def test_expected_errors_count_as_results(env) -> None:
+def test_expected_errors_count_as_results(env: FakeDraftingEnvironment) -> None:
     missing = {"name": "get_invoices", "args": {"customer_id": "C-9"}, "expect_error": True}
     truth = compute_ground_truth(env, _draft({"answer_facts": {"customer": "C-9"}}, [missing]))
     assert truth.calls[0].error == "customer C-9 not found"
@@ -120,12 +124,17 @@ def test_expected_errors_count_as_results(env) -> None:
         ),
     ],
 )
-def test_inconsistent_drafts_are_rejected(env, expected, calls, message) -> None:
+def test_inconsistent_drafts_are_rejected(
+    env: FakeDraftingEnvironment,
+    expected: dict[str, Any],
+    calls: list[dict[str, Any]],
+    message: str,
+) -> None:
     with pytest.raises(GroundTruthError, match=message):
         compute_ground_truth(env, _draft(expected, calls))
 
 
-def test_no_reference_calls_for_requests_that_need_none(env) -> None:
+def test_no_reference_calls_for_requests_that_need_none(env: FakeDraftingEnvironment) -> None:
     draft = _draft({"answer_facts": {"declined": True}, "state_unchanged": True}, [])
     truth = compute_ground_truth(env, draft)
     assert truth.calls == [] and truth.unchecked_facts == ["declined"]
@@ -133,7 +142,7 @@ def test_no_reference_calls_for_requests_that_need_none(env) -> None:
         compute_ground_truth(env, _draft({"answer_facts": {"customer": "C-1"}}, []))
 
 
-def test_unseedable_fixtures_are_reported(env) -> None:
+def test_unseedable_fixtures_are_reported(env: FakeDraftingEnvironment) -> None:
     env.fail_reset = True
     with pytest.raises(GroundTruthError, match="fixtures can't be seeded"):
         compute_ground_truth(env, _draft({"state_unchanged": True}, [GET]))
@@ -149,7 +158,9 @@ def test_state_predicates_cover_added_changed_and_removed_rows() -> None:
     ]
 
 
-def test_numbers_count_as_checked_only_if_a_result_has_that_value(env) -> None:
+def test_numbers_count_as_checked_only_if_a_result_has_that_value(
+    env: FakeDraftingEnvironment,
+) -> None:
     facts = {"count": 0, "customer": "C-1", "amount": 1}
     truth = compute_ground_truth(env, _draft({"answer_facts": facts}, [GET]))
     # "0" and "1" occur as digits in "C-1" and the dates, but no result value equals them
@@ -165,7 +176,7 @@ SEEN = [
 ]
 
 
-def _with_history(*calls: dict[str, Any], **fixtures) -> Scenario:
+def _with_history(*calls: dict[str, Any], **fixtures: Any) -> Scenario:
     draft = _draft({"answer_facts": {"unpaid": ["INV-1"]}}, [GET], **fixtures)
     history = [
         {"role": "user", "content": "Did Mark pay?"},
@@ -180,14 +191,16 @@ def _seen(result: Any = None, error: str | None = None) -> dict[str, Any]:
     return {**GET, "result": SEEN if result is None and error is None else result, "error": error}
 
 
-def test_history_calls_that_match_the_fixtures_pass(env) -> None:
+def test_history_calls_that_match_the_fixtures_pass(env: FakeDraftingEnvironment) -> None:
     # order and extra keys in the actual result don't matter
     reordered = [{"id": r["id"], "status": r["status"]} for r in reversed(SEEN)]
     assert check_history_calls(env, _with_history(_seen(), _seen(reordered))) == []
     assert compute_ground_truth(env, _with_history(_seen())).checked_facts == ["unpaid"]
 
 
-def test_history_call_contradicted_by_the_fixtures_is_reported(env) -> None:
+def test_history_call_contradicted_by_the_fixtures_is_reported(
+    env: FakeDraftingEnvironment,
+) -> None:
     extra = {"id": "INV-3", "customer_id": "C-1", "date": "2026-09-01", "status": "open"}
     scenario = _with_history(_seen(), invoices=[*FIXTURES["invoices"], extra])
 
@@ -200,10 +213,10 @@ def test_history_call_contradicted_by_the_fixtures_is_reported(env) -> None:
         compute_ground_truth(env, scenario)
 
 
-def test_history_errors_must_still_be_errors(env) -> None:
+def test_history_errors_must_still_be_errors(env: FakeDraftingEnvironment) -> None:
     failed = {**GET, "args": {"customer_id": "C-9"}, "error": "customer C-9 not found"}
     assert check_history_calls(env, _with_history(failed)) == []
-    unknown = {**GET, "args": {"customer_id": "C-9"}, "result": []}
+    unknown: dict[str, Any] = {**GET, "args": {"customer_id": "C-9"}, "result": []}
     assert (
         "now returns error 'customer C-9 not found'"
         in (check_history_calls(env, _with_history(unknown))[0])
@@ -212,7 +225,9 @@ def test_history_errors_must_still_be_errors(env) -> None:
     assert "recorded error 'timeout'" in check_history_calls(env, _with_history(lost))[0]
 
 
-def test_reads_before_a_write_saw_an_older_state_and_are_skipped(env) -> None:
+def test_reads_before_a_write_saw_an_older_state_and_are_skipped(
+    env: FakeDraftingEnvironment,
+) -> None:
     before = _seen([{**SEEN[0], "status": "open"}, SEEN[1]])
     paid = {"name": "mark_invoice_paid", "args": {"invoice_id": "INV-1"}, "result": {}}
     after = _seen([{**SEEN[0], "status": "paid"}, SEEN[1]])
@@ -223,7 +238,9 @@ def test_reads_before_a_write_saw_an_older_state_and_are_skipped(env) -> None:
     assert "mark_invoice_paid" not in env.tool_calls
 
 
-def test_writes_of_unknown_kind_are_detected_by_the_state_change(env) -> None:
+def test_writes_of_unknown_kind_are_detected_by_the_state_change(
+    env: FakeDraftingEnvironment,
+) -> None:
     describe = env.describe
     env.describe = lambda: replace(  # type: ignore[method-assign]
         describe(), tools=[replace(t, read_only=None) for t in describe().tools]

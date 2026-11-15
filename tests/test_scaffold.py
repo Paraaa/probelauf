@@ -1,3 +1,5 @@
+from typing import Any
+
 import pytest
 
 from probelauf import parse_trace
@@ -19,7 +21,7 @@ OPEN = {"id": "INV-1", "customer_id": "C-1", "date": "2026-10-01", "status": "op
 PAID = {**OPEN, "status": "paid", "paid_at": "2026-10-14T09:30:00Z"}
 
 
-def _call(name: str, result=None, error=None, **args) -> dict:
+def _call(name: str, result: Any = None, error: str | None = None, **args: Any) -> dict[str, Any]:
     return {"name": name, "args": args, "result": result, "error": error}
 
 

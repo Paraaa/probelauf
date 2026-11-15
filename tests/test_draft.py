@@ -4,7 +4,7 @@ from typing import Any
 import pytest
 from fakes import FakeDraftingEnvironment, FakeDraftModel
 
-from probelauf import parse_trace, select_cut
+from probelauf import DraftResult, Trace, parse_trace, select_cut
 from probelauf.config import AgentConfig
 from probelauf.cut import Cut
 from probelauf.draft import (
@@ -57,13 +57,17 @@ PROPOSAL: dict[str, Any] = {
 }
 
 
-def _with(**changes) -> dict[str, Any]:
+def _with(**changes: Any) -> dict[str, Any]:
     return {**copy.deepcopy(PROPOSAL), **changes}
 
 
 def _draft(
-    replies: list[Any], cut: Cut | None = CUT, retries: int = 2, taken=frozenset(), trace=TRACE
-):
+    replies: list[Any],
+    cut: Cut | None = CUT,
+    retries: int = 2,
+    taken: set[str] | frozenset[str] = frozenset(),
+    trace: Trace = TRACE,
+) -> tuple[DraftResult, FakeDraftModel]:
     model = FakeDraftModel(replies)
     assert isinstance(model, DraftModel) and cut is not None
     env = FakeDraftingEnvironment()
@@ -75,7 +79,7 @@ def _draft(
 
 
 def test_scaffold_and_proposal_become_a_scenario() -> None:
-    result, model = _draft([PROPOSAL], taken={"payment-check-date-window-001"})
+    result, _ = _draft([PROPOSAL], taken={"payment-check-date-window-001"})
 
     scenario = result.scenario
     assert scenario is not None and result.attempts == 1 and result.errors == []
@@ -137,7 +141,7 @@ def test_errors_go_back_to_the_model_until_the_draft_is_valid() -> None:
         (_with(answer_facts={"unpaid": {"id": "INV-1"}}), "doesn't match the schema"),
     ],
 )
-def test_invalid_proposals_are_rejected_with_a_reason(proposal, message) -> None:
+def test_invalid_proposals_are_rejected_with_a_reason(proposal: Any, message: str) -> None:
     result, model = _draft([proposal], retries=1)
     assert result.scenario is None and result.attempts == 2 and len(model.calls) == 2
     assert message in result.errors[0]

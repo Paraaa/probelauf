@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -30,10 +31,10 @@ def _run(
     Failed results get a failing ``answer_facts`` check, plus a failing ``tools_forbidden``
     check if the scenario is listed in ``forbidden``.
     """
-    results = []
+    results: list[Result] = []
     for sid, statuses in outcomes.items():
         for repeat, status in enumerate(statuses, 1):
-            checks = []
+            checks: list[Check] = []
             if status == "fail":
                 checks.append(
                     Check(name="answer_facts", passed=False, detail="unpaid: expected {A}, got {B}")
@@ -67,10 +68,13 @@ def _run(
     return Run(info=info, results=results, path=Path("/nonexistent"))
 
 
-CANDIDATE = {"config": ("candidate", "bbbbbbb2"), "run_id": "20261108-130000-candidate-0002"}
+CANDIDATE: dict[str, Any] = {
+    "config": ("candidate", "bbbbbbb2"),
+    "run_id": "20261108-130000-candidate-0002",
+}
 
 
-def _classes(baseline: dict, candidate: dict) -> dict[str, str]:
+def _classes(baseline: dict[str, Any], candidate: dict[str, Any]) -> dict[str, str]:
     return {
         s.scenario_id: s.cls
         for s in compare(_run(baseline), _run(candidate, **CANDIDATE)).scenarios
@@ -182,7 +186,9 @@ def test_metrics() -> None:
 # --- gate ------------------------------------------------------------------------------
 
 
-def _gate(baseline: dict, candidate: dict, **candidate_kwargs) -> tuple[int, list[str]]:
+def _gate(
+    baseline: dict[str, Any], candidate: dict[str, Any], **candidate_kwargs: Any
+) -> tuple[int, list[str]]:
     decision = gate(compare(_run(baseline), _run(candidate, **{**CANDIDATE, **candidate_kwargs})))
     return decision.code, decision.reasons
 
@@ -234,7 +240,9 @@ def test_gate_block_beats_review() -> None:
         ({"s": ["pass"]}, {}, {}, "the candidate has no results"),
     ],
 )
-def test_gate_invalid(baseline: dict, candidate: dict, kwargs: dict, reason: str) -> None:
+def test_gate_invalid(
+    baseline: dict[str, Any], candidate: dict[str, Any], kwargs: dict[str, Any], reason: str
+) -> None:
     code, reasons = _gate(baseline, candidate, **kwargs)
     assert code == 3
     assert any(r.startswith(reason) for r in reasons), reasons

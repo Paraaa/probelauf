@@ -1,5 +1,7 @@
 import re
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
@@ -17,11 +19,11 @@ DATA = Path(__file__).parent / "data" / "scenarios"
 EXAMPLE = DATA / "example-001.yaml"
 
 
-def _raw() -> dict:
+def _raw() -> dict[str, Any]:
     return yaml.safe_load(EXAMPLE.read_text())
 
 
-def _write(tmp_path: Path, data: dict, name: str = "s.yaml") -> Path:
+def _write(tmp_path: Path, data: dict[str, Any], name: str = "s.yaml") -> Path:
     path = tmp_path / name
     path.write_text(yaml.safe_dump(data, sort_keys=False))
     return path
@@ -44,6 +46,7 @@ def test_fact_types_are_preserved() -> None:
     data = _raw()
     data["expected"]["answer_facts"] = {"b": True, "i": 3, "f": 1240.5, "s": "x", "n": [1, 2.5]}
     facts = Scenario.model_validate(data).expected.answer_facts
+    assert facts is not None
     assert facts == {"b": True, "i": 3, "f": 1240.5, "s": "x", "n": [1, 2.5]}
     assert type(facts["b"]) is bool
     assert type(facts["i"]) is int
@@ -97,7 +100,7 @@ def test_scenario_without_expectation_rejected(tmp_path: Path) -> None:
         {"table": "t", "where": {"id": 1}, "equals": {"a": 1}, "absent": True},
     ],
 )
-def test_predicate_needs_exactly_one_mode(predicate: dict) -> None:
+def test_predicate_needs_exactly_one_mode(predicate: dict[str, Any]) -> None:
     data = _raw()
     data["expected"] = {"end_state": [predicate]}
     with pytest.raises(ValueError, match="exactly one"):
@@ -107,7 +110,8 @@ def test_predicate_needs_exactly_one_mode(predicate: dict) -> None:
 def test_absent_predicate_accepted() -> None:
     data = _raw()
     data["expected"] = {"end_state": [{"table": "t", "where": {"id": 1}, "absent": True}]}
-    assert Scenario.model_validate(data).expected.end_state[0].absent
+    end_state = Scenario.model_validate(data).expected.end_state
+    assert end_state is not None and end_state[0].absent
 
 
 @pytest.mark.parametrize("bad_id", ["Invoice-1", "a_b", "-a", "a--b", ""])
@@ -161,18 +165,18 @@ def test_explicit_default_hashes_like_omitted() -> None:
     )
 
 
-@pytest.mark.parametrize(
-    "mutate",
-    [
-        lambda d: d.__setitem__("version", 2),
-        lambda d: d.__setitem__("clock", "2026-10-15T09:30:00Z"),
-        lambda d: d["user"].__setitem__("opening_message", "Other question?"),
-        lambda d: d["fixtures"]["invoices"][0].__setitem__("status", "open"),
-        lambda d: d["expected"]["answer_facts"].__setitem__("all_paid", True),
-        lambda d: d["expected"].__setitem__("max_steps", 7),
-    ],
-)
-def test_hash_changes_when_any_value_changes(mutate) -> None:
+MUTATIONS: list[Callable[[dict[str, Any]], None]] = [
+    lambda d: d.__setitem__("version", 2),
+    lambda d: d.__setitem__("clock", "2026-10-15T09:30:00Z"),
+    lambda d: d["user"].__setitem__("opening_message", "Other question?"),
+    lambda d: d["fixtures"]["invoices"][0].__setitem__("status", "open"),
+    lambda d: d["expected"]["answer_facts"].__setitem__("all_paid", True),
+    lambda d: d["expected"].__setitem__("max_steps", 7),
+]
+
+
+@pytest.mark.parametrize("mutate", MUTATIONS)
+def test_hash_changes_when_any_value_changes(mutate: Callable[[dict[str, Any]], None]) -> None:
     data = _raw()
     before = content_hash(Scenario.model_validate(data))
     mutate(data)
@@ -214,7 +218,7 @@ def test_history_loads_and_changes_the_hash(tmp_path: Path) -> None:
         ([{"role": "user", "content": ""}], "content"),
     ],
 )
-def test_invalid_history_is_rejected(tmp_path: Path, history: list, message: str) -> None:
+def test_invalid_history_is_rejected(tmp_path: Path, history: list[Any], message: str) -> None:
     raw = _raw()
     raw["user"]["history"] = history
     with pytest.raises(ScenarioError, match=re.escape(message)):

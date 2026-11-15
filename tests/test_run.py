@@ -1,5 +1,6 @@
 from collections import Counter
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fakes import FakeAgent, FakeEnvironment, FakeExtractor
@@ -11,6 +12,7 @@ from probelauf import (
     Origin,
     ReferenceCall,
     Scenario,
+    Snapshot,
     ToolCall,
     load_run,
     load_scenario,
@@ -47,9 +49,10 @@ def _run(
     agent: FakeAgent,
     scenarios: list[Scenario] | None = None,
     k: int = 1,
-    **kwargs,
+    **kwargs: Any,
 ) -> tuple[str, list[str]]:
     lines: list[str] = []
+    kwargs.setdefault("extractor", FakeExtractor())
     run_id = run_scenarios(
         project,
         env,
@@ -59,7 +62,7 @@ def _run(
         benchmark="draft",
         k=k,
         out=lines.append,
-        **{"extractor": FakeExtractor(), **kwargs},
+        **kwargs,
     )
     return run_id, lines
 
@@ -120,7 +123,7 @@ def test_snapshot_and_grading_errors(project: Project) -> None:
         def snapshot(self):
             raise OSError("db locked")
 
-    def bad_grader(*args) -> list[Check]:
+    def bad_grader(*args: Any) -> list[Check]:
         raise KeyError("answer_facts")
 
     env = BrokenSnapshotEnv()
@@ -150,12 +153,15 @@ def test_transcript_contains_both_snapshots(project: Project) -> None:
     assert transcript.opening_message == MESSAGE
     assert transcript.reply == "Marked as paid."
     assert transcript.tool_calls[0].name == "mark_invoice_paid"
+    assert transcript.snapshot_before is not None and transcript.snapshot_after is not None
     assert transcript.snapshot_before["invoices"][1]["status"] == "open"
     assert transcript.snapshot_after["invoices"][1]["status"] == "paid"
 
 
 def test_grader_checks_decide_pass_or_fail(project: Project) -> None:
-    def grader(scenario, turn, before, after) -> list[Check]:
+    def grader(
+        scenario: Scenario, turn: AgentTurn, before: Snapshot, after: Snapshot
+    ) -> list[Check]:
         return [
             Check(name="max_steps", passed=True),
             Check(name="state_unchanged", passed=before == after, detail="diff"),

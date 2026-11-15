@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fakes import FakeTraceSource
@@ -6,7 +7,7 @@ from fakes import FakeTraceSource
 from probelauf import Trace, TraceError, TraceSource, load_traces, parse_trace
 from probelauf.config import ConfigError, load_project
 
-TRACE = {
+TRACE: dict[str, Any] = {
     "id": "t-1",
     "timestamp": "2026-10-14T09:30:00Z",
     "consent": True,
@@ -25,7 +26,7 @@ TRACE = {
 }
 
 
-def _trace(**changes) -> Trace:
+def _trace(**changes: Any) -> Trace:
     return parse_trace({**TRACE, **changes}, "test")
 
 
@@ -50,7 +51,7 @@ def test_parse_trace() -> None:
         ({"rating": "positive"}, "rating"),
     ],
 )
-def test_invalid_trace_names_the_problem(changes: dict, message: str) -> None:
+def test_invalid_trace_names_the_problem(changes: dict[str, Any], message: str) -> None:
     with pytest.raises(TraceError, match=message) as e:
         _trace(**changes)
     assert str(e.value).startswith("test: ")

@@ -46,7 +46,7 @@ select = ["E", "F", "I", "UP", "B"]
 known-first-party = ["probelauf", "invoicing_example"]
 
 [tool.pyright]
-include = ["src", "examples"]
+include = ["src", "examples", "tests"]
 exclude = ["**/.venv", "**/node_modules", "**/__pycache__"]
 typeCheckingMode = "strict"
 pythonVersion = "3.13"

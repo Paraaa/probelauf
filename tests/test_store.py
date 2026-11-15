@@ -179,7 +179,8 @@ def test_run_written_with_run_writer_is_readable(project: Project) -> None:
     assert run.info.benchmark == "v1"
     assert (run.info.config.name, run.info.config.sha256) == ("baseline", "c0ffee")
     assert (run.info.environment_version, run.info.k) == ("env-1", 2)
-    assert run.info.complete and run.info.finished_at >= run.info.started_at
+    assert run.info.complete and run.info.finished_at is not None
+    assert run.info.finished_at >= run.info.started_at
     assert run.results == [_result("s", 1), _result("s", 2, "harness_error")]
 
     transcript = load_transcript(project, writer.run_id, "s", 1)
@@ -192,10 +193,10 @@ def test_run_written_with_run_writer_is_readable(project: Project) -> None:
 
 
 def test_ctrl_c_marks_the_run_interrupted_and_keeps_results(project: Project) -> None:
-    with pytest.raises(KeyboardInterrupt):
-        with RunWriter(project, DRAFT, CONFIG, environment_version="e", k=1) as writer:
-            writer.write(_result())
-            raise KeyboardInterrupt
+    writer = RunWriter(project, DRAFT, CONFIG, environment_version="e", k=1)
+    with pytest.raises(KeyboardInterrupt), writer:
+        writer.write(_result())
+        raise KeyboardInterrupt
 
     run = load_run(project, writer.run_id)
     assert run.info.interrupted and not run.info.complete
@@ -230,7 +231,8 @@ def test_latest_run_picks_the_newest_complete_match(project: Project) -> None:
     make("baseline", "v1", interrupted=True)
     make("baseline", "v1", close=False)
 
-    assert latest_run(project, "baseline", "v1").run_id == newest
+    latest = latest_run(project, "baseline", "v1")
+    assert latest is not None and latest.run_id == newest
     assert latest_run(project, "baseline", "v3") is None
     assert [i.run_id for i in list_runs(project)][1] == newest
     assert len(list_runs(project)) == 6

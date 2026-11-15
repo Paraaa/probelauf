@@ -21,6 +21,7 @@ from probelauf.extract import (
     compare_facts,
 )
 from probelauf.run import run_scenarios
+from probelauf.scenario import Fact
 
 FACTS = {
     "unpaid": ["INV-1043", "INV-1050"],
@@ -247,7 +248,7 @@ def test_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
         ({"a": True}, {"a": "yes"}, False),
     ],
 )
-def test_compare_facts_rules(expected: dict, got: dict, passed: bool) -> None:
+def test_compare_facts_rules(expected: dict[str, Any], got: dict[str, Any], passed: bool) -> None:
     assert compare_facts(expected, got).passed is passed
 
 
@@ -292,6 +293,7 @@ def test_extractor_failure_is_a_harness_error(tmp_path: Path) -> None:
     run_ = load_run(project, run_id)
     (result,) = run_.results
     assert result.status == "harness_error"
+    assert result.error is not None
     assert result.error.startswith("grading failed: ExtractionError: extractor request failed")
     assert run_.info.extractor_model == "stub-model"
 
@@ -306,7 +308,7 @@ def test_e2e_real_extractor_on_hand_written_replies() -> None:
         pytest.fail("set PROBELAUF_EXTRACTOR_MODEL (see .env.example)")
     extractor = Extractor.from_env()
     question = "Did Mark Weber pay all his invoices from the past three months?"
-    facts = {"unpaid": ["INV-1043"], "all_paid": False}
+    facts: dict[str, Fact] = {"unpaid": ["INV-1043"], "all_paid": False}
 
     correct = extractor.extract(
         question,
@@ -324,7 +326,7 @@ def test_e2e_real_extractor_on_hand_written_replies() -> None:
     )
     print(f"wrong:   {wrong}")
     check = compare_facts(facts, wrong)
-    assert not check.passed and "unpaid" in check.detail
+    assert not check.passed and "unpaid" in (check.detail or "")
 
     missing = extractor.extract(
         question,

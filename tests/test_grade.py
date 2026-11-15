@@ -1,12 +1,15 @@
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fakes import FakeAgent, FakeEnvironment, FakeExtractor
 
 from probelauf import (
     AgentTurn,
+    Check,
     HistoryMessage,
     Scenario,
+    Snapshot,
     StatePredicate,
     ToolCall,
     load_run,
@@ -37,7 +40,13 @@ BEFORE = {
 }
 
 
-def _after(**changes) -> dict:
+def _detail(check: Check) -> str:
+    """The check's detail, which every failing check has."""
+    assert check.detail is not None
+    return check.detail
+
+
+def _after(**changes: Any) -> Snapshot:
     """A deep copy of BEFORE with some tables replaced."""
     import copy
 
@@ -50,7 +59,7 @@ def _turn(*names: str) -> AgentTurn:
     return AgentTurn("Reply.", [ToolCall(name=n, args={"invoice_id": "INV-1"}) for n in names])
 
 
-def _scenario(**expected) -> Scenario:
+def _scenario(**expected: Any) -> Scenario:
     return EXAMPLE.model_copy(update={"expected": EXAMPLE.expected.model_validate(expected)})
 
 
@@ -129,7 +138,7 @@ def test_state_unchanged_diff_text() -> None:
     check = check_state_unchanged(BEFORE, after)
 
     assert not check.passed
-    assert check.detail.splitlines() == [
+    assert _detail(check).splitlines() == [
         '- customers[C-2]: {"id": "C-2", "name": "Anna Schmidt"}',
         '+ customers[C-3]: {"id": "C-3", "name": "New Customer"}',
         "invoices[INV-1] paid_at: null → '2026-10-14T09:30:00Z', status: 'open' → 'paid'",
@@ -149,7 +158,7 @@ def test_state_unchanged_diff_for_tables_and_columns() -> None:
 
 def test_state_unchanged_diff_is_truncated() -> None:
     after = _after(outbox=[{"kind": "reminder", "n": n} for n in range(25)])
-    detail = check_state_unchanged(BEFORE, after).detail
+    detail = _detail(check_state_unchanged(BEFORE, after))
     assert len(detail.splitlines()) == 21
     assert detail.endswith("… 5 more change(s)")
 
@@ -164,7 +173,7 @@ def test_state_unchanged_ignores_int_float_but_not_bool_int() -> None:
 # --- end_state -------------------------------------------------------------------------
 
 
-def _predicate(**kwargs) -> StatePredicate:
+def _predicate(**kwargs: Any) -> StatePredicate:
     return StatePredicate.model_validate(kwargs)
 
 
@@ -184,22 +193,24 @@ def test_end_state_equals_needs_exactly_one_match() -> None:
     )
     check = check_end_state(predicate, BEFORE, "end_state[0]")
     assert not check.passed
-    assert "expected exactly 1 row in invoices" in check.detail and "found 2: " in check.detail
+    assert "expected exactly 1 row in invoices" in _detail(check) and "found 2: " in _detail(check)
 
     none = _predicate(table="invoices", where={"id": "INV-9"}, equals={"status": "open"})
-    assert check_end_state(none, BEFORE, "x").detail.endswith("found 0")
+    assert _detail(check_end_state(none, BEFORE, "x")).endswith("found 0")
 
 
 def test_end_state_hints_unknown_columns_and_tables() -> None:
     typo = _predicate(table="invoices", where={"invoice_id": "INV-1"}, equals={"status": "open"})
-    assert "(unknown column(s): invoice_id)" in check_end_state(typo, BEFORE, "x").detail
+    assert "(unknown column(s): invoice_id)" in _detail(check_end_state(typo, BEFORE, "x"))
 
     missing_column = _predicate(table="invoices", where={"id": "INV-1"}, equals={"total": 5})
-    assert "total: expected 5, got <missing>" in check_end_state(missing_column, BEFORE, "x").detail
+    assert "total: expected 5, got <missing>" in _detail(
+        check_end_state(missing_column, BEFORE, "x")
+    )
 
     table = _predicate(table="payments", where={"id": "P-1"}, equals={"amount": 5})
     check = check_end_state(table, BEFORE, "x")
-    assert not check.passed and "table 'payments' not in snapshot" in check.detail
+    assert not check.passed and "table 'payments' not in snapshot" in _detail(check)
     assert check_end_state(_predicate(table="payments", where={}, absent=True), BEFORE, "x").passed
 
 
@@ -210,7 +221,9 @@ def test_end_state_absent() -> None:
     sent = _after(outbox=[{"kind": "reminder", "payload": {"invoice_id": "INV-1"}}])
     check = check_end_state(predicate, sent, "x")
     assert not check.passed
-    assert check.detail.startswith('expected no row in outbox where {"kind": "reminder"}, found 1')
+    assert _detail(check).startswith(
+        'expected no row in outbox where {"kind": "reminder"}, found 1'
+    )
 
 
 def test_end_state_value_comparison() -> None:
@@ -259,7 +272,7 @@ def test_max_steps() -> None:
         ([1, 2], [2, 1], False),
     ],
 )
-def test_values_equal(a, b, equal: bool) -> None:
+def test_values_equal(a: Any, b: Any, equal: bool) -> None:
     assert values_equal(a, b) is equal
 
 
