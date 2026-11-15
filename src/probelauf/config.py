@@ -22,8 +22,9 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import Field, ValidationError
 
+from probelauf._model import Model
 from probelauf.adapters import AgentUnderTest, Environment
 from probelauf.trace import TraceSource
 
@@ -40,31 +41,27 @@ class ConfigError(ValueError):
     """The project, a factory or an agent config is missing or invalid."""
 
 
-class _Adapters(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class _Adapters(Model):
     environment: str
     agent: str
     traces: str | None = None
 
 
-class _Run(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class _Run(Model):
     k: int = Field(default=3, ge=1)
     max_steps_default: int = Field(default=10, ge=1)
     scenarios_dir: str = "scenarios"
     configs_dir: str = "configs"
 
 
-class _Draft(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class _Draft(Model):
     policy_config: str | None = None
     drafts_dir: str = "drafts"
     max_retries: int = Field(default=2, ge=0)
     validation_k: int = Field(default=1, ge=1)
 
 
-class _ProjectFile(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class _ProjectFile(Model):
     adapters: _Adapters
     run: _Run = _Run()
     draft: _Draft = _Draft()

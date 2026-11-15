@@ -6,13 +6,22 @@ from pathlib import Path
 from typing import Any, Literal, Self
 
 import yaml
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import AwareDatetime, Field, ValidationError, field_validator, model_validator
+
+from probelauf._model import Model
+from probelauf.toolcall import ToolArgs, ToolCall
 
 Scalar = str | int | float | bool | None
 """A single column value in a :class:`StatePredicate`."""
 
 Fact = bool | int | float | str | list[str] | list[int | float]
 """A value in :attr:`Expected.answer_facts`."""
+
+Row = dict[str, Any]
+"""One table row: column name to value. The columns depend on the system under test."""
+
+Fixtures = dict[str, list[Row]]
+"""Table name to rows, as in :attr:`Scenario.fixtures`."""
 
 _ID_PATTERN = r"^[a-z0-9]+(-[a-z0-9]+)*$"
 
@@ -21,39 +30,26 @@ class ScenarioError(ValueError):
     """A scenario file could not be loaded or is invalid."""
 
 
-class _Model(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-
-class HistoryToolCall(_Model):
-    """One tool call the agent made in an earlier turn, with what it got back.
-
-    Attributes:
-        name (str): Tool name.
-        args (dict[str, Any]): Arguments as sent.
-        result (Any): The tool's result, ``None`` on error.
-        error (str | None): Error message if the call failed.
-    """
-
-    name: str = Field(min_length=1)
-    args: dict[str, Any] = {}
-    result: Any = None
-    error: str | None = None
-
-
-class HistoryMessage(_Model):
+class HistoryMessage(Model):
     """One earlier message of the conversation.
 
     Attributes:
         role (Literal["user", "assistant"]): Who wrote it.
         content (str): The message text.
-        tool_calls (list[HistoryToolCall]): Tool calls the agent made before this message,
-            in order. Assistant messages only.
+        tool_calls (list[ToolCall]): Tool calls the agent made before this message, in
+            order. Assistant messages only.
     """
 
     role: Literal["user", "assistant"]
     content: str = Field(min_length=1)
-    tool_calls: list[HistoryToolCall] = []
+    tool_calls: list[ToolCall] = []
+
+    @field_validator("tool_calls")
+    @classmethod
+    def _tool_names_not_empty(cls, calls: list[ToolCall]) -> list[ToolCall]:
+        if any(not c.name for c in calls):
+            raise ValueError("every tool call needs a name")
+        return calls
 
     @model_validator(mode="after")
     def _tool_calls_only_for_assistant(self) -> Self:
@@ -62,7 +58,7 @@ class HistoryMessage(_Model):
         return self
 
 
-class UserSpec(_Model):
+class UserSpec(Model):
     """The simulated user's side of a scenario.
 
     Attributes:
@@ -93,7 +89,7 @@ class UserSpec(_Model):
         return self
 
 
-class StatePredicate(_Model):
+class StatePredicate(Model):
     """One expectation on the end state.
 
     With ``equals``: exactly one row in ``table`` matches ``where`` and has these values.
@@ -118,7 +114,7 @@ class StatePredicate(_Model):
         return self
 
 
-class Expected(_Model):
+class Expected(Model):
     """The expected outcome of a scenario. All set checks must pass.
 
     Attributes:
@@ -148,22 +144,22 @@ class Expected(_Model):
         return self
 
 
-class ReferenceCall(_Model):
+class ReferenceCall(Model):
     """One tool call of a scenario's reference solution.
 
     Attributes:
         name (str): Tool name.
-        args (dict[str, Any]): Arguments, as the tool expects them.
+        args (ToolArgs): Arguments, as the tool expects them.
         expect_error (bool): The call is supposed to fail, e.g. for an unknown id in an
             error-handling scenario.
     """
 
     name: str = Field(min_length=1)
-    args: dict[str, Any] = {}
+    args: ToolArgs = {}
     expect_error: bool = False
 
 
-class Origin(_Model):
+class Origin(Model):
     """Where a scenario came from. Ignored by grading.
 
     Attributes:
@@ -179,7 +175,7 @@ class Origin(_Model):
     reference_calls: list[ReferenceCall] = []
 
 
-class Scenario(_Model):
+class Scenario(Model):
     """A start state plus a user goal plus the expected end state.
 
     Attributes:
@@ -187,7 +183,7 @@ class Scenario(_Model):
         version (int): Bumped whenever the scenario's content changes.
         clock (datetime): Frozen "now" for the run. Must be timezone-aware.
         user (UserSpec): The user's opening message and goal, see :class:`UserSpec`.
-        fixtures (dict[str, list[dict[str, Any]]]): Table name to rows, seeded by
+        fixtures (Fixtures): Table name to rows, seeded by
             :meth:`~probelauf.adapters.Environment.reset`.
         expected (Expected): The checks a run must pass, see :class:`Expected`.
         origin (Origin | None): Provenance for drafted scenarios, see :class:`Origin`. Part
@@ -198,7 +194,7 @@ class Scenario(_Model):
     version: int = Field(ge=1)
     clock: AwareDatetime
     user: UserSpec
-    fixtures: dict[str, list[dict[str, Any]]] = {}
+    fixtures: Fixtures = {}
     expected: Expected
     origin: Origin | None = None
 

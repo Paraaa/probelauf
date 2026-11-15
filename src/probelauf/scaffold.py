@@ -10,8 +10,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from probelauf.adapters import EnvironmentDescription
-from probelauf.scenario import HistoryMessage, HistoryToolCall
-from probelauf.trace import Trace, TraceToolCall, TraceTurn
+from probelauf.scenario import Fixtures, HistoryMessage, Row
+from probelauf.toolcall import ToolCall
+from probelauf.trace import Trace, TraceTurn
 
 MIN_MATCHING_FIELDS = 2
 """A result object needs at least this many fields that are columns of a table."""
@@ -35,9 +36,9 @@ class Scaffold:
         history (list[HistoryMessage]): The turns before the message under test, with the
             agent's tool calls; consecutive messages of one role merged.
         opening_message (str): The user message(s) right before the turn under test.
-        fixtures (dict[str, list[dict[str, Any]]]): Rows found in the tool results up to
+        fixtures (Fixtures): Rows found in the tool results up to
             the cut, by table; the last version of a row wins.
-        tested_calls (list[TraceToolCall]): The tool calls of the turn under test, as
+        tested_calls (list[ToolCall]): The tool calls of the turn under test, as
             recorded.
     """
 
@@ -46,8 +47,8 @@ class Scaffold:
     clock: str
     history: list[HistoryMessage]
     opening_message: str
-    fixtures: dict[str, list[dict[str, Any]]]
-    tested_calls: list[TraceToolCall]
+    fixtures: Fixtures
+    tested_calls: list[ToolCall]
 
 
 def build_scaffold(trace: Trace, cut_turn: int, description: EnvironmentDescription) -> Scaffold:
@@ -102,17 +103,15 @@ def build_scaffold(trace: Trace, cut_turn: int, description: EnvironmentDescript
     )
 
 
-def fixtures_from_calls(
-    calls: list[TraceToolCall], tables: dict[str, list[str]]
-) -> dict[str, list[dict[str, Any]]]:
+def fixtures_from_calls(calls: list[ToolCall], tables: dict[str, list[str]]) -> Fixtures:
     """Collect fixture rows from recorded tool results.
 
     Args:
-        calls (list[TraceToolCall]): Calls in order; failed calls are ignored.
+        calls (list[ToolCall]): Calls in order; failed calls are ignored.
         tables (dict[str, list[str]]): Table name to columns.
 
     Returns:
-        dict[str, list[dict[str, Any]]]: Table to rows, in first-seen order, each row in
+        Fixtures: Table to rows, in first-seen order, each row in
         its last-seen version. Tables without rows are left out.
     """
     rows: dict[str, dict[Any, dict[str, Any]]] = {}
@@ -129,7 +128,7 @@ def fixtures_from_calls(
     return {table: list(by_key.values()) for table, by_key in rows.items() if by_key}
 
 
-def _objects(result: Any) -> list[dict[str, Any]]:
+def _objects(result: Any) -> list[Row]:
     """Dicts in a result: the result itself, its list items, or lists of dicts inside it."""
     if isinstance(result, list):
         return [r for r in result if isinstance(r, dict)]
@@ -166,9 +165,9 @@ def _merge(turns: list[TraceTurn]) -> list[HistoryMessage]:
     run; without one, they are dropped with the turn.
     """
     merged: list[HistoryMessage] = []
-    pending: list[HistoryToolCall] = []
+    pending: list[ToolCall] = []
     for turn in turns:
-        calls = [HistoryToolCall(**c.model_dump()) for c in turn.tool_calls]
+        calls = list(turn.tool_calls)
         if not turn.content.strip():
             pending = [*pending, *calls] if turn.role == "assistant" else []
             continue

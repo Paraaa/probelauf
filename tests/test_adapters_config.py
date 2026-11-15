@@ -65,7 +65,7 @@ def test_fake_agent_script_can_mutate_env() -> None:
 
     def act(e: FakeEnvironment) -> AgentTurn:
         e.tables["t"][0]["v"] = "b"
-        return AgentTurn("done", [ToolCall("update", {"id": 1}, {"ok": True})])
+        return AgentTurn("done", [ToolCall(name="update", args={"id": 1}, result={"ok": True})])
 
     agent = FakeAgent({"do it": act, "hi": AgentTurn("hello")}, env=env)
     turn = agent.send("do it", env.mcp_servers(), max_steps=5, history=[])

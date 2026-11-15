@@ -12,16 +12,17 @@ import json
 import os
 import re
 import secrets
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from importlib.metadata import version as _package_version
 from pathlib import Path
 from types import TracebackType
 from typing import Any, Literal, Self
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
+from pydantic import AwareDatetime, BaseModel, Field, TypeAdapter, ValidationError
 
-from probelauf.adapters import Snapshot, ToolCall
+from probelauf._model import Model
+from probelauf.adapters import Snapshot
 from probelauf.config import AgentConfig, Project
 from probelauf.scenario import (
     HistoryMessage,
@@ -31,6 +32,7 @@ from probelauf.scenario import (
     load_scenario,
     load_scenarios,
 )
+from probelauf.toolcall import ToolCall
 
 DRAFT = "draft"
 """Benchmark name of a run over the current scenarios instead of a release."""
@@ -45,14 +47,10 @@ class StoreError(ValueError):
     """A benchmark or run is missing, invalid or would be overwritten."""
 
 
-class _Model(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-
 # --- benchmarks ------------------------------------------------------------------------
 
 
-class ScenarioRef(_Model):
+class ScenarioRef(Model):
     """One scenario in a release, pinned by version and content hash.
 
     Attributes:
@@ -66,7 +64,7 @@ class ScenarioRef(_Model):
     sha256: str
 
 
-class Manifest(_Model):
+class Manifest(Model):
     """A released benchmark, stored as ``.probelauf/benchmarks/<name>.json``.
 
     Attributes:
@@ -221,7 +219,7 @@ def _load_scenarios_lenient(directory: Path) -> tuple[dict[str, Scenario], list[
 # --- runs ------------------------------------------------------------------------------
 
 
-class ConfigRef(_Model):
+class ConfigRef(Model):
     """The agent config a run used.
 
     Attributes:
@@ -233,7 +231,7 @@ class ConfigRef(_Model):
     sha256: str
 
 
-class RunInfo(_Model):
+class RunInfo(Model):
     """Run metadata, stored as ``run.json``.
 
     Attributes:
@@ -266,7 +264,7 @@ class RunInfo(_Model):
         return self.finished_at is not None and not self.interrupted
 
 
-class Check(_Model):
+class Check(Model):
     """One grading check of one result.
 
     Attributes:
@@ -283,7 +281,7 @@ class Check(_Model):
     data: dict[str, Any] | None = None
 
 
-class Result(_Model):
+class Result(Model):
     """The outcome of one scenario repeat, one entry in ``results.json``.
 
     Attributes:
@@ -305,7 +303,7 @@ class Result(_Model):
     duration_s: float = Field(ge=0)
 
 
-class Transcript(_Model):
+class Transcript(Model):
     """Everything that happened in one scenario repeat, for debugging and review.
 
     Attributes:
@@ -314,8 +312,7 @@ class Transcript(_Model):
         history (list[HistoryMessage]): The conversation before the message under test.
         opening_message (str): The message sent to the agent.
         reply (str | None): The agent's reply, ``None`` if it failed.
-        tool_calls (list[dict[str, Any]]): Every :class:`~probelauf.adapters.ToolCall` as
-            a dict.
+        tool_calls (list[ToolCall]): Every tool call of the turn, in order.
         snapshot_before (Snapshot | None): State after reset.
         snapshot_after (Snapshot | None): State after the agent's turn.
         extracted_facts (dict[str, Any] | None): What the fact extractor read from the
@@ -327,22 +324,10 @@ class Transcript(_Model):
     history: list[HistoryMessage] = []
     opening_message: str
     reply: str | None = None
-    tool_calls: list[dict[str, Any]] = []
+    tool_calls: list[ToolCall] = []
     snapshot_before: Snapshot | None = None
     snapshot_after: Snapshot | None = None
     extracted_facts: dict[str, Any] | None = None
-
-    @staticmethod
-    def tool_calls_from(calls: list[ToolCall]) -> list[dict[str, Any]]:
-        """Convert tool calls for :attr:`tool_calls`.
-
-        Args:
-            calls (list[ToolCall]): From :attr:`~probelauf.adapters.AgentTurn.tool_calls`.
-
-        Returns:
-            list[dict[str, Any]]: One dict per call.
-        """
-        return [asdict(c) for c in calls]
 
 
 @dataclass(frozen=True)

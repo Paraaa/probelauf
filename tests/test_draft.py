@@ -222,8 +222,8 @@ def test_positive_writing_turn_needs_no_model() -> None:
 def test_prompt_contains_policy_tools_dates_trace_scaffold_and_rejections() -> None:
     scaffold = build_scaffold(TRACE, 1, INPUTS.description)
     system, user = build_messages(TRACE, CUT, scaffold, INPUTS)  # type: ignore[arg-type]
-    assert "Never copy its reply" in system["content"]
-    text = user["content"]
+    assert "Never copy its reply" in system.content
+    text = user.content
     assert "Only report the asked time window." in text
     assert '"name": "get_invoices"' in text and '"writes": true' in text
     assert "- 3 months ago: 2026-07-14" in text

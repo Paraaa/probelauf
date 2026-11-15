@@ -21,13 +21,15 @@ from datetime import date, datetime, timedelta
 from typing import Any, Literal, Protocol, runtime_checkable
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import Field, ValidationError
 
+from probelauf._model import Model
 from probelauf.adapters import DraftingEnvironment, EnvironmentDescription
 from probelauf.config import AgentConfig
 from probelauf.cut import Cut
+from probelauf.llm import ChatMessage
 from probelauf.scaffold import Scaffold, ScaffoldError, build_scaffold
-from probelauf.scenario import Fact, Scenario, StatePredicate
+from probelauf.scenario import Expected, Fact, Fixtures, Scenario, StatePredicate
 from probelauf.trace import Trace
 from probelauf.truth import GroundTruth, GroundTruthError, compute_ground_truth
 
@@ -67,11 +69,11 @@ class DraftModel(Protocol):
         """str: Model name, recorded in the review file."""
         ...
 
-    def complete(self, messages: list[dict[str, str]], schema: dict[str, Any]) -> str:
+    def complete(self, messages: list[ChatMessage], schema: dict[str, Any]) -> str:
         """Return the reply to ``messages``, a JSON object matching ``schema``.
 
         Args:
-            messages (list[dict[str, str]]): Chat messages.
+            messages (list[ChatMessage]): Chat messages.
             schema (dict[str, Any]): JSON schema of the reply.
 
         Returns:
@@ -80,11 +82,7 @@ class DraftModel(Protocol):
         ...
 
 
-class _Model(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-
-class ProposedCall(_Model):
+class ProposedCall(Model):
     """One tool call of the proposed reference solution.
 
     Attributes:
@@ -98,7 +96,7 @@ class ProposedCall(_Model):
     expect_error: bool = False
 
 
-class DraftProposal(_Model):
+class DraftProposal(Model):
     """The judgment part of a draft, as the model returns it.
 
     Attributes:
@@ -111,7 +109,7 @@ class DraftProposal(_Model):
             as a whole, otherwise it's set from the cut.
         reference_calls (list[ProposedCall]): The correct tool calls for the turn under test.
         answer_facts (dict[str, Fact] | None): Facts the reply must state, if any.
-        extra_fixtures (dict[str, list[dict[str, Any]]]): Rows to add to the scaffold's
+        extra_fixtures (Fixtures): Rows to add to the scaffold's
             fixtures; a row with an existing ``id`` replaces it.
         guards (list[StatePredicate]): Records that must stay as they are, for requests that
             change something.
@@ -124,7 +122,7 @@ class DraftProposal(_Model):
     cut_turn: int | None = None
     reference_calls: list[ProposedCall] = []
     answer_facts: dict[str, Fact] | None = None
-    extra_fixtures: dict[str, list[dict[str, Any]]] = {}
+    extra_fixtures: Fixtures = {}
     guards: list[StatePredicate] = Field(default=[])
 
 
@@ -231,12 +229,12 @@ def draft_scenario(
             if on_attempt is not None:
                 on_attempt(attempt, str(e))
             messages += [
-                {"role": "assistant", "content": reply},
-                {
-                    "role": "user",
-                    "content": f"That draft was rejected: {e}\n\n"
+                ChatMessage(role="assistant", content=reply),
+                ChatMessage(
+                    role="user",
+                    content=f"That draft was rejected: {e}\n\n"
                     "Fix it and reply with the complete JSON object again.",
-                },
+                ),
             ]
             continue
         if on_attempt is not None:
@@ -324,13 +322,15 @@ def _finish(
     _check_columns(proposal.extra_fixtures, description.tables)
     writes = _writes(description)
     reads_only = not any(c.name in writes for c in proposal.reference_calls)
-    expected: dict[str, Any] = {}
-    if proposal.answer_facts:
-        expected["answer_facts"] = proposal.answer_facts
-    if proposal.guards:
-        expected["end_state"] = [g.model_dump(exclude_defaults=True) for g in proposal.guards]
-    elif not proposal.answer_facts or reads_only:
-        expected["state_unchanged"] = True  # placeholder; ground truth derives the state
+    try:
+        expected = Expected(
+            answer_facts=proposal.answer_facts or None,
+            end_state=list(proposal.guards) or None,
+            # placeholder; ground truth derives the state
+            state_unchanged=not proposal.guards and (not proposal.answer_facts or reads_only),
+        )
+    except ValidationError as e:
+        raise DraftError(f"the expected outcome is invalid: {_short(e)}") from e
     scenario = to_scenario(proposal, scaffold, trace, expected, taken_ids)
 
     truth = compute_ground_truth(env, scenario, derive_state=True)
@@ -355,7 +355,7 @@ def to_scenario(
     proposal: DraftProposal,
     scaffold: Scaffold,
     trace: Trace,
-    expected: dict[str, Any],
+    expected: Expected,
     taken_ids: set[str],
 ) -> Scenario:
     """Build the draft scenario from the scaffold and the proposal.
@@ -364,7 +364,7 @@ def to_scenario(
         proposal (DraftProposal): The judgment part.
         scaffold (Scaffold): The mechanical part.
         trace (Trace): The source trace.
-        expected (dict[str, Any]): The ``expected`` block before ground truth.
+        expected (Expected): The expected outcome before ground truth.
         taken_ids (set[str]): Ids that are already used.
 
     Returns:
@@ -398,17 +398,15 @@ def to_scenario(
         raise DraftError(f"the scenario is invalid: {_short(e)}") from e
 
 
-def merge_fixtures(
-    base: dict[str, list[dict[str, Any]]], extra: dict[str, list[dict[str, Any]]]
-) -> dict[str, list[dict[str, Any]]]:
+def merge_fixtures(base: Fixtures, extra: Fixtures) -> Fixtures:
     """Add rows to fixtures; a row whose ``id`` already exists replaces that row.
 
     Args:
-        base (dict[str, list[dict[str, Any]]]): The scaffold's fixtures.
-        extra (dict[str, list[dict[str, Any]]]): Rows from the drafter.
+        base (Fixtures): The scaffold's fixtures.
+        extra (Fixtures): Rows from the drafter.
 
     Returns:
-        dict[str, list[dict[str, Any]]]: The merged fixtures; ``base`` is unchanged.
+        Fixtures: The merged fixtures; ``base`` is unchanged.
     """
     merged = {table: [dict(r) for r in rows] for table, rows in base.items()}
     for table, rows in extra.items():
@@ -533,8 +531,8 @@ def build_messages(
             f"{reasons}\n\nAvoid these mistakes this time."
         )
     return [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": "\n\n".join(parts)},
+        ChatMessage(role="system", content=SYSTEM_PROMPT),
+        ChatMessage(role="user", content="\n\n".join(parts)),
     ]
 
 
@@ -560,7 +558,7 @@ def render_trace(trace: Trace) -> str:
     return "\n".join(lines)
 
 
-def _check_columns(fixtures: dict[str, list[dict[str, Any]]], tables: dict[str, list[str]]) -> None:
+def _check_columns(fixtures: Fixtures, tables: dict[str, list[str]]) -> None:
     """Raise :exc:`DraftError` for an unknown table or column in ``fixtures``."""
     problems = []
     for table, rows in fixtures.items():

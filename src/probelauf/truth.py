@@ -21,7 +21,7 @@ from typing import Any
 
 from probelauf.adapters import DraftingEnvironment, Snapshot, ToolCall
 from probelauf.grade import check_end_state, diff_snapshots, values_equal
-from probelauf.scenario import Expected, Fact, Scenario, StatePredicate
+from probelauf.scenario import Expected, Fact, Row, Scenario, StatePredicate
 
 
 class GroundTruthError(ValueError):
@@ -330,7 +330,7 @@ def _changes(predicate: StatePredicate, before: Snapshot) -> bool:
     return not check_end_state(predicate, before, "before").passed
 
 
-def _has_ids(rows: list[dict[str, Any]]) -> bool:
+def _has_ids(rows: list[Row]) -> bool:
     ids = [r.get("id") for r in rows]
     return all(i is not None for i in ids) and len(set(map(str, ids))) == len(ids)
 

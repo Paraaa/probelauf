@@ -11,7 +11,7 @@ from typing import Any
 
 from probelauf.adapters import AgentTurn, Snapshot
 from probelauf.extract import ExtractionError, FactExtractor, compare_facts
-from probelauf.scenario import Scenario, StatePredicate
+from probelauf.scenario import Row, Scenario, StatePredicate
 from probelauf.store import Check
 
 MISSING = "<missing>"
@@ -243,11 +243,11 @@ def _matches(row: dict[str, Any], where: dict[str, Any]) -> bool:
     return all(column in row and values_equal(row[column], v) for column, v in where.items())
 
 
-def _columns(rows: list[dict[str, Any]]) -> set[str]:
+def _columns(rows: list[Row]) -> set[str]:
     return {column for row in rows for column in row}
 
 
-def _keyed(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+def _keyed(rows: list[Row]) -> dict[str, dict[str, Any]]:
     """Rows by ``id`` if every row has a unique one, else by position."""
     ids = [r.get("id") for r in rows]
     if rows and all(i is not None for i in ids) and len(set(map(str, ids))) == len(ids):

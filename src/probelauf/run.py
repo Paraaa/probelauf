@@ -234,9 +234,7 @@ def run_attempt(
         )
     except Exception as e:
         return finish("harness_error", error=f"agent failed: {_describe(e)}")
-    transcript = transcript.model_copy(
-        update={"reply": turn.reply, "tool_calls": Transcript.tool_calls_from(turn.tool_calls)}
-    )
+    transcript = transcript.model_copy(update={"reply": turn.reply, "tool_calls": turn.tool_calls})
 
     try:
         after = env.snapshot()

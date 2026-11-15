@@ -47,7 +47,7 @@ def _after(**changes) -> dict:
 
 
 def _turn(*names: str) -> AgentTurn:
-    return AgentTurn("Reply.", [ToolCall(n, {"invoice_id": "INV-1"}) for n in names])
+    return AgentTurn("Reply.", [ToolCall(name=n, args={"invoice_id": "INV-1"}) for n in names])
 
 
 def _scenario(**expected) -> Scenario:
@@ -275,7 +275,7 @@ def test_runner_uses_grade_by_default(tmp_path: Path) -> None:
 
     def remind(env: FakeEnvironment) -> AgentTurn:
         env.tables.setdefault("outbox", []).append({"kind": "reminder"})
-        return AgentTurn("Sent.", [ToolCall("send_reminder", {"invoice_id": "INV-1043"})])
+        return AgentTurn("Sent.", [ToolCall(name="send_reminder", args={"invoice_id": "INV-1043"})])
 
     env = FakeEnvironment()
     agent = FakeAgent({EXAMPLE.user.opening_message: remind}, env=env)

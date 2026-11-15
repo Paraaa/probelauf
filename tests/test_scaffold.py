@@ -3,7 +3,7 @@ import pytest
 from probelauf import parse_trace
 from probelauf.adapters import EnvironmentDescription, ToolSpec
 from probelauf.scaffold import ScaffoldError, build_scaffold, fixtures_from_calls
-from probelauf.trace import TraceToolCall
+from probelauf.toolcall import ToolCall
 
 DESCRIPTION = EnvironmentDescription(
     tools=[
@@ -81,11 +81,11 @@ def test_cut_must_be_an_assistant_turn() -> None:
 
 def test_rows_are_mapped_to_the_best_matching_table() -> None:
     calls = [
-        TraceToolCall(name="x", result={"invoices": [OPEN], "total": 3}),
-        TraceToolCall(name="x", result={"id": "C-2", "name": "Anna", "vip": True, "x": 1}),
-        TraceToolCall(name="x", result={"sent": True, "invoice_id": "INV-1"}),
-        TraceToolCall(name="x", result=[{"id": "C-3", "name": "Jo", "email": "jo@x"}]),
-        TraceToolCall(name="x", error="boom", result=[OPEN]),
+        ToolCall(name="x", result={"invoices": [OPEN], "total": 3}),
+        ToolCall(name="x", result={"id": "C-2", "name": "Anna", "vip": True, "x": 1}),
+        ToolCall(name="x", result={"sent": True, "invoice_id": "INV-1"}),
+        ToolCall(name="x", result=[{"id": "C-3", "name": "Jo", "email": "jo@x"}]),
+        ToolCall(name="x", error="boom", result=[OPEN]),
     ]
     assert fixtures_from_calls(calls, DESCRIPTION.tables) == {
         "invoices": [OPEN],

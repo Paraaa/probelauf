@@ -15,6 +15,7 @@ import openai
 from openai import OpenAI
 from pydantic import BaseModel, ConfigDict, ValidationError, create_model
 
+from probelauf.llm import ChatMessage, as_openai_messages
 from probelauf.scenario import Fact
 from probelauf.store import Check
 
@@ -138,9 +139,9 @@ class Extractor:
         """
         schema = build_schema(answer_facts)
         validator = _validator(answer_facts)
-        messages: list[dict[str, str]] = [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": build_prompt(question, reply, answer_facts)},
+        messages = [
+            ChatMessage(role="system", content=SYSTEM_PROMPT),
+            ChatMessage(role="user", content=build_prompt(question, reply, answer_facts)),
         ]
         error = ""
         for _attempt in range(2):
@@ -151,23 +152,23 @@ class Extractor:
             except (json.JSONDecodeError, ValidationError) as e:
                 error = str(e).splitlines()[0] if str(e) else type(e).__name__
                 messages += [
-                    {"role": "assistant", "content": content},
-                    {
-                        "role": "user",
-                        "content": f"That output was invalid ({error}). "
+                    ChatMessage(role="assistant", content=content),
+                    ChatMessage(
+                        role="user",
+                        content=f"That output was invalid ({error}). "
                         "Reply with only the JSON object, matching the fields exactly.",
-                    },
+                    ),
                 ]
         raise ExtractionError(f"extractor returned invalid output twice: {error}")
 
-    def _complete(self, messages: list[dict[str, str]], schema: dict[str, Any]) -> str:
+    def _complete(self, messages: list[ChatMessage], schema: dict[str, Any]) -> str:
         """One completion, with the json_schema → json_object fallback."""
         try:
             if self._json_schema_supported:
                 try:
                     response = self.client.chat.completions.create(
                         model=self._model,
-                        messages=messages,
+                        messages=as_openai_messages(messages),
                         temperature=0,
                         response_format={
                             "type": "json_schema",
@@ -177,18 +178,15 @@ class Extractor:
                     return response.choices[0].message.content or ""
                 except (openai.BadRequestError, openai.UnprocessableEntityError):
                     self._json_schema_supported = False
+            hint = f"\n\nRespond with JSON matching this schema:\n{json.dumps(schema)}"
             with_schema = [
                 *messages[:1],
-                {
-                    "role": "user",
-                    "content": messages[1]["content"]
-                    + f"\n\nRespond with JSON matching this schema:\n{json.dumps(schema)}",
-                },
+                messages[1].model_copy(update={"content": messages[1].content + hint}),
                 *messages[2:],
             ]
             response = self.client.chat.completions.create(
                 model=self._model,
-                messages=with_schema,
+                messages=as_openai_messages(with_schema),
                 temperature=0,
                 response_format={"type": "json_object"},
             )

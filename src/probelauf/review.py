@@ -13,11 +13,13 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
+from pydantic import AwareDatetime, ConfigDict, Field, ValidationError
 
+from probelauf._model import Model
 from probelauf.adapters import ToolCall
 from probelauf.config import Project
 from probelauf.draft import DraftResult, render_trace
-from probelauf.scenario import Scenario, ScenarioError, dump_scenario, load_scenario
+from probelauf.scenario import Fixtures, Scenario, ScenarioError, dump_scenario, load_scenario
 from probelauf.store import Result, Transcript
 
 REVIEW_SUFFIX = ".review.md"
@@ -56,6 +58,33 @@ class Validation:
     results: list[Result]
     transcripts: list[Transcript]
     note: str | None = None
+
+
+class Rejection(Model):
+    """One rejected draft, as recorded in ``rejected.jsonl``.
+
+    Attributes:
+        id (str): Id of the rejected draft.
+        source_traces (list[str]): The traces it was drafted from.
+        reason (str): Why it was rejected; shown to the drafter as a negative example.
+        redraft (bool): Whether its traces may be drafted again.
+        rejected_at (datetime): When it was rejected.
+    """
+
+    id: str
+    source_traces: list[str] = []
+    reason: str = Field(min_length=1)
+    redraft: bool = False
+    rejected_at: AwareDatetime
+
+
+class _ReviewMeta(Model):
+    """The front matter of a review file, as far as :func:`list_drafts` reads it."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    validation: str = "?"
+    archetype: str = "?"
 
 
 @dataclass(frozen=True)
@@ -130,8 +159,8 @@ def list_drafts(project: Project) -> list[DraftInfo]:
             DraftInfo(
                 id=path.stem,
                 path=path,
-                validation=str(meta.get("validation", "?")),
-                archetype=str(meta.get("archetype", "?")),
+                validation=meta.validation,
+                archetype=meta.archetype,
                 source_traces=sources,
                 valid=valid,
             )
@@ -190,40 +219,40 @@ def reject(project: Project, draft_id: str, reason: str, redraft: bool = False) 
         sources = scenario.origin.source_traces if scenario.origin else []
     except ScenarioError:
         sources = []
-    entry = {
-        "id": draft_id,
-        "source_traces": sources,
-        "reason": reason.strip(),
-        "redraft": redraft,
-        "rejected_at": datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z"),
-    }
+    entry = Rejection(
+        id=draft_id,
+        source_traces=sources,
+        reason=reason.strip(),
+        redraft=redraft,
+        rejected_at=datetime.now(UTC).replace(microsecond=0),
+    )
     with (path.parent / REJECTED_FILE).open("a", encoding="utf-8") as f:
-        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        f.write(entry.model_dump_json() + "\n")
     path.unlink()
     (path.parent / f"{draft_id}{REVIEW_SUFFIX}").unlink(missing_ok=True)
 
 
-def load_rejections(project: Project) -> list[dict[str, Any]]:
+def load_rejections(project: Project) -> list[Rejection]:
     """Read ``rejected.jsonl``, oldest first.
 
     Args:
         project (Project): The project.
 
     Returns:
-        list[dict[str, Any]]: One entry per rejection; empty if there's no file.
+        list[Rejection]: One entry per rejection; empty if there's no file.
 
     Raises:
-        ReviewError: A line isn't valid JSON.
+        ReviewError: A line isn't a valid :class:`Rejection`.
     """
     path = project.draft.drafts_dir / REJECTED_FILE
     if not path.is_file():
         return []
-    entries = []
+    entries: list[Rejection] = []
     for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         if line.strip():
             try:
-                entries.append(json.loads(line))
-            except json.JSONDecodeError as e:
+                entries.append(Rejection.model_validate_json(line))
+            except ValidationError as e:
                 raise ReviewError(f"{path}:{n}: {e}") from e
     return entries
 
@@ -237,7 +266,7 @@ def rejection_reasons(project: Project) -> list[str]:
     Returns:
         list[str]: At most :data:`MAX_REJECTIONS_IN_PROMPT` reasons, oldest first.
     """
-    return [str(e["reason"]) for e in load_rejections(project)][-MAX_REJECTIONS_IN_PROMPT:]
+    return [e.reason for e in load_rejections(project)][-MAX_REJECTIONS_IN_PROMPT:]
 
 
 def rejection_reasons_by_trace(project: Project) -> dict[str, list[str]]:
@@ -252,8 +281,8 @@ def rejection_reasons_by_trace(project: Project) -> dict[str, list[str]]:
     """
     reasons: dict[str, list[str]] = {}
     for entry in load_rejections(project):
-        for trace_id in entry.get("source_traces", []):
-            reasons.setdefault(trace_id, []).append(str(entry["reason"]))
+        for trace_id in entry.source_traces:
+            reasons.setdefault(trace_id, []).append(entry.reason)
     return reasons
 
 
@@ -274,8 +303,8 @@ def processed_trace_ids(project: Project) -> set[str]:
             if scenario.origin:
                 ids.update(scenario.origin.source_traces)
     for entry in load_rejections(project):
-        if not entry.get("redraft"):
-            ids.update(entry.get("source_traces", []))
+        if not entry.redraft:
+            ids.update(entry.source_traces)
     return ids
 
 
@@ -320,19 +349,19 @@ def _lenient(directory: Path) -> list[Scenario]:
     return scenarios
 
 
-def _front_matter(path: Path) -> dict[str, Any]:
+def _front_matter(path: Path) -> _ReviewMeta:
+    """The review file's front matter; defaults if it's missing or doesn't parse."""
     try:
         text = path.read_text(encoding="utf-8")
     except OSError:
-        return {}
+        return _ReviewMeta()
     if not text.startswith("---\n"):
-        return {}
+        return _ReviewMeta()
     block = text[4:].split("\n---\n", 1)[0]
     try:
-        data = yaml.safe_load(block)
-    except yaml.YAMLError:
-        return {}
-    return data if isinstance(data, dict) else {}
+        return _ReviewMeta.model_validate(yaml.safe_load(block))
+    except (yaml.YAMLError, ValidationError):
+        return _ReviewMeta()
 
 
 # --- the review file -------------------------------------------------------------------
@@ -432,7 +461,7 @@ def _fixture_lines(result: DraftResult) -> list[str]:
     recorded = result.scaffold.fixtures if result.scaffold else {}
     added = result.proposal.extra_fixtures if result.proposal else {}
 
-    def describe(fixtures: dict[str, list[dict[str, Any]]]) -> str:
+    def describe(fixtures: Fixtures) -> str:
         parts = [
             f"{table} " + ", ".join(str(r.get("id", "(row)")) for r in rows)
             for table, rows in fixtures.items()
@@ -474,7 +503,7 @@ def _validation_lines(validation: Validation) -> list[str]:
             if not check.passed:
                 lines.append(f"- failed `{check.name}`: {check.detail}")
         for call in transcript.tool_calls:
-            lines.append(f"- tool `{call['name']}({_json(call['args'], 200)})`")
+            lines.append(f"- tool `{call.name}({_json(call.args, 200)})`")
         if transcript.reply is not None:
             lines.append(f"- reply: {transcript.reply}")
         lines.append("")

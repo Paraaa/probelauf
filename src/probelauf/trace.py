@@ -8,7 +8,10 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol, Self, runtime_checkable
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import AwareDatetime, Field, ValidationError, model_validator
+
+from probelauf._model import Model
+from probelauf.toolcall import ToolCall
 
 Rating = Literal["positive", "negative"]
 """User feedback on a whole trace or one assistant turn."""
@@ -18,11 +21,7 @@ class TraceError(ValueError):
     """A trace or trace source is invalid."""
 
 
-class _Model(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-
-class Feedback(_Model):
+class Feedback(Model):
     """User feedback, e.g. a thumbs up or down.
 
     Attributes:
@@ -34,46 +33,32 @@ class Feedback(_Model):
     comment: str | None = None
 
 
-class TraceToolCall(_Model):
-    """One tool call the agent made in production.
-
-    Attributes:
-        name (str): Tool name.
-        args (dict[str, Any]): Arguments as sent.
-        result (Any): The tool's result, ``None`` on error.
-        error (str | None): Error message if the call failed.
-    """
-
-    name: str = Field(min_length=1)
-    args: dict[str, Any] = {}
-    result: Any = None
-    error: str | None = None
-
-
-class TraceTurn(_Model):
+class TraceTurn(Model):
     """One message of a trace.
 
     Attributes:
         role (Literal["user", "assistant"]): Who wrote it.
         content (str): The message text.
-        tool_calls (list[TraceToolCall]): Tool calls the agent made before this reply, in
-            order. Assistant turns only.
+        tool_calls (list[ToolCall]): Tool calls the agent made before this reply, in order.
+            Assistant turns only.
         feedback (Feedback | None): Feedback on this reply. Assistant turns only.
     """
 
     role: Literal["user", "assistant"]
     content: str
-    tool_calls: list[TraceToolCall] = []
+    tool_calls: list[ToolCall] = []
     feedback: Feedback | None = None
 
     @model_validator(mode="after")
     def _assistant_only_fields(self) -> Self:
         if self.role == "user" and (self.tool_calls or self.feedback):
             raise ValueError("user turns can't have tool_calls or feedback")
+        if any(not c.name for c in self.tool_calls):
+            raise ValueError("every tool call needs a name")
         return self
 
 
-class Trace(_Model):
+class Trace(Model):
     """A recorded conversation.
 
     Attributes:

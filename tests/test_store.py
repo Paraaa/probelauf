@@ -153,7 +153,9 @@ def test_unknown_benchmark(project: Project) -> None:
 
 
 def test_run_written_with_run_writer_is_readable(project: Project) -> None:
-    turn = AgentTurn("Done.", [ToolCall("get_invoices", {"customer_id": "C-1"}, [{"id": "I"}])])
+    turn = AgentTurn(
+        "Done.", [ToolCall(name="get_invoices", args={"customer_id": "C-1"}, result=[{"id": "I"}])]
+    )
     snapshot = {"invoices": [{"id": "I", "status": "open"}]}
 
     with RunWriter(project, "v1", CONFIG, environment_version="env-1", k=2) as writer:
@@ -164,7 +166,7 @@ def test_run_written_with_run_writer_is_readable(project: Project) -> None:
                 repeat=1,
                 opening_message="Hi",
                 reply=turn.reply,
-                tool_calls=Transcript.tool_calls_from(turn.tool_calls),
+                tool_calls=turn.tool_calls,
                 snapshot_before=snapshot,
                 snapshot_after=snapshot,
             ),
@@ -182,12 +184,7 @@ def test_run_written_with_run_writer_is_readable(project: Project) -> None:
 
     transcript = load_transcript(project, writer.run_id, "s", 1)
     assert transcript.tool_calls == [
-        {
-            "name": "get_invoices",
-            "args": {"customer_id": "C-1"},
-            "result": [{"id": "I"}],
-            "error": None,
-        }
+        ToolCall(name="get_invoices", args={"customer_id": "C-1"}, result=[{"id": "I"}])
     ]
     assert transcript.snapshot_before == transcript.snapshot_after == snapshot
     with pytest.raises(StoreError, match="no transcript"):

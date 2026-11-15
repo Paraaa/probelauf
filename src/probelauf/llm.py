@@ -2,14 +2,51 @@
 
 import json
 import os
-from typing import Any, Self
+from typing import Any, Literal, Self
 
 import openai
 from openai import OpenAI
+from openai.types.chat import ChatCompletionMessageParam
+from openai.types.chat.completion_create_params import ResponseFormat
+
+from probelauf._model import Model
 
 
 class LlmError(RuntimeError):
     """The model server can't be reached, rejects the request, or isn't configured."""
+
+
+class ChatMessage(Model):
+    """One message of a chat completion request.
+
+    Attributes:
+        role (Literal["system", "user", "assistant"]): Who wrote it.
+        content (str): The message text.
+    """
+
+    role: Literal["system", "user", "assistant"]
+    content: str
+
+
+def as_openai_messages(messages: list[ChatMessage]) -> list[ChatCompletionMessageParam]:
+    """Convert messages to the Chat Completions request format.
+
+    Args:
+        messages (list[ChatMessage]): The messages.
+
+    Returns:
+        list[ChatCompletionMessageParam]: One entry per message, in order.
+    """
+    out: list[ChatCompletionMessageParam] = []
+    for m in messages:
+        match m.role:
+            case "system":
+                out.append({"role": "system", "content": m.content})
+            case "user":
+                out.append({"role": "user", "content": m.content})
+            case "assistant":
+                out.append({"role": "assistant", "content": m.content})
+    return out
 
 
 class JsonCompleter:
@@ -67,11 +104,11 @@ class JsonCompleter:
         """str: Model name."""
         return self._model
 
-    def complete(self, messages: list[dict[str, str]], schema: dict[str, Any]) -> str:
+    def complete(self, messages: list[ChatMessage], schema: dict[str, Any]) -> str:
         """Return the model's reply to ``messages``, constrained to ``schema`` if supported.
 
         Args:
-            messages (list[dict[str, str]]): Chat messages, ending with a user message.
+            messages (list[ChatMessage]): Chat messages, ending with a user message.
             schema (dict[str, Any]): JSON schema of the expected reply.
 
         Returns:
@@ -93,23 +130,20 @@ class JsonCompleter:
                 except (openai.BadRequestError, openai.UnprocessableEntityError):
                     self._json_schema_supported = False
             last = messages[-1]
+            hint = f"\n\nRespond with JSON matching this schema:\n{json.dumps(schema)}"
             with_schema = [
                 *messages[:-1],
-                {
-                    "role": last["role"],
-                    "content": last["content"]
-                    + f"\n\nRespond with JSON matching this schema:\n{json.dumps(schema)}",
-                },
+                last.model_copy(update={"content": last.content + hint}),
             ]
             return self._create(with_schema, {"type": "json_object"})
         except openai.APIError as e:
             raise LlmError(f"request to {self._model} failed: {type(e).__name__}: {e}") from e
 
-    def _create(self, messages: list[dict[str, str]], response_format: dict[str, Any]) -> str:
+    def _create(self, messages: list[ChatMessage], response_format: ResponseFormat) -> str:
         response = self.client.chat.completions.create(
             model=self._model,
-            messages=messages,  # type: ignore[arg-type]
+            messages=as_openai_messages(messages),
             temperature=self.temperature,
-            response_format=response_format,  # type: ignore[arg-type]
+            response_format=response_format,
         )
         return response.choices[0].message.content or ""

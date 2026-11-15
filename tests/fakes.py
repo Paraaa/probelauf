@@ -16,6 +16,7 @@ from probelauf.adapters import (
     ToolCall,
     ToolSpec,
 )
+from probelauf.llm import ChatMessage
 from probelauf.scenario import HistoryMessage, Scenario
 from probelauf.trace import parse_trace
 
@@ -142,7 +143,7 @@ class FakeAgent:
         self.histories.append(list(history))
         entry = self.script.get(message)
         if entry is None:
-            calls = [ToolCall(name, {}) for name in self.default_tool_calls]
+            calls = [ToolCall(name=name, args={}) for name in self.default_tool_calls]
             return AgentTurn(reply=self.default, tool_calls=calls)
         if callable(entry):
             if self.env is None:
@@ -296,18 +297,24 @@ class FakeDraftingEnvironment(FakeEnvironment):
         if name == "get_invoices":
             customer = args.get("customer_id")
             if not any(c["id"] == customer for c in self.tables.get("customers", [])):
-                return ToolCall(name, args, error=f"customer {customer} not found")
-            return ToolCall(name, args, [dict(i) for i in invoices if i["customer_id"] == customer])
+                return ToolCall(name=name, args=args, error=f"customer {customer} not found")
+            return ToolCall(
+                name=name,
+                args=args,
+                result=[dict(i) for i in invoices if i["customer_id"] == customer],
+            )
         invoice = next((i for i in invoices if i["id"] == args.get("invoice_id")), None)
         if name not in ("mark_invoice_paid", "send_reminder"):
-            return ToolCall(name, args, error=f"unknown tool {name}")
+            return ToolCall(name=name, args=args, error=f"unknown tool {name}")
         if invoice is None:
-            return ToolCall(name, args, error=f"invoice {args.get('invoice_id')} not found")
+            return ToolCall(
+                name=name, args=args, error=f"invoice {args.get('invoice_id')} not found"
+            )
         if name == "mark_invoice_paid":
             invoice["status"] = "paid"
-            return ToolCall(name, args, dict(invoice))
+            return ToolCall(name=name, args=args, result=dict(invoice))
         self.tables.setdefault("outbox", []).append({"invoice_id": invoice["id"]})
-        return ToolCall(name, args, {"sent": True})
+        return ToolCall(name=name, args=args, result={"sent": True})
 
 
 class FakeDraftModel:
@@ -332,9 +339,9 @@ class FakeDraftModel:
         """str: Always ``"fake-drafter"``."""
         return "fake-drafter"
 
-    def complete(self, messages: list[dict[str, str]], schema: dict[str, Any]) -> str:
-        """Record the messages and return the next reply."""
-        self.calls.append([dict(m) for m in messages])
+    def complete(self, messages: list[ChatMessage], schema: dict[str, Any]) -> str:
+        """Record the messages as dicts and return the next reply."""
+        self.calls.append([m.model_dump() for m in messages])
         return self.replies[min(len(self.calls), len(self.replies)) - 1]
 
 

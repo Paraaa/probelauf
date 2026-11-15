@@ -3,9 +3,10 @@
 from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
 
-from probelauf.scenario import HistoryMessage, Scenario
+from probelauf.scenario import HistoryMessage, Row, Scenario
+from probelauf.toolcall import ToolArgs, ToolCall
 
-Snapshot = dict[str, list[dict[str, Any]]]
+Snapshot = dict[str, list[Row]]
 """Table name -> rows. Volatile fields (generated ids, real timestamps) are excluded."""
 
 
@@ -20,23 +21,6 @@ class McpServer:
 
     name: str
     url: str
-
-
-@dataclass
-class ToolCall:
-    """One tool call the agent made during :meth:`AgentUnderTest.send`.
-
-    Attributes:
-        name (str): Tool name.
-        args (dict[str, Any]): Arguments as sent by the agent.
-        result (Any): JSON-serializable tool result, ``None`` on error.
-        error (str | None): Error message if the tool call failed.
-    """
-
-    name: str
-    args: dict[str, Any]
-    result: Any = None
-    error: str | None = None
 
 
 @dataclass
@@ -188,12 +172,12 @@ class DraftingEnvironment(Environment, Protocol):
         """
         ...
 
-    def call_tool(self, name: str, args: dict[str, Any]) -> ToolCall:
+    def call_tool(self, name: str, args: ToolArgs) -> ToolCall:
         """Call one tool against the current state, as the agent would.
 
         Args:
             name (str): Tool name.
-            args (dict[str, Any]): Arguments.
+            args (ToolArgs): Arguments.
 
         Returns:
             ToolCall: The call with its result, or with ``error`` set if the tool reported

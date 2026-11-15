@@ -10,7 +10,6 @@ from probelauf.adapters import (
     EnvironmentDescription,
     McpServer,
     Snapshot,
-    ToolCall,
     ToolSpec,
 )
 from probelauf.compare import (
@@ -35,25 +34,28 @@ from probelauf.draft import (
     render_trace,
 )
 from probelauf.drafting import DraftRunSummary, draft_traces, validate_draft
-from probelauf.llm import JsonCompleter, LlmError
+from probelauf.llm import ChatMessage, JsonCompleter, LlmError, as_openai_messages
 from probelauf.report import format_report
 from probelauf.review import (
     DraftInfo,
+    Rejection,
     ReviewError,
     Validation,
     ValidationStatus,
     approve,
     list_drafts,
+    load_rejections,
     processed_trace_ids,
     reject,
     write_draft,
 )
 from probelauf.scenario import (
     Expected,
+    Fixtures,
     HistoryMessage,
-    HistoryToolCall,
     Origin,
     ReferenceCall,
+    Row,
     Scenario,
     ScenarioError,
     StatePredicate,
@@ -85,6 +87,7 @@ from probelauf.store import (
     load_transcript,
     release,
 )
+from probelauf.toolcall import ToolArgs, ToolCall
 from probelauf.trace import (
     Feedback,
     Rating,
@@ -92,7 +95,6 @@ from probelauf.trace import (
     TraceError,
     TraceLoad,
     TraceSource,
-    TraceToolCall,
     TraceTurn,
     load_traces,
     parse_trace,
@@ -108,18 +110,20 @@ from probelauf.truth import (
 __version__ = _version("probelauf")
 
 __all__ = [
+    "Fixtures",
+    "Row",
     "AgentTurn",
     "AgentUnderTest",
     "Environment",
     "McpServer",
     "Snapshot",
+    "ToolArgs",
     "ToolCall",
     "DraftingEnvironment",
     "EnvironmentDescription",
     "ToolSpec",
     "Expected",
     "HistoryMessage",
-    "HistoryToolCall",
     "Origin",
     "ReferenceCall",
     "Scenario",
@@ -166,7 +170,6 @@ __all__ = [
     "TraceError",
     "TraceLoad",
     "TraceSource",
-    "TraceToolCall",
     "TraceTurn",
     "load_traces",
     "parse_trace",
@@ -185,12 +188,16 @@ __all__ = [
     "DraftResult",
     "draft_scenario",
     "render_trace",
+    "ChatMessage",
     "JsonCompleter",
+    "as_openai_messages",
     "LlmError",
     "DraftRunSummary",
     "draft_traces",
     "validate_draft",
     "DraftInfo",
+    "Rejection",
+    "load_rejections",
     "ReviewError",
     "Validation",
     "ValidationStatus",

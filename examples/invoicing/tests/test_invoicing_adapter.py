@@ -23,6 +23,7 @@ from probelauf import (
     Scenario,
     Snapshot,
     check_history_calls,
+    content_hash,
     load_scenario,
 )
 from probelauf.config import load_agent_config, load_project
@@ -229,6 +230,13 @@ def test_history_calls_of_the_followup_scenario_match_its_fixtures(
     data["fixtures"]["customers"].append({"id": "C-1400", "name": "Marko Petrovic"})
     problems = check_history_calls(env, Scenario.model_validate(data))
     assert len(problems) == 1 and "C-1400" in problems[0]
+
+
+def test_content_hash_of_history_tool_calls_is_stable() -> None:
+    # Pinned before tool calls in the history became the shared ToolCall model. A change
+    # here means scenario hashes moved and every release containing such a scenario breaks.
+    expected = "a2ce9e725e64d11c50ec6a27656ddb2a88a7516416729f62bb434bf788f436f1"
+    assert content_hash(load_scenario(CALLS_FILE)) == expected
 
 
 # --- agent -----------------------------------------------------------------------------

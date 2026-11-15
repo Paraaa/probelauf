@@ -140,7 +140,7 @@ def test_transcript_contains_both_snapshots(project: Project) -> None:
     def pay(env: FakeEnvironment) -> AgentTurn:
         env.tables["invoices"][1]["status"] = "paid"
         return AgentTurn(
-            "Marked as paid.", [ToolCall("mark_invoice_paid", {"invoice_id": "INV-1043"})]
+            "Marked as paid.", [ToolCall(name="mark_invoice_paid", args={"invoice_id": "INV-1043"})]
         )
 
     env = FakeEnvironment()
@@ -149,7 +149,7 @@ def test_transcript_contains_both_snapshots(project: Project) -> None:
     transcript = load_transcript(project, run_id, SCENARIO.id, 1)
     assert transcript.opening_message == MESSAGE
     assert transcript.reply == "Marked as paid."
-    assert transcript.tool_calls[0]["name"] == "mark_invoice_paid"
+    assert transcript.tool_calls[0].name == "mark_invoice_paid"
     assert transcript.snapshot_before["invoices"][1]["status"] == "open"
     assert transcript.snapshot_after["invoices"][1]["status"] == "paid"
 
