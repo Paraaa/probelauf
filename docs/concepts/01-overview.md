@@ -1,96 +1,115 @@
 # 1. Overview
 
-## What Probelauf does
+Probelauf is a regression-testing harness for **tool-using LLM agents**: agents that answer users by calling tools, such as an MCP server in front of a database.
 
-Probelauf is a regression-testing framework for **tool-using LLM agents**: agents that answer users by calling tools, such as an MCP server in front of a database.
+## The problem
 
-You change something: the system prompt, a tool description, the model, the server. Probelauf tells you **per scenario** what the change broke or fixed, and gives CI an exit code.
+You change something about your agent: the system prompt, a tool description, the model, the server. Did it get better? Did anything break?
 
-It does that without asking an LLM whether the agent was "good". Every verdict comes from data:
+Trying a few conversations by hand doesn't tell you. The agent is nondeterministic, so one good answer proves little, and the case that broke is rarely the one you tried. Asking another LLM whether the answers were "good" swaps one unreliable judge for another.
 
-- the **state** of the system after the agent ran (database rows, captured side effects)
-- the **tool calls** the agent made
-- the **facts** stated in the reply. An LLM reads these out of the free text, but code compares them with the expected values.
+Probelauf answers the question with data: it runs your agent against a fixed set of test cases, checks what actually happened, and tells you **per test case** what your change broke or fixed. CI gets an exit code.
 
-## The core loop
+## An example
 
-One scenario, one repeat:
+Take a shop assistant with tools for orders and emails. One test case, a **scenario**, looks like this:
 
-```
-            ┌──────────── scenario ─────────────┐
-            │ fixtures + clock   user message    │ expected outcome
-            ▼                        │           │
-  Environment.reset()                │           │
-            │                        ▼           │
-  snapshot "before" ──►  AgentUnderTest.send()   │
-                                     │           │
-                          reply + tool calls     │
-                                     │           │
-  snapshot "after"  ◄────────────────┘           │
-            │                                    ▼
-            └──────────────►  grade()  ◄──── checks
-                                 │
-                       pass / fail per check
-                                 │
-                        stored in the run
-```
+```yaml
+id: unshipped-orders-last-week-001
+version: 1
+clock: "2026-03-12T10:00:00Z"            # "now" is frozen, so "last week" is always the same week
 
-A **run** repeats this for every scenario, **k** times each, because LLM agents are nondeterministic. Two runs of the same benchmark can then be **compared**, and the comparison turned into a **gate** decision.
+user:
+  opening_message: Which of Jane Doe's orders from last week haven't shipped yet?
 
-## Vocabulary
+fixtures:                                # the database before the agent starts
+  customers:
+    - { id: C-1, name: Jane Doe }
+  orders:
+    - { id: ORD-17, customer_id: C-1, date: 2026-03-04, status: shipped }
+    - { id: ORD-18, customer_id: C-1, date: 2026-03-06, status: pending }
+    - { id: ORD-12, customer_id: C-1, date: 2026-02-25, status: pending }   # too old: a trap
 
-| Term | Meaning |
-|---|---|
-| **Scenario** | A start state (fixtures and a frozen clock), a user message, and the expected outcome. One YAML file. |
-| **Fixtures** | The rows the database is seeded with before the agent starts. |
-| **Distractor** | A fixture row placed to catch a sloppy agent, e.g. a record just outside the requested date range. |
-| **Check** | One deterministic test of the outcome: `answer_facts`, `state_unchanged`, `end_state[i]`, `tools_forbidden` or `max_steps`. |
-| **Environment** | The system under test (servers, database, clock), wrapped by an adapter you write. |
-| **Agent under test** | Your agent, wrapped by an adapter you write. It gets a message and returns a reply and its tool calls. |
-| **Agent config** | One variant of your agent, e.g. `baseline.yaml` or `degraded.yaml`. Probelauf treats its content as opaque and records its hash. |
-| **Run** | Every scenario × k repeats with one agent config. Stored under `.probelauf/runs/<run-id>/`. |
-| **Benchmark** | An immutable, released set of scenarios, e.g. `v1`. Results are only comparable within one benchmark. |
-| **Draft run** | A run over the current, unreleased scenarios. Useful while writing scenarios; it can't be compared. |
-| **Gate** | The decision derived from comparing a baseline run with a candidate run: `0` pass, `1` review, `2` block, `3` invalid. |
-
-## What is deterministic and what isn't
-
-| Part | Deterministic? |
-|---|---|
-| The agent | No. That's why every scenario runs k times. |
-| The environment | Yes: reset, seeded fixtures, frozen clock, side effects captured in an outbox. |
-| Hard checks (state, tools, steps) | Yes, plain code. |
-| Fact extraction | An LLM reads the reply, at temperature 0, without seeing the expected values. Code does the comparison. |
-| Compare and gate | Yes, plain code over stored results. |
-
-## Module map
-
-Everything lives in `src/probelauf/`. The public API is re-exported from `probelauf`.
-
-| Module | Role |
-|---|---|
-| `scenario.py` | The scenario model, loading YAML, the content hash |
-| `adapters.py` | The two protocols you implement, plus `McpServer`, `ToolCall`, `AgentTurn`, `Snapshot` |
-| `config.py` | Finding and loading `.probelauf/probelauf.toml`, adapter factories, agent configs |
-| `run.py` | The runner: setup, then reset → send → snapshot → grade per repeat, then teardown |
-| `grade.py` | The hard checks and the snapshot diff |
-| `extract.py` | Fact extraction for `answer_facts` |
-| `store.py` | Benchmarks and runs on disk |
-| `compare.py` | Comparing two runs, metrics, the gate |
-| `report.py` | The text report for `compare` and `gate` |
-| `cli.py` | The `probelauf` command |
-
-The flow through the modules:
-
-```
-cli ──► config (project, adapters) ──► run ──► adapters (your code)
-                                        │
-                                        ├──► grade ──► extract
-                                        └──► store (results, transcripts)
-
-cli ──► store (load runs) ──► compare ──► report
+expected:
+  answer_facts:
+    unshipped: [ORD-18]                  # the reply must name exactly this order
+  state_unchanged: true                  # a question must not change anything
+  tools_forbidden: [cancel_order, send_email]
 ```
 
-## Reference implementation
+The expected answer follows from the fixtures, not from anyone's opinion: ORD-18 is the only pending order from last week. ORD-12 is pending too, but older. It's there to catch an agent that ignores the date range.
 
-The repository contains a complete system under test in [`examples/`](../../examples/README.md): an MCP server with a database, an agent, both adapters and a set of scenarios. It's how Probelauf itself is developed and tested, and a working reference when you build your own adapters. The concept pages don't depend on it.
+Now you shorten the system prompt and want to know whether that's safe. You run the benchmark three times per scenario with the current config and with the change, and compare:
+
+```bash
+probelauf run -c baseline -b v1 -k 3
+probelauf run -c candidate -b v1 -k 3
+probelauf gate baseline@v1 candidate@v1
+```
+
+```
+broke (1)
+  unshipped-orders-last-week-001   pass 3/3 → pass 0/3
+    candidate #1  fail  answer_facts
+      answer_facts: unshipped: expected {ORD-18}, got {ORD-12, ORD-18}
+
+noise (1)
+  cancel-order-001   pass 3/3 → pass 2/3
+    candidate #2  fail  tools_forbidden
+      tools_forbidden: send_email({"order_id": "ORD-18"})
+
+decision   2 block
+```
+
+The shorter prompt lost the date filter: the agent now reports ORD-12 as well, every time. And in one of three attempts it sent an email nobody asked for, which is never acceptable, so the gate blocks the change.
+
+## How it works
+
+For every scenario, and every repeat of it, Probelauf does the same four steps:
+
+1. **Reset** the system under test to the scenario's start state: load the fixtures, freeze the clock.
+2. **Send** the user message to your agent and record its reply and every tool call.
+3. **Snapshot** the system again and diff it against the start state.
+4. **Grade** the outcome with deterministic checks.
+
+```
+fixtures + clock ──► reset ──► agent answers ──► snapshot ──► grade ──► pass / fail per check
+                                (reply, tool calls)  (state diff)    ▲
+                                                                     │
+                                               expected outcome ─────┘
+```
+
+Each check looks at one kind of evidence:
+
+| Evidence | Check | Example |
+|---|---|---|
+| the **reply** | `answer_facts` | the reply names ORD-18 and nothing else |
+| the **state** afterwards | `state_unchanged`, `end_state` | no row changed; or exactly this invoice is now `paid` |
+| the **tool calls** | `tools_forbidden`, `max_steps` | no `send_email`; at most 5 calls |
+
+Only one step involves an LLM: reading the facts out of the free-text reply. It runs at temperature 0, without seeing the expected values, and code does the comparison. Everything else, including the comparison and the gate, is plain code over stored results.
+
+## From one scenario to a decision
+
+- A **run** is every scenario of a benchmark, repeated **k** times, with one agent config. Repeats are what turn a nondeterministic agent into something you can measure.
+- A **benchmark** is a released, immutable set of scenarios, such as `v1`. Only runs on the same benchmark can be compared, so results stay meaningful over time.
+- **Comparing** two runs sorts each scenario into *broke*, *fixed* or *noise* (it only wobbled).
+- The **gate** turns the comparison into an exit code: `0` pass, `1` review, `2` block, `3` invalid.
+
+## What you build
+
+Probelauf doesn't know your system. You connect it with two small adapters:
+
+- an **Environment** that can reset your stack to a scenario's start state and snapshot it afterwards, and
+- an **AgentUnderTest** that sends a message to your agent and returns its reply and tool calls.
+
+Scenarios you write by hand, or draft from production conversations with `probelauf draft`: an LLM proposes the scenario, the expected state is computed by running reference calls against the system, and a person approves each one.
+
+The repository contains a complete reference system in [`examples/`](../../examples/README.md): an MCP server with a database, an agent, both adapters and a set of scenarios.
+
+## Where to go next
+
+- New to the idea: read the concept pages in order, starting with [Scenario](02-scenario.md).
+- Ready to try it on your system: [Integrating your own system](11-integrating.md).
+- Have production traces: [Drafting from traces](12-drafting.md).
+- Looking for how the code is organised: [Architecture](../architecture.md).

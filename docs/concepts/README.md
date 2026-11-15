@@ -1,6 +1,6 @@
 # Probelauf documentation
 
-Probelauf is a regression-testing framework for tool-using LLM agents. Start with the overview for the big picture, then read about each concept, then how to use it on your own system. The reasons behind the design are in [decisions.md](../decisions.md).
+Probelauf is a regression-testing framework for tool-using LLM agents. Start with the overview for the big picture, then read about each concept, then how to use it on your own system. How the code is organised is in [architecture.md](../architecture.md), the reasons behind the design are in [decisions.md](../decisions.md).
 
 | # | Page | The question it answers |
 |---|---|---|
@@ -10,7 +10,7 @@ Probelauf is a regression-testing framework for tool-using LLM agents. Start wit
 
 | # | Page | The question it answers |
 |---|---|---|
-| 2 | [Scenario](02-scenario.md) | What is a test case, and what does a good one look like? |
+| 2 | [Scenario](02-scenario.md) | What is a test case, and what's in it? |
 | 3 | [Environment](03-environment.md) | What is the system under test, and why must it be resettable? |
 | 4 | [Agent](04-agent.md) | What does Probelauf need from your agent? |
 | 5 | [Checks](05-checks.md) | How is one attempt judged as pass or fail? |
@@ -26,4 +26,5 @@ Probelauf is a regression-testing framework for tool-using LLM agents. Start wit
 | 10 | [CLI](10-cli.md) | Which commands exist, and what's the day-to-day workflow? |
 | 11 | [Integrating your own system](11-integrating.md) | What do you have to build to test your own agent? |
 | 12 | [Drafting from traces](12-drafting.md) | How do production conversations become reviewed scenarios? |
+| 13 | [Writing good scenarios](13-writing-scenarios.md) | What makes a scenario catch real mistakes? |
 

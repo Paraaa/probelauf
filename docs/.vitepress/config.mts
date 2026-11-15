@@ -61,11 +61,13 @@ export default defineConfig({
           { text: 'CLI', link: '/concepts/10-cli' },
           { text: 'Integrating your own system', link: '/concepts/11-integrating' },
           { text: 'Drafting from traces', link: '/concepts/12-drafting' },
+          { text: 'Writing good scenarios', link: '/concepts/13-writing-scenarios' },
         ],
       },
       {
         text: 'Design',
         items: [
+          { text: 'Architecture', link: '/architecture' },
           { text: 'Decisions', link: '/decisions' },
           { text: 'Ideas', link: '/ideas' },
         ],

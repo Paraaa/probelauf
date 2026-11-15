@@ -111,7 +111,7 @@ Add `.env` and `**/.probelauf/runs/` to `.gitignore`, and set the `PROBELAUF_EXT
 
 ## 5. Write scenarios
 
-Start with real requests your agent gets. For each one, write down the start state, the message, and what must be true afterwards. Decide this from your data and policy, not from what the agent happens to do. Add a distractor for the mistake you'd expect. See [Scenario](02-scenario.md) and [Checks](05-checks.md).
+Start with real requests your agent gets. For each one, write down the start state, the message, and what must be true afterwards. Decide this from your data and policy, not from what the agent happens to do. Add a distractor for the mistake you'd expect. See [Scenario](02-scenario.md), [Checks](05-checks.md) and [Writing good scenarios](13-writing-scenarios.md).
 
 A good first set covers:
 - a few typical questions

@@ -28,7 +28,7 @@ This is the pattern a system needs to be testable at all, not something special 
 
 ## Real system, not a mock
 
-The environment is your **real local stack**: the real MCP server, the real data model, the real tool descriptions. Probelauf doesn't simulate tools. That way a run tests what you'd actually ship, including the tool descriptions the model reads and the errors the server returns.
+The environment is your **real local stack**: the MCP server and the data behind it, exactly as you run them. Probelauf doesn't simulate tools, so a run tests what you'd actually ship, including the tool descriptions the model reads and the errors the server returns.
 
 ## The contract
 
