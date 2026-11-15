@@ -49,11 +49,26 @@ After writing `.probelauf/scenarios/my-scenario-001.yaml` (see [Writing scenario
 
 ```bash
 uv run probelauf validate
+uv run probelauf validate --env      # only if the scenario has a history with tool calls
 uv run probelauf run -c baseline --only my-scenario-001 -k 1
 uv run probelauf show baseline@draft my-scenario-001
 ```
 
-If it fails, read the transcript. Decide whether it's an agent weakness worth keeping, or a scenario mistake to fix.
+`validate --env` re-runs the tool calls in `user.history` against the scenario's fixtures and reports where a result differs from the recorded one, i.e. where the fixtures don't match the conversation.
+
+If the run fails, read the transcript. Decide whether it's an agent weakness worth keeping, or a scenario mistake to fix.
+
+### Drafting scenarios from traces
+
+```bash
+uv run probelauf draft --limit 5          # draft up to 5 new traces into drafts/
+uv run probelauf drafts                   # what's waiting, with validation status
+# read drafts/<id>.review.md, edit drafts/<id>.yaml if needed
+uv run probelauf approve <id>             # moves it to scenarios/
+uv run probelauf reject <id> --reason "the customer asked for open invoices only"
+```
+
+Every draft needs a person's decision: read the review file, especially the fixtures the drafter added and the facts marked *confirm by hand*. A rejection reason is shown to the drafter next time, so write it as feedback. Add `--redraft` to have the trace drafted again. Commit `drafts/` and `rejected.jsonl`, so the review can happen in a pull request. See [Drafting from traces](12-drafting.md).
 
 ### Releasing a benchmark
 
@@ -64,16 +79,52 @@ git add .probelauf/benchmarks/v1.json && git commit -m "Release benchmark v1"
 uv run probelauf run -c baseline -b v1        # the baseline everything is compared against
 ```
 
-### Testing a change
+### Changing a released scenario
+
+A release is immutable, so a fix to a released scenario means a new benchmark:
 
 ```bash
-# a config change: create .probelauf/configs/candidate.yaml
-uv run probelauf run -c candidate -b v1
-uv run probelauf compare baseline@v1 candidate@v1
-uv run probelauf show candidate@v1 <a broke scenario>
+# edit .probelauf/scenarios/my-scenario-001.yaml and bump its version
+uv run probelauf validate                     # warns that v1 can no longer be loaded
+uv run probelauf release v2
+git add .probelauf/ && git commit -m "Release benchmark v2"
+uv run probelauf run -c baseline -b v2        # new baseline; v1 results aren't comparable
 ```
 
-For an environment change (server code, tool descriptions), keep the config, commit the code change, and run the same config again. The report then shows `changed environment`. Use run ids to pick the two runs, since both have the same `config@benchmark`.
+New scenarios also go in with a new release; they're ignored by older benchmarks. See [Benchmarks and versioning](07-benchmarks.md#changing-a-scenario).
+
+### Testing a config change
+
+```bash
+# create .probelauf/configs/candidate.yaml
+uv run probelauf run -c candidate -b v1
+uv run probelauf compare baseline@v1 candidate@v1
+uv run probelauf show candidate@v1 <a broke scenario> --failed
+```
+
+### Testing an environment change
+
+For a change to the server code or the tool descriptions, keep the config and run it again on the new code:
+
+```bash
+uv run probelauf runs -c baseline -b v1       # note the id of the run before the change
+# change the server, commit it
+uv run probelauf run -c baseline -b v1
+uv run probelauf compare <old run id> baseline@v1
+```
+
+Both runs are `baseline@v1`, so `baseline@v1` now means the new one, and the old one has to be named by id. The report shows `changed environment`.
+
+### Looking into a noisy scenario
+
+A `noise` scenario passes in some repeats and fails in others. To see how often and why, run it alone with more repeats:
+
+```bash
+uv run probelauf run -c candidate -b v1 --only my-scenario-001 -k 10
+uv run probelauf show <run id> my-scenario-001 --failed
+```
+
+Use the run id printed at the end of the run: the filtered run is complete, so it's now also what `candidate@v1` refers to. Run the full benchmark again before the next `compare` or `gate`, otherwise the other scenarios are `missing`.
 
 ### In CI
 
