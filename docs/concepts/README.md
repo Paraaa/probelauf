@@ -1,10 +1,12 @@
 # Probelauf documentation
 
-Probelauf is a regression-testing framework for tool-using LLM agents. Start with the overview for the big picture, then read about each concept, then how to use it on your own system. How the code is organised is in [architecture.md](../architecture.md), the reasons behind the design are in [decisions.md](../decisions.md).
+Probelauf is a regression-testing framework for tool-using LLM agents. Start with the overview for the big picture and the quickstart to see it run, then read about each concept, then how to use it on your own system. How the code is organised is in [architecture.md](../architecture.md), the reasons behind the design are in [decisions.md](../decisions.md).
 
 | # | Page | The question it answers |
 |---|---|---|
 | 1 | [Overview](01-overview.md) | What does Probelauf do, how does the loop work, and what are the parts? |
+| | [Quickstart](quickstart.md) | How do I see it catch a regression, using the bundled example? |
+| | [Glossary](glossary.md) | What does this term mean? |
 
 ## Concepts
 

@@ -30,6 +30,7 @@ export default defineConfig({
   themeConfig: {
     nav: [
       { text: 'Guide', link: '/concepts/01-overview' },
+      { text: 'Quickstart', link: '/concepts/quickstart' },
       { text: 'Decisions', link: '/decisions' },
       { text: 'Ideas', link: '/ideas' },
     ],
@@ -40,6 +41,7 @@ export default defineConfig({
         items: [
           { text: 'Documentation', link: '/concepts/' },
           { text: 'Overview', link: '/concepts/01-overview' },
+          { text: 'Quickstart', link: '/concepts/quickstart' },
         ],
       },
       {
@@ -63,6 +65,10 @@ export default defineConfig({
           { text: 'Drafting from traces', link: '/concepts/12-drafting' },
           { text: 'Writing good scenarios', link: '/concepts/13-writing-scenarios' },
         ],
+      },
+      {
+        text: 'Reference',
+        items: [{ text: 'Glossary', link: '/concepts/glossary' }],
       },
       {
         text: 'Design',

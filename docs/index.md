@@ -10,6 +10,9 @@ hero:
       text: Get started
       link: /concepts/01-overview
     - theme: alt
+      text: Quickstart
+      link: /concepts/quickstart
+    - theme: alt
       text: Integrate your system
       link: /concepts/11-integrating
 

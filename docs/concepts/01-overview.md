@@ -92,6 +92,14 @@ Only one step involves an LLM: reading the facts out of the free-text reply. It 
 
 ## From one scenario to a decision
 
+```
+scenarios ──release──► benchmark v1 (frozen)
+                            │
+   baseline config ──► run: every scenario × k ──┐
+                                                 ├──► compare ──► gate ──► exit code
+  candidate config ──► run: every scenario × k ──┘    broke / fixed / noise
+```
+
 - A **run** is every scenario of a benchmark, repeated **k** times, with one agent config. Repeats are what turn a nondeterministic agent into something you can measure.
 - A **benchmark** is a released, immutable set of scenarios, such as `v1`. Only runs on the same benchmark can be compared, so results stay meaningful over time.
 - **Comparing** two runs sorts each scenario into *broke*, *fixed* or *noise* (it only wobbled).
@@ -110,7 +118,8 @@ The repository contains a complete reference system in [`examples/`](../../examp
 
 ## Where to go next
 
-- New to the idea: read the concept pages in order, starting with [Scenario](02-scenario.md).
+- Want to see it work first: the [Quickstart](quickstart.md) runs the example and catches a regression in about fifteen minutes.
+- New to the idea: read the concept pages in order, starting with [Scenario](02-scenario.md). Unsure about a term: [Glossary](glossary.md).
 - Ready to try it on your system: [Integrating your own system](11-integrating.md).
 - Have production traces: [Drafting from traces](12-drafting.md).
 - Looking for how the code is organised: [Architecture](../architecture.md).
