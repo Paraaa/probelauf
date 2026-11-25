@@ -79,12 +79,23 @@ class Metrics:
             with an error doesn't count as passed. ``None`` without scenarios.
         errors (int): ``env_error`` and ``harness_error`` results.
         results (int): All results.
+        mean_steps (float | None): Tool calls per attempt, over attempts where the agent
+            replied.
+        mean_duration_s (float | None): Wall time per attempt in seconds, over valid
+            attempts.
+        mean_tokens (float | None): Input plus output tokens per attempt, over attempts
+            whose agent reported usage.
+        cost (float | None): Total cost of the attempts that have one.
     """
 
     success_rate: float | None
     pass_k: float | None
     errors: int
     results: int
+    mean_steps: float | None = None
+    mean_duration_s: float | None = None
+    mean_tokens: float | None = None
+    cost: float | None = None
 
 
 @dataclass(frozen=True)
@@ -271,12 +282,21 @@ def metrics(results: list[Result]) -> Metrics:
     for r in results:
         by_scenario.setdefault(r.scenario_id, []).append(r)
     all_passed = sum(all(r.status == "pass" for r in rs) for rs in by_scenario.values())
+    costs = [r.usage.cost for r in results if r.usage and r.usage.cost is not None]
     return Metrics(
         success_rate=passed / valid if valid else None,
         pass_k=all_passed / len(by_scenario) if by_scenario else None,
         errors=errors,
         results=len(results),
+        mean_steps=_mean([r.steps for r in results if r.steps is not None]),
+        mean_duration_s=_mean([r.duration_s for r in results if r.status not in _ERRORS]),
+        mean_tokens=_mean([r.usage.tokens for r in results if r.usage]),
+        cost=sum(costs) if costs else None,
     )
+
+
+def _mean(values: list[float] | list[int]) -> float | None:
+    return sum(values) / len(values) if values else None
 
 
 def _outcomes(results: list[Result]) -> dict[str, Outcome]:

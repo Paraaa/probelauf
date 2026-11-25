@@ -21,7 +21,7 @@ from mcp_types import CallToolResult, TextContent
 from openai import AsyncOpenAI
 
 from invoicing_example import db
-from invoicing_example.agent import AgentConfig, run_agent
+from invoicing_example.agent import AgentConfig, TokenUsage, run_agent
 from probelauf import (
     AgentTurn,
     EnvironmentDescription,
@@ -31,6 +31,7 @@ from probelauf import (
     Snapshot,
     ToolCall,
     ToolSpec,
+    Usage,
 )
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
@@ -344,13 +345,15 @@ class InvoicingAgent:
                 with ``role``, ``content`` and ``tool_calls``.
 
         Returns:
-            AgentTurn: The reply and every step as a :class:`~probelauf.ToolCall`.
+            AgentTurn: The reply, every step as a :class:`~probelauf.ToolCall`, and the tokens
+            of every model call as :class:`~probelauf.Usage`.
 
         Raises:
             ValueError: ``mcp_servers`` is empty.
         """
         if not mcp_servers:
             raise ValueError("InvoicingAgent needs at least one MCP server")
+        tokens = TokenUsage()
         reply, steps = run_agent(
             self.config,
             message,
@@ -358,12 +361,19 @@ class InvoicingAgent:
             max_steps,
             history=[m.model_dump(mode="json") for m in history],
             client=self._client,
+            usage=tokens,
         )
         return AgentTurn(
             reply=reply,
             tool_calls=[
                 ToolCall(name=s.name, args=s.args, result=s.result, error=s.error) for s in steps
             ],
+            usage=Usage(
+                input_tokens=tokens.input_tokens,
+                output_tokens=tokens.output_tokens,
+                model_calls=tokens.model_calls,
+                model=self.config.model,
+            ),
         )
 
 

@@ -1,3 +1,4 @@
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -11,9 +12,11 @@ from probelauf import (
     Run,
     RunInfo,
     Status,
+    Usage,
     compare,
     format_report,
     gate,
+    gate_report,
 )
 from probelauf.comparing.compare import metrics
 
@@ -320,3 +323,26 @@ def test_report_caps_failed_repeats_and_shows_errors() -> None:
     noisy = compare(_run({"s": ["pass", "pass"]}), errors)
     lines = format_report(noisy, gate(noisy)).splitlines()
     assert "    candidate #2  harness_error  boom" in lines
+
+
+def _with_usage(run: Run, tokens: int, steps: int, cost: float) -> Run:
+    usage = Usage(input_tokens=tokens, model_calls=1, cost=cost)
+    results = [r.model_copy(update={"usage": usage, "steps": steps}) for r in run.results]
+    return Run(info=run.info, results=results, path=run.path)
+
+
+def test_the_report_shows_cost_metrics_and_their_change() -> None:
+    base = _with_usage(_run({"s1": ["pass", "pass"]}), tokens=1_000, steps=2, cost=0.01)
+    cand = _with_usage(
+        _run({"s1": ["pass", "pass"]}, **CANDIDATE), tokens=2_000, steps=3, cost=0.03
+    )
+    comparison = compare(base, cand)
+
+    report = format_report(comparison, gate(comparison))
+
+    assert re.search(r"steps/attempt\s+2\.0\s+3\.0  \+50%", report)
+    assert re.search(r"tokens/attempt\s+1,000\s+2,000  \+100%", report)
+    assert re.search(r"cost\s+0\.0200\s+0\.0600  \+200%", report)
+    assert comparison.candidate_metrics.mean_tokens == 2_000
+    report_json = gate_report(comparison, gate(comparison))
+    assert report_json.candidate.metrics.mean_steps == 3

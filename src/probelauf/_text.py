@@ -28,3 +28,31 @@ def shorten(text: str, limit: int) -> str:
         str: ``text`` itself, or its first ``limit - 1`` characters and ``…``.
     """
     return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def number(value: float | None, fmt: str) -> str:
+    """Format a number, or ``–`` for a missing one.
+
+    Args:
+        value (float | None): The number.
+        fmt (str): Format spec, e.g. ``".1f"``.
+
+    Returns:
+        str: The formatted number.
+    """
+    return "–" if value is None else format(value, fmt)
+
+
+def change(a: float | None, b: float | None) -> str:
+    """Render the relative change from ``a`` to ``b`` after two spaces, e.g. ``"  +40%"``.
+
+    Args:
+        a (float | None): The old value.
+        b (float | None): The new value.
+
+    Returns:
+        str: The change, or an empty string if either is missing or ``a`` is zero.
+    """
+    if a is None or b is None or a == 0:
+        return ""
+    return f"  {(b - a) / a:+.0%}"

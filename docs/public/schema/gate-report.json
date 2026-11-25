@@ -75,7 +75,7 @@
     },
     "MetricsReport": {
       "additionalProperties": false,
-      "description": "Summary numbers of one run, see :class:`~probelauf.comparing.compare.Metrics`.\n\nAttributes:\n    success_rate (float | None): Passed results / valid results.\n    pass_k (float | None): Scenarios that passed every repeat / scenarios.\n    errors (int): ``env_error`` and ``harness_error`` results.\n    results (int): All results.",
+      "description": "Summary numbers of one run, see :class:`~probelauf.comparing.compare.Metrics`.\n\nAttributes:\n    success_rate (float | None): Passed results / valid results.\n    pass_k (float | None): Scenarios that passed every repeat / scenarios.\n    errors (int): ``env_error`` and ``harness_error`` results.\n    results (int): All results.\n    mean_steps (float | None): Tool calls per attempt.\n    mean_duration_s (float | None): Wall time per attempt in seconds.\n    mean_tokens (float | None): Input plus output tokens per attempt.\n    cost (float | None): Total cost.",
       "properties": {
         "success_rate": {
           "anyOf": [
@@ -106,6 +106,54 @@
         "results": {
           "title": "Results",
           "type": "integer"
+        },
+        "mean_steps": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mean Steps"
+        },
+        "mean_duration_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mean Duration S"
+        },
+        "mean_tokens": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mean Tokens"
+        },
+        "cost": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cost"
         }
       },
       "required": [

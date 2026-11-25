@@ -3,6 +3,9 @@
 from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
 
+from pydantic import Field
+
+from probelauf._model import Model
 from probelauf.core.scenario import HistoryMessage, Row, Scenario
 from probelauf.core.toolcall import ToolArgs, ToolCall
 
@@ -23,6 +26,31 @@ class McpServer:
     url: str
 
 
+class Usage(Model):
+    """What one agent turn cost in model usage, as far as the agent adapter knows.
+
+    Attributes:
+        input_tokens (int): Prompt tokens over all model calls of the turn.
+        output_tokens (int): Completion tokens over all model calls of the turn.
+        model_calls (int): Requests to the model.
+        model (str | None): Model name, used to look up a price in ``[pricing]`` of
+            ``probelauf.toml``.
+        cost (float | None): Cost of the turn, if the adapter knows it. Otherwise the
+            runner computes it from ``[pricing]``, if a price for ``model`` is set.
+    """
+
+    input_tokens: int = Field(default=0, ge=0)
+    output_tokens: int = Field(default=0, ge=0)
+    model_calls: int = Field(default=0, ge=0)
+    model: str | None = None
+    cost: float | None = Field(default=None, ge=0)
+
+    @property
+    def tokens(self) -> int:
+        """int: Input plus output tokens."""
+        return self.input_tokens + self.output_tokens
+
+
 @dataclass
 class AgentTurn:
     """The outcome of one :meth:`AgentUnderTest.send` call.
@@ -30,10 +58,13 @@ class AgentTurn:
     Attributes:
         reply (str): The agent's final text reply.
         tool_calls (list[ToolCall]): Every :class:`ToolCall`, in call order.
+        usage (Usage | None): Tokens and model calls of the turn, if the adapter reports
+            them. Recorded with the result and compared by ``compare``.
     """
 
     reply: str
     tool_calls: list[ToolCall] = field(default_factory=list[ToolCall])
+    usage: Usage | None = None
 
     @property
     def steps(self) -> int:

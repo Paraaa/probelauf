@@ -41,6 +41,10 @@ k = 3                      # repeats per scenario (default 3)
 max_steps_default = 10     # step budget for scenarios without max_steps (default 10)
 scenarios_dir = "scenarios"   # default
 configs_dir = "configs"       # default
+
+[pricing."gpt-5.1"]           # optional, per model the agent reports in its usage
+input = 1.25                  # per million input tokens
+output = 10.0                 # per million output tokens
 ```
 
 | Key | Meaning |
@@ -51,6 +55,7 @@ configs_dir = "configs"       # default
 | `run.k` | Default repeats per scenario, overridden by `-k`. |
 | `run.max_steps_default` | Tool call budget for scenarios that don't set `expected.max_steps`. |
 | `run.scenarios_dir`, `run.configs_dir` | Relative to `.probelauf/`. |
+| `pricing."<model>"` | Optional. Price per million `input` and `output` tokens of a model. An attempt whose agent reports [usage](04-agent.md) for that model without a cost gets its cost computed from it. One currency for all models. |
 
 `benchmarks/` and `runs/` are always inside `.probelauf/`. Unknown keys are rejected.
 

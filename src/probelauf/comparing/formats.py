@@ -7,6 +7,7 @@ The JSON shape of a comparison is :class:`GateReport`; its JSON schema is publis
 from pydantic import ConfigDict, Field
 
 from probelauf._model import Model
+from probelauf._text import change, number
 from probelauf.comparing.compare import (
     Comparison,
     Decision,
@@ -15,6 +16,7 @@ from probelauf.comparing.compare import (
     ScenarioClass,
     ScenarioComparison,
 )
+from probelauf.comparing.report import cost_rows
 from probelauf.project.store import Result, Run, RunInfo, Transcript
 
 GATE_REPORT_VERSION = 1
@@ -29,12 +31,20 @@ class MetricsReport(Model):
         pass_k (float | None): Scenarios that passed every repeat / scenarios.
         errors (int): ``env_error`` and ``harness_error`` results.
         results (int): All results.
+        mean_steps (float | None): Tool calls per attempt.
+        mean_duration_s (float | None): Wall time per attempt in seconds.
+        mean_tokens (float | None): Input plus output tokens per attempt.
+        cost (float | None): Total cost.
     """
 
     success_rate: float | None
     pass_k: float | None
     errors: int
     results: int
+    mean_steps: float | None = None
+    mean_duration_s: float | None = None
+    mean_tokens: float | None = None
+    cost: float | None = None
 
 
 class RunSummary(Model):
@@ -285,7 +295,14 @@ def _run_summary(info: RunInfo, m: Metrics) -> RunSummary:
         environment_version=info.environment_version,
         k=info.k,
         metrics=MetricsReport(
-            success_rate=m.success_rate, pass_k=m.pass_k, errors=m.errors, results=m.results
+            success_rate=m.success_rate,
+            pass_k=m.pass_k,
+            errors=m.errors,
+            results=m.results,
+            mean_steps=m.mean_steps,
+            mean_duration_s=m.mean_duration_s,
+            mean_tokens=m.mean_tokens,
+            cost=m.cost,
         ),
     )
 
@@ -324,6 +341,10 @@ def _metric_rows(a: Metrics, b: Metrics) -> list[str]:
         f"| success rate | {pct(a.success_rate)} | {pct(b.success_rate)} |",
         f"| pass^k | {pct(a.pass_k)} | {pct(b.pass_k)} |",
         f"| errors | {a.errors} | {b.errors} |",
+        *(
+            f"| {label} | {number(x, fmt)} | {number(y, fmt)}{change(x, y)} |"
+            for label, x, y, fmt in cost_rows(a, b)
+        ),
     ]
 
 

@@ -35,8 +35,14 @@ Per run:
 | success rate | passed attempts / valid attempts |
 | pass^k | scenarios that passed **every** repeat / scenarios. An error counts as not passed. |
 | errors | `env_error` + `harness_error` attempts |
+| steps/attempt | tool calls per attempt, over attempts where the agent replied |
+| tokens/attempt | input plus output tokens per attempt, if the agent reports [usage](04-agent.md) |
+| time/attempt | wall time per valid attempt, in seconds |
+| cost | total cost of the attempts that have one, see [`[pricing]`](09-project-setup.md#probelauf-toml) |
 
 pass^k is the stricter number: it measures how *reliably* the agent solves a scenario, not just whether it can.
+
+The last four show the relative change next to the candidate's value, e.g. `+40%`. They don't affect the gate yet: a candidate that passes as often but needs twice the tokens is a regression you should see, but whether it should fail CI is a decision for later.
 
 ## Changed axes
 

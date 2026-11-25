@@ -43,6 +43,7 @@ from probelauf.core.adapters import (
     McpServer,
     Snapshot,
     ToolSpec,
+    Usage,
 )
 from probelauf.core.scenario import (
     Expected,
@@ -114,6 +115,7 @@ from probelauf.project.config import (
     AgentConfig,
     ConfigError,
     DraftSettings,
+    Price,
     Project,
     load_agent_config,
     load_policy_config,
@@ -209,6 +211,7 @@ __all__ = [
     "Outcome",
     "OutcomeReport",
     "Output",
+    "Price",
     "Project",
     "ProjectValidation",
     "Rating",
@@ -245,6 +248,7 @@ __all__ = [
     "TraceSource",
     "TraceTurn",
     "Transcript",
+    "Usage",
     "UserSpec",
     "Validation",
     "ValidationStatus",

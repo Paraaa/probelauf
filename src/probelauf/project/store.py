@@ -22,7 +22,7 @@ from typing import Any, Literal, Self
 from pydantic import AwareDatetime, BaseModel, Field, JsonValue, TypeAdapter, ValidationError
 
 from probelauf._model import Model
-from probelauf.core.adapters import Snapshot
+from probelauf.core.adapters import Snapshot, Usage
 from probelauf.core.scenario import (
     HistoryMessage,
     Scenario,
@@ -287,6 +287,8 @@ class Result(Model):
         checks (list[Check]): Every :class:`Check`, empty for errors.
         error (str | None): Error message for ``env_error`` and ``harness_error``.
         duration_s (float): Wall time of the repeat in seconds.
+        steps (int | None): Tool calls the agent made, ``None`` if it didn't reply.
+        usage (Usage | None): Tokens, model calls and cost, if the adapter reported them.
     """
 
     scenario_id: str
@@ -296,6 +298,8 @@ class Result(Model):
     checks: list[Check] = []
     error: str | None = None
     duration_s: float = Field(ge=0)
+    steps: int | None = Field(default=None, ge=0)
+    usage: Usage | None = None
 
 
 class Transcript(Model):

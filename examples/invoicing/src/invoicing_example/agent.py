@@ -20,6 +20,7 @@ from mcp.shared.exceptions import MCPError
 from mcp_types import CallToolResult, TextContent, Tool
 from openai import AsyncOpenAI
 from openai.types.chat import (
+    ChatCompletion,
     ChatCompletionFunctionToolParam,
     ChatCompletionMessageFunctionToolCall,
     ChatCompletionMessageFunctionToolCallParam,
@@ -139,6 +140,34 @@ class Step:
     error: str | None = None
 
 
+@dataclass
+class TokenUsage:
+    """Tokens and model calls of one :func:`run_agent` call.
+
+    Mutable, because the tool loop adds each response's usage as it goes.
+
+    Attributes:
+        input_tokens (int): Prompt tokens, summed over all model calls.
+        output_tokens (int): Completion tokens, summed over all model calls.
+        model_calls (int): Chat completion requests.
+    """
+
+    input_tokens: int = 0
+    output_tokens: int = 0
+    model_calls: int = 0
+
+    def add(self, response: ChatCompletion) -> None:
+        """Count one response; servers that don't report usage add only the call.
+
+        Args:
+            response (ChatCompletion): A chat completion.
+        """
+        self.model_calls += 1
+        if response.usage is not None:
+            self.input_tokens += response.usage.prompt_tokens
+            self.output_tokens += response.usage.completion_tokens
+
+
 def run_agent(
     config: AgentConfig,
     message: str,
@@ -147,6 +176,7 @@ def run_agent(
     *,
     history: list[dict[str, Any]] | None = None,
     client: AsyncOpenAI | None = None,
+    usage: TokenUsage | None = None,
 ) -> tuple[str, list[Step]]:
     """Answer one user message, using the MCP server's tools.
 
@@ -166,6 +196,7 @@ def run_agent(
             prompt and ``message``, as tool calls and tool results the model made itself.
         client (AsyncOpenAI | None): OpenAI client. Defaults to one configured from
             ``OPENAI_BASE_URL`` and ``OPENAI_API_KEY``.
+        usage (TokenUsage | None): If given, the tokens and model calls are added to it.
 
     Returns:
         tuple[str, list[Step]]: The final reply, or :data:`MAX_STEPS_REACHED` if the model
@@ -174,7 +205,8 @@ def run_agent(
     Raises:
         AgentConfigError: ``tool_description_overrides`` names a tool the server lacks.
     """
-    return asyncio.run(_run(config, message, server_url, max_steps, history or [], client))
+    counter = usage if usage is not None else TokenUsage()
+    return asyncio.run(_run(config, message, server_url, max_steps, history or [], client, counter))
 
 
 async def _run(
@@ -184,6 +216,7 @@ async def _run(
     max_steps: int,
     history: list[dict[str, Any]],
     client: AsyncOpenAI | None,
+    usage: TokenUsage,
 ) -> tuple[str, list[Step]]:
     """Run :func:`_loop` in an MCP session, unwrapping the task groups the SDK raises.
 
@@ -194,7 +227,7 @@ async def _run(
     openai_client = AsyncOpenAI() if client is None else client
     try:
         async with Client(server_url) as mcp:
-            return await _loop(config, message, max_steps, history, openai_client, mcp)
+            return await _loop(config, message, max_steps, history, openai_client, mcp, usage)
     except BaseExceptionGroup as group:
         raise _sole_exception(group) from None
     finally:
@@ -219,6 +252,7 @@ async def _loop(
     history: list[dict[str, Any]],
     client: AsyncOpenAI,
     mcp: Client,
+    usage: TokenUsage,
 ) -> tuple[str, list[Step]]:
     """The tool loop described in :func:`run_agent`."""
     messages: list[ChatCompletionMessageParam] = [
@@ -237,6 +271,7 @@ async def _loop(
             tools=tools,
             temperature=config.temperature,
         )
+        usage.add(response)
         reply = response.choices[0].message
         last_text = reply.content or last_text
         # Only function tools are offered, so other kinds of tool calls can't occur.
@@ -278,6 +313,7 @@ async def _loop(
         tool_choice="none",
         temperature=config.temperature,
     )
+    usage.add(response)
     final = response.choices[0].message.content
     return final or last_text or MAX_STEPS_REACHED, steps
 

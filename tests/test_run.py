@@ -1,3 +1,4 @@
+import json
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -10,16 +11,25 @@ from probelauf import (
     Check,
     HistoryMessage,
     Origin,
+    Price,
     ReferenceCall,
+    Result,
     Scenario,
     Snapshot,
     ToolCall,
+    Usage,
     load_run,
     load_scenario,
     load_transcript,
 )
 from probelauf.project.config import AgentConfig, Project, load_project
-from probelauf.running.run import RunError, run, run_scenarios, running_environment
+from probelauf.running.run import (
+    RunError,
+    run,
+    run_attempt,
+    run_scenarios,
+    running_environment,
+)
 
 EXAMPLE = Path(__file__).parent / "data" / "scenarios" / "example-001.yaml"
 TOML = '[adapters]\nenvironment = "fakes:make_environment"\nagent = "fakes:make_agent"\n'
@@ -345,3 +355,39 @@ def test_run_scenarios_needs_no_project(tmp_path: Path) -> None:
     assert not (tmp_path / ".probelauf").exists()
     assert (runs_dir / run_id / "run.json").is_file()
     assert len(list((runs_dir / run_id / "transcripts").iterdir())) == 2
+
+
+def test_usage_is_recorded_and_priced(tmp_path: Path) -> None:
+    env = FakeEnvironment()
+    usage = Usage(input_tokens=2_000, output_tokens=500, model_calls=2, model="m-1")
+    agent = FakeAgent({MESSAGE: AgentTurn("All paid.", usage=usage)}, env=env)
+    runs_dir = tmp_path / "runs"
+
+    run_id = run_scenarios(
+        env,
+        agent,
+        CONFIG,
+        [SCENARIO],
+        runs_dir=runs_dir,
+        benchmark="draft",
+        k=1,
+        pricing={"m-1": Price(input=1.0, output=4.0)},
+        extractor=FakeExtractor(),
+        out=lambda _: None,
+    )
+
+    rows = json.loads((runs_dir / run_id / "results.json").read_text())
+    (result,) = [Result.model_validate(r) for r in rows]
+    assert result.steps == 0
+    assert result.usage is not None and result.usage.cost == pytest.approx(0.004)
+    assert result.usage.tokens == 2_500
+
+
+def test_a_cost_the_adapter_reports_is_kept(tmp_path: Path) -> None:
+    env = FakeEnvironment()
+    usage = Usage(input_tokens=10, output_tokens=10, model="m-1", cost=0.5)
+    agent = FakeAgent({MESSAGE: AgentTurn("All paid.", usage=usage)}, env=env)
+    result, _ = run_attempt(
+        env, agent, SCENARIO, 1, 5, lambda *_: [], pricing={"m-1": Price(input=1, output=1)}
+    )
+    assert result.usage is not None and result.usage.cost == 0.5

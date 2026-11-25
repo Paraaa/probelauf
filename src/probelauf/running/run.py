@@ -18,9 +18,15 @@ from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from pathlib import Path
 
-from probelauf.core.adapters import AgentTurn, AgentUnderTest, Environment, Snapshot
+from probelauf.core.adapters import AgentTurn, AgentUnderTest, Environment, Snapshot, Usage
 from probelauf.core.scenario import Scenario, load_scenarios
-from probelauf.project.config import DEFAULT_MAX_STEPS, AgentConfig, Project, load_agent_config
+from probelauf.project.config import (
+    DEFAULT_MAX_STEPS,
+    AgentConfig,
+    Price,
+    Project,
+    load_agent_config,
+)
 from probelauf.project.store import (
     DRAFT,
     Check,
@@ -135,6 +141,7 @@ def run(
         benchmark=benchmark or DRAFT,
         k=k or project.k,
         max_steps_default=project.max_steps_default,
+        pricing=project.pricing,
         extractor=extractor,
         grade=grade,
         out=out,
@@ -151,6 +158,7 @@ def run_scenarios(
     benchmark: str,
     k: int,
     max_steps_default: int = DEFAULT_MAX_STEPS,
+    pricing: dict[str, Price] | None = None,
     extractor: FactExtractor | None = None,
     grade: Grader | None = None,
     out: Output = print,
@@ -173,6 +181,8 @@ def run_scenarios(
         benchmark (str): Benchmark name, or :data:`~probelauf.project.store.DRAFT`.
         k (int): Repeats per scenario.
         max_steps_default (int): Step budget for scenarios that don't set ``max_steps``.
+        pricing (dict[str, Price] | None): Model prices for the cost of each attempt, see
+            :func:`run_attempt`.
         extractor (FactExtractor | None): Fact extractor for ``answer_facts``. Its model is
             recorded in ``run.json``.
         grade (Grader | None): Grades each repeat. Defaults to
@@ -198,7 +208,9 @@ def run_scenarios(
             for scenario in scenarios:
                 max_steps = scenario.expected.max_steps or max_steps_default
                 for repeat in range(1, k + 1):
-                    result, transcript = run_attempt(env, agent, scenario, repeat, max_steps, grade)
+                    result, transcript = run_attempt(
+                        env, agent, scenario, repeat, max_steps, grade, pricing=pricing
+                    )
                     writer.write(result, transcript)
                     out(_progress_line(result, width))
         except KeyboardInterrupt:
@@ -214,6 +226,8 @@ def run_attempt(
     repeat: int,
     max_steps: int,
     grade: Grader,
+    *,
+    pricing: dict[str, Price] | None = None,
 ) -> tuple[Result, Transcript]:
     """Run one repeat of one scenario: reset, snapshot, send, snapshot, grade.
 
@@ -227,6 +241,8 @@ def run_attempt(
         repeat (int): 1-based repeat number, recorded in the result.
         max_steps (int): Step budget passed to the agent.
         grade (Grader): Grades the attempt, see :data:`Grader`.
+        pricing (dict[str, Price] | None): Model name to price. If the agent reports usage
+            without a cost, and its model has a price, the cost is computed from it.
 
     Returns:
         tuple[Result, Transcript]: The graded result and everything that happened.
@@ -239,6 +255,9 @@ def run_attempt(
         opening_message=scenario.user.opening_message,
     )
 
+    steps: int | None = None
+    usage: Usage | None = None
+
     def finish(
         status: Status, checks: list[Check] | None = None, error: str | None = None
     ) -> tuple[Result, Transcript]:
@@ -250,6 +269,8 @@ def run_attempt(
             checks=checks or [],
             error=error,
             duration_s=round(time.monotonic() - start, 3),
+            steps=steps,
+            usage=usage,
         )
         return result, transcript
 
@@ -273,6 +294,7 @@ def run_attempt(
     except Exception as e:
         return finish("harness_error", error=f"agent failed: {_describe(e)}")
     transcript = transcript.model_copy(update={"reply": turn.reply, "tool_calls": turn.tool_calls})
+    steps, usage = turn.steps, _with_cost(turn.usage, pricing or {})
 
     try:
         after = env.snapshot()
@@ -288,6 +310,13 @@ def run_attempt(
     if facts is not None:
         transcript = transcript.model_copy(update={"extracted_facts": facts})
     return finish("pass" if all(c.passed for c in checks) else "fail", checks)
+
+
+def _with_cost(usage: Usage | None, pricing: dict[str, Price]) -> Usage | None:
+    """The usage with its cost from ``pricing``, unless it has one or its model has no price."""
+    if usage is None or usage.cost is not None or usage.model not in pricing:
+        return usage
+    return usage.model_copy(update={"cost": pricing[usage.model].cost(usage)})
 
 
 def _progress_line(result: Result, width: int) -> str:

@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from probelauf._text import shorten, to_json
+from probelauf._text import change, number, shorten, to_json
 from probelauf.comparing.compare import (
     Comparison,
     Decision,
@@ -97,11 +97,36 @@ def _metric_rows(a: Metrics, b: Metrics) -> list[str]:
     def pct(value: float | None) -> str:
         return "–" if value is None else f"{value:.1%}"
 
-    return [
+    rows = [
         f"{'success rate':<14}{pct(a.success_rate):>10}{pct(b.success_rate):>11}",
         f"{'pass^k':<14}{pct(a.pass_k):>10}{pct(b.pass_k):>11}",
         f"{'errors':<14}{a.errors:>10}{b.errors:>11}",
     ]
+    rows += [
+        f"{label:<14}{number(x, fmt):>10}{number(y, fmt):>11}{change(x, y)}"
+        for label, x, y, fmt in cost_rows(a, b)
+    ]
+    return rows
+
+
+def cost_rows(a: Metrics, b: Metrics) -> list[tuple[str, float | None, float | None, str]]:
+    """The cost metrics of two runs that either run has: label, values and number format.
+
+    Args:
+        a (Metrics): The baseline's metrics.
+        b (Metrics): The candidate's metrics.
+
+    Returns:
+        list[tuple[str, float | None, float | None, str]]: Steps, tokens and time per
+        attempt, and the total cost.
+    """
+    rows = [
+        ("steps/attempt", a.mean_steps, b.mean_steps, ".1f"),
+        ("tokens/attempt", a.mean_tokens, b.mean_tokens, ",.0f"),
+        ("time/attempt", a.mean_duration_s, b.mean_duration_s, ".1f"),
+        ("cost", a.cost, b.cost, ".4f"),
+    ]
+    return [r for r in rows if r[1] is not None or r[2] is not None]
 
 
 def _counts(s: ScenarioComparison) -> str:
@@ -160,6 +185,11 @@ def format_run(run: Run) -> str:
         f"extractor  {info.extractor_model or '–'}",
         f"k          {info.k}",
         f"success    {_rate(m.success_rate)}  pass^k {_rate(m.pass_k)}  errors {m.errors}",
+        *(
+            [f"usage      {'  '.join(f'{label} {number(x, fmt)}' for label, x, _, fmt in costs)}"]
+            if (costs := cost_rows(m, m))
+            else []
+        ),
         "",
     ]
     by_scenario: dict[str, list[Result]] = {}
@@ -228,6 +258,13 @@ def format_attempt(result: Result, transcript: Transcript | None) -> str:
     ]
     if result.error:
         lines.append(f"error: {result.error}")
+    if result.usage is not None:
+        u = result.usage
+        cost = f", cost {u.cost:.4f}" if u.cost is not None else ""
+        lines.append(
+            f"usage: {u.input_tokens:,} in, {u.output_tokens:,} out, "
+            f"{u.model_calls} model call(s){cost}"
+        )
     for check in result.checks:
         mark = "pass" if check.passed else "FAIL"
         lines.append(f"  {mark}  {check.name}" + (f": {check.detail}" if check.detail else ""))

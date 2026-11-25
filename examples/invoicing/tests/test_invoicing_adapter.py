@@ -23,6 +23,7 @@ from probelauf import (
     Environment,
     Scenario,
     Snapshot,
+    Usage,
     check_history_calls,
     content_hash,
     load_agent_config,
@@ -262,6 +263,22 @@ def test_agent_converts_steps_to_tool_calls(env: InvoicingEnvironment) -> None:
     assert (ok.name, ok.args, ok.error) == ("get_customer", {"customer_id": "C-1"}, None)
     assert ok.result["name"] == "Mark Weber"
     assert failed.result is None and "C-404 not found" in (failed.error or "")
+
+
+def test_agent_reports_the_tokens_of_every_model_call(env: InvoicingEnvironment) -> None:
+    env.reset(SCENARIO_A)
+    script = [
+        completion(None, ("get_customer", {"customer_id": "C-1"}), usage=(100, 20)),
+        completion("Done.", usage=(150, 10)),
+    ]
+    config = AgentConfig(model="stub-model", system_prompt="Test.")
+    agent = InvoicingAgent(config, client=cast(AsyncOpenAI, StubOpenAI(lambda i, _: script[i])))
+
+    turn = agent.send("question", env.mcp_servers(), max_steps=5, history=[])
+
+    assert turn.usage == Usage(
+        input_tokens=250, output_tokens=30, model_calls=2, model="stub-model"
+    )
 
 
 def test_agent_needs_a_server() -> None:

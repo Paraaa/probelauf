@@ -185,10 +185,13 @@ def result_text(result: CallToolResult) -> str:
     return "\n".join(c.text for c in result.content if isinstance(c, TextContent))
 
 
-def completion(content: str | None = None, *calls: tuple[str, Any]) -> ChatCompletion:
+def completion(
+    content: str | None = None, *calls: tuple[str, Any], usage: tuple[int, int] | None = None
+) -> ChatCompletion:
     """Build a chat completion with optional text and ``(tool name, args)`` tool calls.
 
-    ``args`` may be a dict (sent as JSON) or a raw string (sent as is).
+    ``args`` may be a dict (sent as JSON) or a raw string (sent as is). ``usage`` is
+    ``(prompt tokens, completion tokens)``; without it the completion reports no usage.
     """
     tool_calls = [
         {
@@ -201,8 +204,16 @@ def completion(content: str | None = None, *calls: tuple[str, Any]) -> ChatCompl
     message: dict[str, Any] = {"role": "assistant", "content": content}
     if tool_calls:
         message["tool_calls"] = tool_calls
+    extra: dict[str, Any] = {}
+    if usage is not None:
+        extra["usage"] = {
+            "prompt_tokens": usage[0],
+            "completion_tokens": usage[1],
+            "total_tokens": sum(usage),
+        }
     return ChatCompletion.model_validate(
         {
+            **extra,
             "id": "stub",
             "object": "chat.completion",
             "created": 0,

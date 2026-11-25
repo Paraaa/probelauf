@@ -17,7 +17,7 @@ import re
 import sys
 import tomllib
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
 
@@ -25,7 +25,7 @@ import yaml
 from pydantic import Field, ValidationError
 
 from probelauf._model import Model
-from probelauf.core.adapters import AgentUnderTest, Environment
+from probelauf.core.adapters import AgentUnderTest, Environment, Usage
 from probelauf.drafting.trace import TraceSource
 
 PROJECT_DIR = ".probelauf"
@@ -64,10 +64,34 @@ class _Draft(Model):
     validation_k: int = Field(default=1, ge=1)
 
 
+class Price(Model):
+    """The price of one model, per million tokens, in ``[pricing."<model>"]``.
+
+    Attributes:
+        input (float): Price per million input tokens.
+        output (float): Price per million output tokens.
+    """
+
+    input: float = Field(ge=0)
+    output: float = Field(ge=0)
+
+    def cost(self, usage: Usage) -> float:
+        """Return the cost of the given usage.
+
+        Args:
+            usage (Usage): Tokens of one turn.
+
+        Returns:
+            float: Cost in the currency of the prices.
+        """
+        return (usage.input_tokens * self.input + usage.output_tokens * self.output) / 1e6
+
+
 class _ProjectFile(Model):
     adapters: _Adapters
     run: _Run = _Run()
     draft: _Draft = _Draft()
+    pricing: dict[str, Price] = {}
 
 
 @dataclass(frozen=True)
@@ -121,6 +145,7 @@ class Project:
         scenarios_dir (Path): Absolute path of the scenarios directory.
         configs_dir (Path): Absolute path of the agent configs directory.
         draft (DraftSettings): Settings for drafting scenarios from traces.
+        pricing (dict[str, Price]): Model name to its :class:`Price`, for the cost of runs.
     """
 
     root: Path
@@ -132,6 +157,7 @@ class Project:
     scenarios_dir: Path
     configs_dir: Path
     draft: DraftSettings
+    pricing: dict[str, Price] = field(default_factory=dict[str, Price])
 
     @property
     def benchmarks_dir(self) -> Path:
@@ -240,6 +266,7 @@ def load_project(path: str | Path = ".") -> Project:
             max_retries=parsed.draft.max_retries,
             validation_k=parsed.draft.validation_k,
         ),
+        pricing=parsed.pricing,
     )
 
 
