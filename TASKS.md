@@ -75,7 +75,7 @@ origin:
 |---|---|---|
 | 1 Core: foundations | B01–B04 | Conversation history, provenance, traces, test set · **done** |
 | 2 Core: drafting | B05–B10 | `probelauf draft`: trace → validated draft → reviewed scenario · **done** |
-| 3 Cleanup and usability | C01–C08, U01–U06 | A structured, deduplicated core with a complete public API; usable by others without copying the example · **next** |
+| 3 Cleanup and usability | C01–C08, U01–U06 | A structured, deduplicated core with a complete public API; usable by others without copying the example · **done** (see open checks below) |
 | 4 Next | B11–B14, B28 | Prod-ready (anonymizer), more scenarios per trace, sampling, stronger validation, tool calls in history (B28 **done**) |
 | 5 Later | B15–B27 | Labeling, clustering, dedup, tool graph, splits, user simulator |
 
@@ -188,6 +188,12 @@ LLM turns one cut trace into a draft scenario.
 ## Stage 3 – Cleanup and usability
 
 Pay down the core's tech debt first, then make Probelauf usable by someone who didn't write it. No behaviour changes in C01–C08; the existing tests cover them. B11–B14 follow afterwards.
+
+**Done on 2026-11-25.** Open checks that need something this machine didn't have:
+
+- **U04:** recording and comparing usage is tested offline; a real run of the invoicing example showing tokens per attempt is still to do (the local model server failed to load the model).
+- **U05:** the workflows parse and every step runs locally (`scripts/check-dist.sh`), but they haven't run on GitHub, and the trusted publishers for the `testpypi` and `pypi` environments aren't configured yet. `[project.urls]` waits for the repository URL.
+- **U06:** the skill hasn't been tried on a system other than invoicing yet.
 
 ### C01 Complete public API · S
 - Export what using Probelauf from Python needs: `run`, `run_scenarios`, `run_attempt`, `load_project`, `Project`, `AgentConfig`, `load_agent_config`, `grade`, `Extractor`, `FactExtractor`, `Fact`, `build_scaffold`, `Scaffold`, and every module's error type (`ConfigError`, `RunError`, `ExtractionError`, `ScaffoldError`, ...)
