@@ -18,17 +18,18 @@ uv run ty check                          # type check
 
 ## Commands
 
-Run inside a project, i.e. anywhere below a `.probelauf/` folder (e.g. `cd examples/invoicing`).
+Run inside a project, i.e. anywhere below a `.probelauf/` folder (e.g. `cd examples/invoicing`). `probelauf init` creates one.
 
 | Command | Does |
 |---|---|
+| `probelauf init [PATH]` | Creates `.probelauf/` with a config, an example scenario and adapter templates to fill in |
 | `probelauf validate` | Checks scenarios, configs, adapter factories and benchmarks |
 | `probelauf run -c CONFIG [-b BENCHMARK] [-k N] [--only GLOB]` | Runs the scenarios k times; without `-b` it's a draft run over the current scenarios |
 | `probelauf runs [-c CONFIG] [-b BENCHMARK]` | Lists runs with config, benchmark, environment and success rate |
-| `probelauf show RUN [SCENARIO] [--repeat N] [--failed]` | A run's summary, or attempts in detail: checks, history, tool calls, reply, state diff |
+| `probelauf show RUN [SCENARIO] [--repeat N] [--failed] [--format json]` | A run's summary, or attempts in detail: checks, history, tool calls, reply, state diff |
 | `probelauf release NAME` | Freezes the current scenarios as benchmark `NAME` |
-| `probelauf compare BASELINE CANDIDATE` | Per-scenario report: broke, fixed or noise |
-| `probelauf gate BASELINE CANDIDATE` | The same report, then exits `0` pass, `1` review, `2` block, `3` invalid |
+| `probelauf compare BASELINE CANDIDATE [--format md\|json]` | Per-scenario report: broke, fixed or noise |
+| `probelauf gate BASELINE CANDIDATE [--format md\|json]` | The same report, then exits `0` pass, `1` review, `2` block, `3` invalid |
 | `probelauf draft [--only GLOB] [--limit N]` | Drafts scenarios from new production traces into `drafts/` for review |
 | `probelauf drafts` | Lists drafts with archetype, validation status and source trace |
 | `probelauf approve ID` | Validates a draft and moves it to `scenarios/` |

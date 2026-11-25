@@ -107,5 +107,5 @@ You tested a **prompt change** without trusting anyone's opinion of the answers:
 ## Next steps
 
 - Understand the parts: [Overview](01-overview.md), then the concept pages from [Scenario](02-scenario.md) on.
-- Test your own agent: [Integrating your own system](11-integrating.md).
+- Test your own agent: run `uv run probelauf init` in its repository, then follow [Integrating your own system](11-integrating.md).
 - Look up a term: [Glossary](glossary.md).

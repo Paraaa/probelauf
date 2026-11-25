@@ -1,0 +1,3 @@
+# An agent config, passed to make_agent() as a dict. Its content is up to you: a model
+# name, a system prompt, tool settings. Every run records its hash.
+reply: "Order A-1 is still open."

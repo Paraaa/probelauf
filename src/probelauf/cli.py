@@ -44,6 +44,7 @@ from probelauf.project.config import (
     Project,
     load_project,
 )
+from probelauf.project.init import init_project
 from probelauf.project.store import (
     Result,
     StoreError,
@@ -127,6 +128,26 @@ def _project(ctx: typer.Context) -> Project:
 
 
 # --- commands --------------------------------------------------------------------------
+
+
+@app.command("init")
+@_handle_errors()
+def init_command(
+    ctx: typer.Context,
+    path: Annotated[
+        Path, typer.Argument(help="Root of the system under test. Default: current directory.")
+    ] = Path(),
+) -> None:
+    """Create .probelauf/ with a config, an example scenario and adapter templates."""
+    project = init_project(path)
+    typer.echo(f"created {project.root}")
+    for line in (
+        "next:",
+        f"  1. fill in the TODOs in {project.root / 'probelauf_adapters.py'}",
+        "  2. probelauf validate",
+        "  3. probelauf run -c baseline",
+    ):
+        typer.echo(line)
 
 
 @app.command()

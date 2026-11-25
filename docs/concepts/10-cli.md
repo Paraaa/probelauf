@@ -16,6 +16,7 @@ Global options go before the command: `probelauf --debug run -c baseline`.
 
 | Command | Does |
 |---|---|
+| `init [PATH]` | Creates `.probelauf/` in `PATH` (default: the current directory) with `probelauf.toml`, a `baseline` config, an example scenario and adapter templates to fill in. Refuses to overwrite an existing project. |
 | `validate [--env]` | Checks scenarios, configs, adapter factories, the policy config and benchmarks, and warns about drafts that don't load. With `--env` it also starts the environment and re-runs the tool calls in each scenario's history against its fixtures (needs a [`DraftingEnvironment`](12-drafting.md)). Exit `1` on any error. |
 | `release NAME` | Freezes the current scenarios as benchmark `NAME`, recording the environment version. |
 | `run -c CONFIG [-b BENCHMARK] [-k N] [--only GLOB]` | Runs the scenarios and prints one line per attempt, then a summary. Without `-b` it's a draft run. |
@@ -143,4 +144,4 @@ exit $code
 
 ## In the code
 
-[`cli.py`](../../src/probelauf/cli.py), built with Typer. Every command is a thin wrapper around the Python API, so all of it can be used directly from Python: `validate_project()`, `run()`, `release()`, `resolve_run()` (a run id or `config@benchmark`), `compare()`, `gate()`, and for the output `format_report()`, `format_report_markdown()`, `format_report_json()`, `format_run()`, `format_run_json()`, `format_run_list()` and `format_attempt()`.
+[`cli.py`](../../src/probelauf/cli.py), built with Typer. Every command is a thin wrapper around the Python API, so all of it can be used directly from Python: `init_project()`, `validate_project()`, `run()`, `release()`, `resolve_run()` (a run id or `config@benchmark`), `compare()`, `gate()`, and for the output `format_report()`, `format_report_markdown()`, `format_report_json()`, `format_run()`, `format_run_json()`, `format_run_list()` and `format_attempt()`.

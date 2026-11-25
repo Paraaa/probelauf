@@ -2,6 +2,8 @@
 
 What you need to build to test your own agent with Probelauf, step by step. For a complete, working reference of every step, see [`examples/`](../../examples/README.md).
 
+To start, run `probelauf init` in your system's repository. It creates `.probelauf/` with `probelauf.toml`, a `baseline` config, an example scenario and `probelauf_adapters.py`: an in-memory environment and a fixed-reply agent with the parts to replace marked `TODO`. `probelauf validate` and `probelauf run -c baseline` work right away, so you can try every command before writing any adapter code, then replace the templates step by step below.
+
 ## Checklist
 
 1. **Make your system controllable.** Reset and seed the data, freeze the clock, capture side effects.
@@ -106,6 +108,8 @@ def make_agent(config: dict[str, Any]) -> MyAgent:
 See [Agent](04-agent.md).
 
 ## 4. Create `.probelauf/`
+
+`probelauf init` creates this layout; if you wrote your adapters in your own package, point `probelauf.toml` at them instead of `probelauf_adapters.py`.
 
 ```
 .probelauf/

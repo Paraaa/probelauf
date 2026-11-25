@@ -119,6 +119,7 @@ from probelauf.project.config import (
     load_policy_config,
     load_project,
 )
+from probelauf.project.init import init_project
 from probelauf.project.store import (
     DRAFT,
     Check,
@@ -271,6 +272,7 @@ __all__ = [
     "gate",
     "gate_report",
     "grade",
+    "init_project",
     "latest_run",
     "list_benchmarks",
     "list_drafts",

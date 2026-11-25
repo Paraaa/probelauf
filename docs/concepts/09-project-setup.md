@@ -14,7 +14,9 @@ your-system/
     └── runs/                     run results                      (gitignored)
 ```
 
-Add this to your `.gitignore`:
+`probelauf init [PATH]` creates the folder with a `probelauf.toml`, a `baseline` config, an example scenario, adapter templates in `probelauf_adapters.py` and a `.gitignore` for `runs/`. It refuses to overwrite an existing `.probelauf/`.
+
+Add this to your `.gitignore` as well:
 
 ```
 .env
