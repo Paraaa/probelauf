@@ -107,6 +107,7 @@ from probelauf.project.config import (
 from probelauf.project.store import (
     DRAFT,
     Check,
+    CheckData,
     ConfigRef,
     Manifest,
     Result,
@@ -150,6 +151,7 @@ __all__ = [
     "Archetype",
     "ChatMessage",
     "Check",
+    "CheckData",
     "Comparison",
     "ConfigError",
     "ConfigRef",

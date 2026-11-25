@@ -278,9 +278,9 @@ def run_attempt(
         checks = grade(scenario, turn, before, after)
     except Exception as e:
         return finish("harness_error", error=f"grading failed: {_describe(e)}")
-    facts = next((c.data for c in checks if c.name == "answer_facts" and c.data), None)
+    facts = next((c.data.extracted for c in checks if c.data and c.data.extracted), None)
     if facts is not None:
-        transcript = transcript.model_copy(update={"extracted_facts": facts.get("extracted")})
+        transcript = transcript.model_copy(update={"extracted_facts": facts})
     return finish("pass" if all(c.passed for c in checks) else "fail", checks)
 
 

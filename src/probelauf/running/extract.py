@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError, create_m
 
 from probelauf.core.scenario import Fact
 from probelauf.llm import ChatMessage, JsonCompleter, LlmError
-from probelauf.project.store import Check
+from probelauf.project.store import Check, CheckData
 
 SYSTEM_PROMPT = (
     "You extract facts from an assistant's reply to a user's question. "
@@ -237,7 +237,7 @@ def compare_facts(expected: dict[str, Fact], extracted: dict[str, Any]) -> Check
         name="answer_facts",
         passed=not mismatches,
         detail="; ".join(mismatches) or None,
-        data={"extracted": extracted},
+        data=CheckData(extracted=extracted),
     )
 
 

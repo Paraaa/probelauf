@@ -103,7 +103,8 @@ def test_answer_facts_failure_and_extracted_data() -> None:
     )
     assert not facts.passed
     assert facts.detail == "unpaid: expected {INV-1043}, got {INV-1022, INV-1043}"
-    assert facts.data == {"extracted": {"unpaid": ["INV-1043", "INV-1022"], "all_paid": False}}
+    assert facts.data is not None
+    assert facts.data.extracted == {"unpaid": ["INV-1043", "INV-1022"], "all_paid": False}
 
 
 def test_grade_end_state_names_each_predicate() -> None:

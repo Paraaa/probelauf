@@ -19,7 +19,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import Any, Literal, Self
 
-from pydantic import AwareDatetime, BaseModel, Field, TypeAdapter, ValidationError
+from pydantic import AwareDatetime, BaseModel, Field, JsonValue, TypeAdapter, ValidationError
 
 from probelauf._model import Model
 from probelauf.core.adapters import Snapshot
@@ -249,6 +249,17 @@ class RunInfo(Model):
         return self.finished_at is not None and not self.interrupted
 
 
+class CheckData(Model):
+    """Structured details of a check, beyond its text detail.
+
+    Attributes:
+        extracted (dict[str, JsonValue] | None): What the fact extractor read from the
+            reply, for ``answer_facts``. The runner copies it into the transcript.
+    """
+
+    extracted: dict[str, JsonValue] | None = None
+
+
 class Check(Model):
     """One grading check of one result.
 
@@ -256,14 +267,13 @@ class Check(Model):
         name (str): Check name, e.g. ``"tools_forbidden"``.
         passed (bool): Whether the check passed.
         detail (str | None): Why it failed, or what was compared.
-        data (dict[str, Any] | None): Structured details, e.g. the extracted facts of
-            ``answer_facts``.
+        data (CheckData | None): Structured details, see :class:`CheckData`.
     """
 
     name: str
     passed: bool
     detail: str | None = None
-    data: dict[str, Any] | None = None
+    data: CheckData | None = None
 
 
 class Result(Model):
