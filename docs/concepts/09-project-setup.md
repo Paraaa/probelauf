@@ -52,7 +52,7 @@ configs_dir = "configs"       # default
 
 `benchmarks/` and `runs/` are always inside `.probelauf/`. Unknown keys are rejected.
 
-**Factories** are imported by name. Your adapter module can be part of an installed package, or a plain file inside `.probelauf/`: that folder is put on `sys.path`, so `.probelauf/my_adapters.py` can be referenced as `my_adapters:make_environment`. Probelauf checks that the factories return objects implementing the protocols, and reports clearly if they don't.
+**Factories** are imported by name. Your adapter module can be part of an installed package, or a plain file inside `.probelauf/`: that folder is put on `sys.path` while the module is imported, so `.probelauf/my_adapters.py` can be referenced as `my_adapters:make_environment`. Probelauf checks that the factories return objects implementing the protocols, and reports clearly if they don't.
 
 ## Agent configs
 

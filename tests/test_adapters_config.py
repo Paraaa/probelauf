@@ -1,3 +1,4 @@
+import sys
 from pathlib import Path
 
 import pytest
@@ -227,3 +228,14 @@ def test_draft_settings_and_policy_config(tmp_path: Path) -> None:
     (dot / "probelauf.toml").write_text(adapters + '[draft]\npolicy_config = "baseline"\n')
     policy = load_policy_config(load_project(tmp_path))
     assert policy.data == {"system_prompt": "Ask when ambiguous."}
+
+
+def test_import_factory_restores_sys_path(tmp_path: Path) -> None:
+    (tmp_path / "local_adapter_restore.py").write_text("def make():\n    return 'local'\n")
+    before = list(sys.path)
+
+    assert import_factory("local_adapter_restore:make", tmp_path)() == "local"
+    with pytest.raises(ConfigError, match="cannot import module"):
+        import_factory("missing_adapter_xyz:make", tmp_path)
+
+    assert sys.path == before

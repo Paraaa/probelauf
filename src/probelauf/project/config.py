@@ -261,8 +261,9 @@ def import_factory(spec: str, root: Path | None = None) -> Callable[..., Any]:
 
     Args:
         spec (str): The ``module:function`` reference.
-        root (Path | None): Put on ``sys.path`` first, so an adapter module next to
-            ``probelauf.toml`` can be referenced without installing it.
+        root (Path | None): Put on ``sys.path`` while importing, so an adapter module next
+            to ``probelauf.toml`` can be referenced without installing it. ``sys.path`` is
+            restored afterwards.
 
     Returns:
         Callable[..., Any]: The factory.
@@ -274,12 +275,16 @@ def import_factory(spec: str, root: Path | None = None) -> Callable[..., Any]:
     module_name, sep, attr = spec.partition(":")
     if not sep or not module_name or not attr:
         raise ConfigError(f"invalid factory {spec!r}, expected 'module:function'")
-    if root is not None and str(root) not in sys.path:
+    added = root is not None and str(root) not in sys.path
+    if added:
         sys.path.insert(0, str(root))
     try:
         module = importlib.import_module(module_name)
     except ModuleNotFoundError as e:
         raise ConfigError(f"cannot import module {module_name!r} for factory {spec!r}: {e}") from e
+    finally:
+        if added:
+            sys.path.remove(str(root))
     try:
         factory = getattr(module, attr)
     except AttributeError as e:
