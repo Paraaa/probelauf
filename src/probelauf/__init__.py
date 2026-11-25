@@ -22,6 +22,15 @@ from probelauf.compare import (
     compare,
     gate,
 )
+from probelauf.config import (
+    AgentConfig,
+    ConfigError,
+    DraftSettings,
+    Project,
+    load_agent_config,
+    load_policy_config,
+    load_project,
+)
 from probelauf.cut import Cut, select_cut
 from probelauf.draft import (
     Archetype,
@@ -34,6 +43,8 @@ from probelauf.draft import (
     render_trace,
 )
 from probelauf.drafting import DraftRunSummary, draft_traces, validate_draft
+from probelauf.extract import ExtractionError, Extractor, FactExtractor
+from probelauf.grade import diff_snapshots, grade
 from probelauf.llm import ChatMessage, JsonCompleter, LlmError, as_openai_messages
 from probelauf.report import format_report
 from probelauf.review import (
@@ -49,13 +60,17 @@ from probelauf.review import (
     reject,
     write_draft,
 )
+from probelauf.run import Grader, Output, RunError, run, run_attempt, run_scenarios
+from probelauf.scaffold import Scaffold, ScaffoldError, build_scaffold
 from probelauf.scenario import (
     Expected,
+    Fact,
     Fixtures,
     HistoryMessage,
     Origin,
     ReferenceCall,
     Row,
+    Scalar,
     Scenario,
     ScenarioError,
     StatePredicate,
@@ -111,12 +126,14 @@ __version__ = _version("probelauf")
 
 __all__ = [
     "DRAFT",
+    "AgentConfig",
     "AgentTurn",
     "AgentUnderTest",
     "Archetype",
     "ChatMessage",
     "Check",
     "Comparison",
+    "ConfigError",
     "ConfigRef",
     "Cut",
     "Decision",
@@ -127,12 +144,18 @@ __all__ = [
     "DraftProposal",
     "DraftResult",
     "DraftRunSummary",
+    "DraftSettings",
     "DraftingEnvironment",
     "Environment",
     "EnvironmentDescription",
     "Expected",
+    "ExtractionError",
+    "Extractor",
+    "Fact",
+    "FactExtractor",
     "Feedback",
     "Fixtures",
+    "Grader",
     "GroundTruth",
     "GroundTruthError",
     "HistoryMessage",
@@ -143,6 +166,8 @@ __all__ = [
     "Metrics",
     "Origin",
     "Outcome",
+    "Output",
+    "Project",
     "Rating",
     "ReferenceCall",
     "Rejection",
@@ -150,8 +175,12 @@ __all__ = [
     "ReviewError",
     "Row",
     "Run",
+    "RunError",
     "RunInfo",
     "RunWriter",
+    "Scaffold",
+    "ScaffoldError",
+    "Scalar",
     "Scenario",
     "ScenarioClass",
     "ScenarioComparison",
@@ -176,21 +205,27 @@ __all__ = [
     "__version__",
     "approve",
     "as_openai_messages",
+    "build_scaffold",
     "check_history_calls",
     "compare",
     "compute_ground_truth",
     "content_hash",
+    "diff_snapshots",
     "draft_scenario",
     "draft_traces",
     "dump_scenario",
     "format_report",
     "gate",
+    "grade",
     "latest_run",
     "list_benchmarks",
     "list_drafts",
     "list_runs",
+    "load_agent_config",
     "load_benchmark",
     "load_manifest",
+    "load_policy_config",
+    "load_project",
     "load_rejections",
     "load_run",
     "load_scenario",
@@ -202,6 +237,9 @@ __all__ = [
     "reject",
     "release",
     "render_trace",
+    "run",
+    "run_attempt",
+    "run_scenarios",
     "select_cut",
     "state_predicates",
     "validate_draft",

@@ -9,9 +9,16 @@ import pytest
 import yaml
 from dotenv import find_dotenv, load_dotenv
 
-from probelauf import JsonCompleter, Scenario, Trace, load_scenario, load_traces, select_cut
-from probelauf.config import load_project
-from probelauf.drafting import draft_traces
+from probelauf import (
+    JsonCompleter,
+    Scenario,
+    Trace,
+    draft_traces,
+    load_project,
+    load_scenario,
+    load_traces,
+    select_cut,
+)
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[1]
 EXPECTED: dict[str, dict[str, Any]] = yaml.safe_load(

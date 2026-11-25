@@ -25,9 +25,10 @@ from probelauf import (
     Snapshot,
     check_history_calls,
     content_hash,
+    load_agent_config,
+    load_project,
     load_scenario,
 )
-from probelauf.config import load_agent_config, load_project
 
 SCENARIO_FILE = EXAMPLE_DIR / ".probelauf" / "scenarios" / "payment-check-distractor-001.yaml"
 

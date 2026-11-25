@@ -4,8 +4,7 @@ from pathlib import Path
 import pytest
 
 from invoicing_example.traces import ChatLogSource
-from probelauf import TraceError, TraceSource, load_traces
-from probelauf.config import load_project
+from probelauf import TraceError, TraceSource, load_project, load_traces
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[1]
 
