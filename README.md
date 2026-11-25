@@ -16,6 +16,10 @@ uv run ruff check . && uv run ruff format --check .
 uv run ty check                          # type check
 ```
 
+## Integrating your system
+
+`probelauf init` creates a project with adapter templates; [Integrating your own system](docs/concepts/11-integrating.md) walks through replacing them. The Claude Code skill in [`skills/probelauf-integrate`](skills/probelauf-integrate/SKILL.md) does the same with a coding agent: copy it into your project's `.claude/skills/`.
+
 ## Commands
 
 Run inside a project, i.e. anywhere below a `.probelauf/` folder (e.g. `cd examples/invoicing`). `probelauf init` creates one.

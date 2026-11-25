@@ -4,6 +4,10 @@ What you need to build to test your own agent with Probelauf, step by step. For 
 
 To start, run `probelauf init` in your system's repository. It creates `.probelauf/` with `probelauf.toml`, a `baseline` config, an example scenario and `probelauf_adapters.py`: an in-memory environment and a fixed-reply agent with the parts to replace marked `TODO`. `probelauf validate` and `probelauf run -c baseline` work right away, so you can try every command before writing any adapter code, then replace the templates step by step below.
 
+::: tip Let a coding agent do it
+The repository ships a Claude Code skill, [`skills/probelauf-integrate`](../../skills/probelauf-integrate/SKILL.md), that follows these steps: it reads your system's code, writes the adapters, a baseline config and first scenarios, and runs `validate` and a draft run. It never runs `approve` or `release`; reviewing the scenarios and freezing a benchmark stay with you. To use it, copy the folder into your project's `.claude/skills/`.
+:::
+
 ## Checklist
 
 1. **Make your system controllable.** Reset and seed the data, freeze the clock, capture side effects.

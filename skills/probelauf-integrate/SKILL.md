@@ -1,0 +1,53 @@
+---
+name: probelauf-integrate
+description: Connects a system under test to Probelauf, the regression-testing harness for tool-using LLM agents. Reads the system's code, creates .probelauf/ with `probelauf init`, writes the Environment and AgentUnderTest adapters, a baseline config and first scenarios, and checks them with `probelauf validate` and a draft run. Use when the user wants to test their own agent with Probelauf, or mentions integrating a system, Probelauf adapters, .probelauf/ or `probelauf init`.
+---
+
+# Integrate a system with Probelauf
+
+Goal: `probelauf run -c baseline` works against the user's real system, with no `env_error` or `harness_error`. Whether the agent passes is not your goal: failures are findings.
+
+## Rules
+
+- **Never run `probelauf approve`, `probelauf release` or `probelauf reject`.** You prepare; the user decides what becomes ground truth and what gets frozen.
+- **Never weaken a scenario's expectations to make the agent pass.** Change a scenario only if it's wrong about the system.
+- **The agent's code doesn't import `probelauf`.** Only the adapters do, and only `from probelauf import ...`.
+- **Test hooks need consent.** If the system can't be reset, seeded or given a frozen clock, propose the smallest hook and ask before changing the system's code.
+
+## Workflow
+
+Copy this checklist and tick it off:
+
+```
+- [ ] 1. Survey the system
+- [ ] 2. probelauf init
+- [ ] 3. Environment adapter
+- [ ] 4. Agent adapter
+- [ ] 5. Baseline config
+- [ ] 6. Two or three real scenarios
+- [ ] 7. Validate and draft-run until there are no errors
+- [ ] 8. Hand over
+```
+
+1. **Survey.** Find the data store and how to empty and seed it, every place that reads "now", side effects (emails, payments, external APIs), the tools the agent calls (MCP servers or functions), and the agent's entry point and settings (model, system prompt, temperature). Tell the user in a few lines what you found, and ask only what the code can't answer.
+2. **Create the project** at the repository root: `uv run probelauf init` (or `probelauf init` if it's installed differently). If `.probelauf/` already exists, read it and continue from there. Then run `probelauf validate` once: the templates pass, so later errors are yours.
+3. **Environment adapter** in `.probelauf/probelauf_adapters.py`, or a module in the user's package with `probelauf.toml` pointing at it. Fill in every `TODO`. The contract is in [REFERENCE.md](REFERENCE.md#environment).
+4. **Agent adapter.** `send()` starts from a fresh context, puts `history` (including its tool calls, in the agent's own message format) before the message, stops after `max_steps` tool calls, and returns the reply and every tool call with its result or error. Report `Usage` if the agent sees token counts. See [REFERENCE.md](REFERENCE.md#agent).
+5. **Baseline config** in `.probelauf/configs/baseline.yaml`: what varies between agent variants (model, prompt, settings), passed to `make_agent` as a dict.
+6. **Scenarios.** Replace the example with two or three scenarios in the shape of the system's real data, each with a distractor, a frozen `clock` and at least one of `state_unchanged`, `end_state` or `answer_facts`. `answer_facts` needs `PROBELAUF_EXTRACTOR_*` in `.env`; check before using it. Mix a read-only case and a case that changes state.
+7. **Check:**
+
+   ```bash
+   uv run probelauf validate --env      # --env only if the environment implements describe() and call_tool()
+   uv run probelauf run -c baseline -k 1
+   uv run probelauf show RUN --failed   # RUN: the id printed at the end of the run
+   ```
+
+   `env_error` and `harness_error` are adapter or setup bugs: fix them. `fail` is the agent's behaviour: read the transcript, and change the scenario only if it's wrong about the system. Then run with the default k.
+8. **Hand over.** Summarize what you built, which hooks you added, every remaining `TODO`, and each scenario's result. Suggest the next steps without running them: review the scenarios, `probelauf release v1`, record a baseline run, and compare changes with `probelauf gate baseline@v1 candidate@v1`.
+
+## When something doesn't fit
+
+- **No MCP server:** `mcp_servers()` returns `[]`, and the agent adapter calls the system the way the agent normally does.
+- **The state lives in several stores:** `snapshot()` returns one table per store or entity; leave out volatile fields such as generated ids and timestamps.
+- **The agent can't take a history:** support single-turn scenarios only, and say so in the hand-over.
