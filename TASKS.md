@@ -4,7 +4,7 @@ Work breakdown for turning production traces into reviewed scenarios. The core c
 
 ## Prerequisites
 
-**Available in core v0.1:** scenario model with YAML load and validation, versioned releases pinned by hash, runner, graders (`answer_facts`, `state_unchanged`, `end_state`, `tools_forbidden`, `max_steps`), `Environment` with `setup()`, `reset()`, `mcp_servers()`, `snapshot()`, `teardown()`, and the invoicing example with ten scenarios.
+**Available in core v0.1:** scenario model with YAML load and validation, versioned releases pinned by hash, runner, graders (`answer_facts`, `state_unchanged`, `end_state`, `tools_forbidden`, `max_steps`), `Environment` with `setup()`, `reset()`, `mcp_servers()`, `snapshot()`, `teardown()`, and the invoicing example with ten scenarios.M
 
 **Not available, built or deliberately left out below:** trace model and import, conversation history, scenario provenance, categories, splits, a user simulator, replay and mock environments.
 
@@ -75,8 +75,9 @@ origin:
 |---|---|---|
 | 1 Core: foundations | B01–B04 | Conversation history, provenance, traces, test set · **done** |
 | 2 Core: drafting | B05–B10 | `probelauf draft`: trace → validated draft → reviewed scenario · **done** |
-| 3 Next | B11–B14, B28 | Prod-ready (anonymizer), more scenarios per trace, sampling, stronger validation, tool calls in history (B28 **done**) |
-| 4 Later | B15–B27 | Labeling, clustering, dedup, tool graph, splits, user simulator |
+| 3 Cleanup and usability | C01–C08, U01–U06 | A structured, deduplicated core with a complete public API; usable by others without copying the example · **next** |
+| 4 Next | B11–B14, B28 | Prod-ready (anonymizer), more scenarios per trace, sampling, stronger validation, tool calls in history (B28 **done**) |
+| 5 Later | B15–B27 | Labeling, clustering, dedup, tool graph, splits, user simulator |
 
 ```
 TraceSource ─► Trace ─► B07 cut + draft ─► B08 ground truth ─► B09 validation run ─► B10 review ─► scenarios/
@@ -184,7 +185,119 @@ LLM turns one cut trace into a draft scenario.
 
 ---
 
-## Stage 3 – Next
+## Stage 3 – Cleanup and usability
+
+Pay down the core's tech debt first, then make Probelauf usable by someone who didn't write it. No behaviour changes in C01–C08; the existing tests cover them. B11–B14 follow afterwards.
+
+### C01 Complete public API · S
+- Export what using Probelauf from Python needs: `run`, `run_scenarios`, `run_attempt`, `load_project`, `Project`, `AgentConfig`, `load_agent_config`, `grade`, `Extractor`, `FactExtractor`, `Fact`, `build_scaffold`, `Scaffold`, and every module's error type (`ConfigError`, `RunError`, `ExtractionError`, `ScaffoldError`, ...)
+- Example code and example tests import only `from probelauf import ...`; today `examples/invoicing/tests/` imports `probelauf.config` and `probelauf.drafting`
+- Core tests may keep importing private helpers from their module
+
+**Done when:** `grep -rn "from probelauf\." examples` finds nothing, and the restructure in C02 needs no change in `examples/`.
+
+### C02 Package structure · M
+`src/probelauf/` holds 21 flat modules. Group them by stage of the flow:
+
+```
+src/probelauf/
+├── __init__.py   public API (unchanged for users)
+├── _model.py  py.typed  cli.py  llm.py
+├── core/        toolcall, scenario, adapters
+├── project/     config, store
+├── running/     run, grade, extract
+├── comparing/   compare, report
+└── drafting/    trace, cut, scaffold, draft, truth, review, pipeline (today's drafting.py)
+```
+
+- Replace the "Flat modules" decision in `decisions.md`, and update CLAUDE.md (layout, "keep modules flat"), `docs/architecture.md` and the "In the code" section of `docs/concepts/12-drafting.md`
+- Core tests import from the new paths; no compatibility shims for the old module paths (nothing outside this repo depends on them yet)
+
+**Done when:** the layout matches, all checks pass, and no import cycle needed a quoted annotation that wasn't there before.
+**Depends on:** C01
+
+### C03 One LLM client · S
+- `Extractor` builds on `JsonCompleter` instead of repeating its setup from environment variables, the `json_schema` → `json_object` fallback and the error handling (`extract.py`, `llm.py`)
+- The extractor keeps its own error type and message, so the CLI output stays the same
+
+**Done when:** there's one place that calls `chat.completions.create` in the core.
+
+### C04 Logic out of the CLI · M
+- `validate`'s checks become a library function (e.g. `validate_project(project, env=False) -> ValidationReport` with errors and warnings); the CLI only prints it
+- `show`'s run summary and attempt view move to `report.py` (`format_run`, `format_attempt`), as a prerequisite for U02
+- Resolving `config@benchmark` to a run moves to the store (`resolve_run`)
+
+**Done when:** `cli.py` only parses arguments, calls library functions and prints, and the three are tested without the CLI.
+
+### C05 Remove duplicated code · S
+- One function that reads a scenario directory, with a strict and a lenient mode; today in `scenario`, `store`, `review` and `cli`
+- One context manager for the environment's lifetime (setup, error wrapping as `RunError`, teardown with a warning); today in `run`, `drafting` and `cli`
+- One helper for shortening JSON in output (`_json`, `_short`, `_clip`, `_fmt` in five modules)
+
+**Done when:** each of the three exists once.
+**Depends on:** C02, C04
+
+### C06 Typed extracted facts · S
+- The runner reads the extracted facts by name from `Check.data["extracted"]` of the check named `answer_facts` (`run.py`). The grader returns them explicitly instead, e.g. as a field of its result, and `Check.data` gets a model or goes away
+
+**Done when:** no code looks up a check by name to get at data.
+
+### C07 Runner without a project · S
+- `run_scenarios` takes `runs_dir` and `max_steps_default` instead of a whole `Project`, so a script can run scenarios without a `.probelauf/` folder; `run()` keeps taking the project
+
+**Done when:** a test runs scenarios into a temporary directory without `probelauf.toml`.
+
+### C08 No permanent `sys.path` change · S
+- `import_factory` puts the project root on `sys.path` and leaves it there (`config.py`), which is hidden global state. Restore `sys.path` after the import, or import adapter modules by file path
+
+**Done when:** `sys.path` is the same before and after `load_project` and a factory import, and the invoicing example still loads.
+
+### U01 Package quality · S
+- Project metadata: `authors`, `classifiers`, `keywords`, `[project.urls]`
+- A test that every name in `__all__` is importable and has a docstring, and that the documented API matches `__all__`
+- Tests run on every supported Python version (3.13 and up), locally via `uv run --python`
+
+**Done when:** `uv build` produces a wheel with complete metadata, and the API test passes.
+**Depends on:** C01
+
+### U02 Report formats · S
+- `compare` and `gate` take `--format text|md|json`; Markdown goes into a PR comment, JSON feeds other tools
+- `show` gets `--format json` as well
+
+**Done when:** a gate result can be posted as a PR comment unchanged, and the JSON validates against a documented schema.
+**Depends on:** C04
+
+### U03 `probelauf init` · M
+- Creates `.probelauf/` with `probelauf.toml`, `configs/`, `scenarios/` with one example scenario, and adapter templates for `Environment` and `AgentUnderTest` with the methods to fill in
+- Refuses to overwrite an existing project; adds `runs/` to `.gitignore`
+- `probelauf validate` passes right after `init`, except for the parts the templates mark as to do
+
+**Done when:** a new user gets from `init` to a first `run` against a stub agent without reading the invoicing example.
+
+### U04 Tokens, cost and duration · M
+- `AgentTurn` optionally reports usage: input and output tokens, model calls. The runner records it per attempt, plus cost when a price is configured
+- `compare` reports it next to the pass rate; the gate decision is unchanged for now
+
+**Done when:** a run of the invoicing example shows tokens per attempt, and `compare` shows the difference between two configs.
+
+### U05 CI and release pipeline · M
+- GitHub Actions: ruff, ty and pytest on every push, on every supported Python version
+- Release: build wheel and sdist, `twine check`, install the wheel in a clean environment and run the CLI, publish with PyPI trusted publishing
+- Needs a GitHub repository first; there's no remote yet
+
+**Done when:** a pull request shows the checks, and a tag publishes to TestPyPI.
+**Depends on:** U01
+
+### U06 Claude Code skill: integrate a system · M
+- A skill that reads a system's code, writes the `Environment` and `AgentUnderTest` adapters and `probelauf.toml`, and runs `probelauf validate`
+- Shipped in the repository, versioned with the CLI it calls. Like every skill, it prepares and never runs `approve`
+
+**Done when:** the skill integrates a small system other than invoicing to the point where `probelauf run` works.
+**Depends on:** U03
+
+---
+
+## Stage 4 – Next
 
 ### B11 Anonymizer · M
 Required before real production traces go to an external drafter model.
@@ -234,7 +347,7 @@ The turn under test sees the same context as in production: what was said, and t
 
 ---
 
-## Stage 4 – Later
+## Stage 5 – Later
 
 Built when volume or a concrete need calls for it. Brief on purpose.
 

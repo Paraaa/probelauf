@@ -101,6 +101,8 @@ For the runs that do cost money:
 
 ## 4. Project setup: `probelauf init`
 
+**Moved to [TASKS.md](../TASKS.md) as U03.**
+
 There is no command yet that creates a project. `probelauf init` would create `.probelauf/` with `probelauf.toml`, `configs/`, `scenarios/` with one example scenario, and adapter templates for `Environment` and `AgentUnderTest` with the methods to fill in. Today a new user copies the invoicing example; `init` makes the first ten minutes work without it.
 
 ## 5. A second example system
@@ -111,6 +113,8 @@ There is no command yet that creates a project. `probelauf init` would create `.
 
 ## 6. Tokens, cost and duration per run
 
+**Recording and reporting moved to [TASKS.md](../TASKS.md) as U04;** multi-objective optimization stays here.
+
 Record per attempt: input and output tokens, model calls, tool calls, wall time, and cost when a price is configured. This is the basis for the budget limits in the CI strategy (see 3).
 
 `compare` reports them next to the pass rate: "same pass rate, but twice the tokens and 40 % more steps" is a regression too, and today it is invisible. Whether such a change should affect the gate decision is open; start by reporting it.
@@ -118,6 +122,8 @@ Record per attempt: input and output tokens, model calls, tool calls, wall time,
 **Multi-objective optimization.** With cost and latency recorded, the optimization in 2 no longer has one metric but several: pass rate, cost, latency, steps. A candidate isn't simply better, it sits somewhere on a Pareto front ("2 % fewer passes for half the cost"). That opens questions such as choosing the cheapest model that still passes the gate. Hard constraints (no broke scenario in the safety category, see 10) stay constraints and are never traded against cost.
 
 ## 7. Report formats
+
+**Moved to [TASKS.md](../TASKS.md) as U02.**
 
 `gate --format md|json` in addition to the terminal output. Markdown goes straight into a PR comment; JSON feeds other tools and dashboards. `format_report` exists already; only the output formats are missing.
 
@@ -186,6 +192,8 @@ Shipped `TraceSource` adapters for common formats: the OpenTelemetry GenAI seman
 
 ## 12. Claude Code skills
 
+**The integration skill moved to [TASKS.md](../TASKS.md) as U06;** the others follow the features they use.
+
 Ship skills that let a coding agent do the integration and maintenance work alongside the developer:
 
 - **Integrate a system:** read the system's code, write the `Environment` and `AgentUnderTest` adapters and `probelauf.toml`, run `probelauf validate`.
@@ -220,7 +228,7 @@ Probelauf should be a correct, typed Python package by the standards, so it is s
 
 **Done on 2026-11-15** (see [decisions.md](decisions.md#architecture)): `py.typed`; pyright in strict mode over `src`, `examples` and `tests` (replaced by ty on 2026-11-25); ruff with `ANN`, `D` (Google), `RUF`, `SIM`, `C4`, `PERF` and `PT`; one shared pydantic base (`probelauf._model.Model`, frozen, `extra="forbid"`); one `ToolCall` model instead of four shapes; models instead of dicts for rejections, chat messages and review front matter; aliases (`Row`, `Fixtures`, `ToolArgs`) and `pydantic.JsonValue` instead of bare `Any`.
 
-Left for a release:
+Left for a release, **moved to [TASKS.md](../TASKS.md) as U01 and U05** (the public API as C01):
 
 - **Project metadata:** `authors`, `classifiers`, `keywords` and `[project.urls]`. Needed before a PyPI release.
 - **Public API is stable and checked:** a test that `__all__` matches what is documented, and that every public name has a docstring. Some public names aren't exported yet (e.g. `Fact`).
