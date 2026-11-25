@@ -4,7 +4,7 @@ layout: home
 hero:
   name: Probelauf
   text: Trial runs for your agents before they meet real users.
-  tagline: Regression tests for tool-using LLM agents. Fixture-seeded scenarios, deterministic grading, and a per-scenario report of what a change broke or fixed.
+  tagline: Turn your agent's service into a benchmark. Probelauf drafts test cases from real conversations, a person approves each one, and every change gets a per-scenario report of what it broke or fixed.
   actions:
     - theme: brand
       text: Get started
@@ -23,6 +23,6 @@ features:
     details: Every scenario runs k times. The comparison tells a real regression from flakiness, and the gate gives CI an exit code.
   - title: Versioned benchmarks
     details: Released benchmarks are immutable. Each run records benchmark, agent config and environment version, so results stay comparable.
-  - title: Scenarios from traces
-    details: probelauf draft turns production conversations into scenarios. Expected state is computed by running reference calls, and a person approves each one.
+  - title: Benchmarks from your service
+    details: probelauf draft turns production conversations into scenarios. Expected state is computed by running reference calls. Human in the loop, a person approves each one.
 ---

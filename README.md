@@ -2,7 +2,7 @@
 
 **Trial runs for your agents before they meet real users.**
 
-Probelauf runs your tool-using agent against versioned, fixture-seeded scenarios, grades the end state deterministically, and tells you per scenario what a change broke or fixed.
+Probelauf turns your tool-using agent's service into a benchmark and runs it against every change. It drafts scenarios from real conversations, a person approves each one (human in the loop), and it tells you per scenario what a change broke or fixed, graded deterministically from the end state.
 
 Status: core v0.1. See the [documentation](docs/concepts/README.md), the [design decisions](docs/decisions.md) and the [example systems under test](examples/README.md).
 
