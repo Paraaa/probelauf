@@ -175,7 +175,8 @@ def _merge(turns: list[TraceTurn]) -> list[HistoryMessage]:
             continue
         if turn.role == "user":
             pending = []
-        calls, pending = [*pending, *calls], []
+        calls = [*pending, *calls]
+        pending = []
         if merged and merged[-1].role == turn.role:
             last = merged[-1]
             merged[-1] = last.model_copy(

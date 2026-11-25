@@ -60,7 +60,7 @@ def mismatches(scenario: Scenario, expectation: dict[str, Any]) -> list[str]:
 def _covers(predicate: dict[str, Any], want: dict[str, Any]) -> bool:
     equals: dict[str, Any] = predicate["equals"] or {}
     wanted_equals: dict[str, Any] = want.get("equals", {})
-    return (
+    return bool(
         predicate["table"] == want["table"]
         and all(predicate["where"].get(k) == v for k, v in want["where"].items())
         and all(equals.get(k) == v for k, v in wanted_equals.items())

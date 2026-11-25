@@ -1,12 +1,13 @@
 import asyncio
 import re
 from collections.abc import Iterator
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from conftest import StubOpenAI, completion
 from dotenv import find_dotenv, load_dotenv
 from mcp import Client
+from openai import AsyncOpenAI
 
 from invoicing_example.agent import AgentConfig
 from invoicing_example.db import SeedError
@@ -250,7 +251,7 @@ def test_agent_converts_steps_to_tool_calls(env: InvoicingEnvironment) -> None:
         completion("Done."),
     ]
     config = AgentConfig(model="stub-model", system_prompt="Test.")
-    agent = InvoicingAgent(config, client=StubOpenAI(lambda i, _: script[i]))  # type: ignore[arg-type]
+    agent = InvoicingAgent(config, client=cast(AsyncOpenAI, StubOpenAI(lambda i, _: script[i])))
 
     turn = agent.send("question", env.mcp_servers(), max_steps=5, history=[])
 

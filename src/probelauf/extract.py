@@ -9,7 +9,7 @@ import json
 import math
 import os
 import re
-from typing import Any, Protocol, Self, TypeGuard, runtime_checkable
+from typing import Any, Protocol, Self, TypeGuard, cast, runtime_checkable
 
 import openai
 from openai import OpenAI
@@ -367,4 +367,4 @@ _FENCE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.DOTALL)
 def _strip_code_fence(content: str) -> str:
     """Local models sometimes wrap JSON in a Markdown code fence."""
     match = _FENCE.match(content)
-    return match.group(1) if match else content
+    return cast(str, match.group(1)) if match else content

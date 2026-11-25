@@ -242,7 +242,7 @@ def test_writes_of_unknown_kind_are_detected_by_the_state_change(
     env: FakeDraftingEnvironment,
 ) -> None:
     describe = env.describe
-    env.describe = lambda: replace(  # type: ignore[method-assign]
+    env.describe = lambda: replace(
         describe(), tools=[replace(t, read_only=None) for t in describe().tools]
     )
     stale = _seen([{"id": "INV-1", "status": "open"}, SEEN[1]])

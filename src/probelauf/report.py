@@ -128,7 +128,7 @@ def _check_details(result: Result) -> list[str]:
     for check in result.checks:
         if check.passed:
             continue
-        detail = (check.detail or "").splitlines()
+        detail = check.detail.splitlines() if check.detail else []
         shown = detail[:DETAIL_LINES]
         if len(detail) > DETAIL_LINES:
             shown.append(f"… {len(detail) - DETAIL_LINES} more line(s)")

@@ -360,7 +360,7 @@ def _history_messages(history: list[dict[str, Any]]) -> list[ChatCompletionMessa
                 error = c.get("error")
                 content = f"Error: {error}" if error else _to_text(c.get("result"))
                 messages.append({"role": "tool", "tool_call_id": call_id, "content": content})
-        content: str = m["content"]
+        content = cast(str, m["content"])
         if m["role"] == "user":
             messages.append({"role": "user", "content": content})
         else:

@@ -145,11 +145,11 @@ class FakeAgent:
         if entry is None:
             calls = [ToolCall(name=name, args={}) for name in self.default_tool_calls]
             return AgentTurn(reply=self.default, tool_calls=calls)
-        if callable(entry):
-            if self.env is None:
-                raise RuntimeError("callable script entries need an env")
-            return entry(self.env)
-        return copy.deepcopy(entry)
+        if isinstance(entry, AgentTurn):
+            return copy.deepcopy(entry)
+        if self.env is None:
+            raise RuntimeError("callable script entries need an env")
+        return entry(self.env)
 
 
 class FakeExtractor:

@@ -10,6 +10,7 @@ from probelauf import (
     Result,
     Run,
     RunInfo,
+    Status,
     compare,
     format_report,
     gate,
@@ -18,7 +19,7 @@ from probelauf.compare import metrics
 
 
 def _run(
-    outcomes: dict[str, list[str]],
+    outcomes: dict[str, list[Status]],
     *,
     benchmark: str = "v1",
     config: tuple[str, str] = ("baseline", "aaaaaaa1"),
@@ -48,7 +49,7 @@ def _run(
                     scenario_id=sid,
                     scenario_version=1,
                     repeat=repeat,
-                    status=status,  # type: ignore[arg-type]
+                    status=status,
                     checks=checks,
                     error="boom" if status.endswith("error") else None,
                     duration_s=1.0,

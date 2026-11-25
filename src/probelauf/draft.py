@@ -30,7 +30,7 @@ from probelauf.cut import Cut
 from probelauf.llm import ChatMessage
 from probelauf.scaffold import Scaffold, ScaffoldError, build_scaffold
 from probelauf.scenario import Expected, Fact, Fixtures, Scenario, StatePredicate
-from probelauf.trace import Trace
+from probelauf.trace import Feedback, Trace
 from probelauf.truth import GroundTruth, GroundTruthError, compute_ground_truth
 
 Archetype = Literal[
@@ -586,7 +586,7 @@ def _months_back(day: date, months: int) -> date:
     return date(year, month + 1, min(day.day, last))
 
 
-def _feedback(feedback: Any) -> str:
+def _feedback(feedback: Feedback | None) -> str:
     if feedback is None:
         return "none"
     return feedback.rating + (f' ("{feedback.comment}")' if feedback.comment else "")

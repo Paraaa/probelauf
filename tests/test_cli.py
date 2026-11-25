@@ -1,5 +1,6 @@
 import re
 from pathlib import Path
+from typing import cast
 
 import pytest
 from typer.testing import CliRunner, Result
@@ -45,7 +46,7 @@ def _cli(*args: str) -> Result:
 def _run_id(output: str) -> str:
     match = re.search(r"^(\d{8}-\d{6}-[\w.-]+-[0-9a-f]{4}): success", output, re.MULTILINE)
     assert match, output
-    return match.group(1)
+    return cast(str, match.group(1))
 
 
 # --- validate --------------------------------------------------------------------------

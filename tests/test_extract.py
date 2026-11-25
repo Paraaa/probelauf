@@ -1,7 +1,7 @@
 import json
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import httpx2
 import openai
@@ -82,7 +82,7 @@ class StubOpenAI:
 
 def _extractor(*responses: str | Exception) -> tuple[Extractor, StubOpenAI]:
     stub = StubOpenAI(*responses)
-    return Extractor("stub-model", stub), stub  # type: ignore[arg-type]
+    return Extractor("stub-model", cast(openai.OpenAI, stub)), stub
 
 
 GOOD = json.dumps(
@@ -116,7 +116,7 @@ def test_build_schema_for_each_type() -> None:
 
 def test_build_schema_rejects_mixed_lists() -> None:
     with pytest.raises(ValueError, match="only strings or only numbers"):
-        build_schema({"mixed": ["a", 1]})  # type: ignore[list-item]
+        build_schema({"mixed": ["a", 1]})  # ty: ignore[invalid-argument-type]
 
 
 def test_prompt_never_contains_expected_values() -> None:

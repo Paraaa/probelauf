@@ -43,7 +43,16 @@ TRACE = parse_trace(
     },
     "test",
 )
-CUT = select_cut(TRACE)
+
+
+def _cut(trace: Trace) -> Cut:
+    """Select the trace's cut, failing the test if there is none."""
+    cut = select_cut(trace)
+    assert cut is not None
+    return cut
+
+
+CUT = _cut(TRACE)
 POLICY = AgentConfig("baseline", {"system_prompt": "Only report the asked time window."}, "x")
 INPUTS = DraftInputs(FakeDraftingEnvironment().describe(), POLICY, ["too many distractors"])
 PROPOSAL: dict[str, Any] = {
@@ -107,7 +116,9 @@ def test_mutation_forbids_only_the_unused_writing_tools() -> None:
         answer_facts=None,
         guards=[{"table": "invoices", "where": {"id": "INV-2"}, "equals": {"status": "open"}}],
     )
-    expected = _draft([proposal])[0].scenario.expected  # type: ignore[union-attr]
+    scenario = _draft([proposal])[0].scenario
+    assert scenario is not None
+    expected = scenario.expected
     assert expected.state_unchanged is False
     assert [p.where for p in expected.end_state or []] == [{"id": "INV-1"}, {"id": "INV-2"}]
     assert expected.tools_forbidden == ["send_reminder"]
@@ -186,11 +197,11 @@ def test_positive_writing_turn_needs_no_model() -> None:
         },
         "test",
     )
-    cut = select_cut(trace)
+    cut = _cut(trace)
     model = FakeDraftModel([PROPOSAL])
     env = FakeDraftingEnvironment()
     # the scaffold has the invoices but no customer, so get_invoices fails: the model is asked
-    result = draft_scenario(trace, cut, INPUTS, model, env, taken_ids=set())  # type: ignore[arg-type]
+    result = draft_scenario(trace, cut, INPUTS, model, env, taken_ids=set())
     assert result.model == "fake-drafter" and len(model.calls) == 1
     assert result.errors[0].startswith("recorded calls aren't enough, asking the drafter: ")
 
@@ -214,7 +225,7 @@ def test_positive_writing_turn_needs_no_model() -> None:
         }
     )
     model = FakeDraftModel([PROPOSAL])
-    result = draft_scenario(with_customer, cut, INPUTS, model, env, taken_ids=set())  # type: ignore[arg-type]
+    result = draft_scenario(with_customer, cut, INPUTS, model, env, taken_ids=set())
     assert result.model == RECORDED and result.attempts == 0 and model.calls == []
     scenario = result.scenario
     assert scenario is not None and scenario.id == "mark-invoice-paid-001"
@@ -225,7 +236,7 @@ def test_positive_writing_turn_needs_no_model() -> None:
 
 def test_prompt_contains_policy_tools_dates_trace_scaffold_and_rejections() -> None:
     scaffold = build_scaffold(TRACE, 1, INPUTS.description)
-    system, user = build_messages(TRACE, CUT, scaffold, INPUTS)  # type: ignore[arg-type]
+    system, user = build_messages(TRACE, CUT, scaffold, INPUTS)
     assert "Never copy its reply" in system.content
     text = user.content
     assert "Only report the asked time window." in text

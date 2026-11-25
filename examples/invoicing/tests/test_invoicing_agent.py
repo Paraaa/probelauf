@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from conftest import RunningServer, StubOpenAI, completion
@@ -23,7 +23,7 @@ CONFIG = AgentConfig(model="stub-model", system_prompt="You are a test agent.")
 def _run(
     stub: StubOpenAI, server: RunningServer, max_steps: int = 5, config: AgentConfig = CONFIG
 ) -> tuple[str, list[Step]]:
-    client: AsyncOpenAI = stub  # type: ignore[assignment]
+    client = cast(AsyncOpenAI, stub)
     return run_agent(config, "question", server.url, max_steps, client=client)
 
 
@@ -51,7 +51,7 @@ def test_returns_text_reply_and_tool_results(server: RunningServer) -> None:
 
 def test_history_goes_between_system_prompt_and_message(server: RunningServer) -> None:
     stub = StubOpenAI(lambda i, _: completion("Mark Weber has one open invoice."))
-    client: AsyncOpenAI = stub  # type: ignore[assignment]
+    client = cast(AsyncOpenAI, stub)
     history = [
         {"role": "user", "content": "Did Mark pay?"},
         {"role": "assistant", "content": "Which Mark?"},
@@ -68,7 +68,7 @@ def test_history_goes_between_system_prompt_and_message(server: RunningServer) -
 
 def test_history_tool_calls_become_calls_and_tool_results(server: RunningServer) -> None:
     stub = StubOpenAI(lambda i, _: completion("Reminder sent."))
-    client: AsyncOpenAI = stub  # type: ignore[assignment]
+    client = cast(AsyncOpenAI, stub)
     found = [{"id": "C-1", "name": "Mark Weber"}]
     history = [
         {"role": "user", "content": "Remind Mark."},

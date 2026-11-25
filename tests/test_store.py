@@ -10,6 +10,7 @@ from probelauf import (
     Check,
     Result,
     RunWriter,
+    Status,
     StoreError,
     ToolCall,
     Transcript,
@@ -48,12 +49,12 @@ def _edit(project: Project, old: str, new: str, file: str = "example-001.yaml") 
     path.write_text(path.read_text().replace(old, new))
 
 
-def _result(scenario_id: str = "s", repeat: int = 1, status: str = "pass") -> Result:
+def _result(scenario_id: str = "s", repeat: int = 1, status: Status = "pass") -> Result:
     return Result(
         scenario_id=scenario_id,
         scenario_version=1,
         repeat=repeat,
-        status=status,  # type: ignore[arg-type]
+        status=status,
         checks=[Check(name="max_steps", passed=status == "pass", detail="3 <= 6")],
         duration_s=1.5,
     )

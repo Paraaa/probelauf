@@ -13,7 +13,7 @@ uv sync                                  # install core, examples and dev tools
 uv run pytest                            # offline tests; e2e tests are deselected
 uv run pytest -m e2e -s                  # end-to-end tests against the model from .env
 uv run ruff check . && uv run ruff format --check .
-uv run pyright                           # type check in strict mode
+uv run ty check                          # type check
 ```
 
 ## Commands
