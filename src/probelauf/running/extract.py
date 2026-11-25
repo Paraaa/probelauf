@@ -7,16 +7,14 @@ compares the extracted values with the expected ones (:func:`compare_facts`).
 
 import json
 import math
-import os
 import re
 from typing import Any, Protocol, Self, TypeGuard, cast, runtime_checkable
 
-import openai
 from openai import OpenAI
 from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError, create_model
 
 from probelauf.core.scenario import Fact
-from probelauf.llm import ChatMessage, as_openai_messages
+from probelauf.llm import ChatMessage, JsonCompleter, LlmError
 from probelauf.project.store import Check
 
 SYSTEM_PROMPT = (
@@ -87,9 +85,12 @@ class Extractor:
             model (str): Model name.
             client (OpenAI): Configured API client.
         """
-        self._model = model
-        self.client = client
-        self._json_schema_supported = True
+        self._completer = JsonCompleter(model, client, strict=True, schema_name="facts")
+
+    @property
+    def client(self) -> OpenAI:
+        """OpenAI: The API client."""
+        return self._completer.client
 
     @classmethod
     def from_env(cls) -> Self:
@@ -101,22 +102,19 @@ class Extractor:
         Raises:
             ExtractionError: ``PROBELAUF_EXTRACTOR_MODEL`` isn't set.
         """
-        model = os.environ.get("PROBELAUF_EXTRACTOR_MODEL")
-        if not model:
+        try:
+            completer = JsonCompleter.from_env("PROBELAUF_EXTRACTOR", "fact extraction")
+        except LlmError:
             raise ExtractionError(
                 "scenarios with answer_facts need a fact extractor: set "
                 "PROBELAUF_EXTRACTOR_MODEL (and _BASE_URL, _API_KEY), e.g. in .env"
-            )
-        client = OpenAI(
-            base_url=os.environ.get("PROBELAUF_EXTRACTOR_BASE_URL"),
-            api_key=os.environ.get("PROBELAUF_EXTRACTOR_API_KEY") or "unused",
-        )
-        return cls(model, client)
+            ) from None
+        return cls(completer.model, completer.client)
 
     @property
     def model(self) -> str:
         """str: Model name, recorded in ``run.json``."""
-        return self._model
+        return self._completer.model
 
     def extract(self, question: str, reply: str, answer_facts: dict[str, Fact]) -> dict[str, Any]:
         """Extract one value per field of ``answer_facts`` from ``reply``.
@@ -162,37 +160,14 @@ class Extractor:
         raise ExtractionError(f"extractor returned invalid output twice: {error}")
 
     def _complete(self, messages: list[ChatMessage], schema: dict[str, Any]) -> str:
-        """One completion, with the json_schema → json_object fallback."""
+        """One completion; request errors become :exc:`ExtractionError`."""
         try:
-            if self._json_schema_supported:
-                try:
-                    response = self.client.chat.completions.create(
-                        model=self._model,
-                        messages=as_openai_messages(messages),
-                        temperature=0,
-                        response_format={
-                            "type": "json_schema",
-                            "json_schema": {"name": "facts", "schema": schema, "strict": True},
-                        },
-                    )
-                    return response.choices[0].message.content or ""
-                except (openai.BadRequestError, openai.UnprocessableEntityError):
-                    self._json_schema_supported = False
-            hint = f"\n\nRespond with JSON matching this schema:\n{json.dumps(schema)}"
-            with_schema = [
-                *messages[:1],
-                messages[1].model_copy(update={"content": messages[1].content + hint}),
-                *messages[2:],
-            ]
-            response = self.client.chat.completions.create(
-                model=self._model,
-                messages=as_openai_messages(with_schema),
-                temperature=0,
-                response_format={"type": "json_object"},
-            )
-            return response.choices[0].message.content or ""
-        except openai.APIError as e:
-            raise ExtractionError(f"extractor request failed: {type(e).__name__}: {e}") from e
+            return self._completer.complete(messages, schema)
+        except LlmError as e:
+            cause = e.__cause__ or e
+            raise ExtractionError(
+                f"extractor request failed: {type(cause).__name__}: {cause}"
+            ) from e
 
 
 def build_schema(answer_facts: dict[str, Fact]) -> dict[str, Any]:

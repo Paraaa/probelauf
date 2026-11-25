@@ -60,17 +60,30 @@ class JsonCompleter:
         client (OpenAI): The API client.
     """
 
-    def __init__(self, model: str, client: OpenAI, temperature: float = 0.0) -> None:
+    def __init__(
+        self,
+        model: str,
+        client: OpenAI,
+        temperature: float = 0.0,
+        *,
+        strict: bool = False,
+        schema_name: str = "reply",
+    ) -> None:
         """Create a completer.
 
         Args:
             model (str): Model name.
             client (OpenAI): Configured API client.
             temperature (float): Sampling temperature.
+            strict (bool): Ask for strict schema adherence. Only for schemas without free
+                objects.
+            schema_name (str): Name of the schema in the request.
         """
         self._model = model
         self.client = client
         self.temperature = temperature
+        self.strict = strict
+        self.schema_name = schema_name
         self._json_schema_supported = True
 
     @classmethod
@@ -124,7 +137,11 @@ class JsonCompleter:
                         messages,
                         {
                             "type": "json_schema",
-                            "json_schema": {"name": "reply", "schema": schema, "strict": False},
+                            "json_schema": {
+                                "name": self.schema_name,
+                                "schema": schema,
+                                "strict": self.strict,
+                            },
                         },
                     )
                 except (openai.BadRequestError, openai.UnprocessableEntityError):
