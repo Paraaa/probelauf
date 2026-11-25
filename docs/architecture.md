@@ -4,24 +4,35 @@ How the code in `src/probelauf/` is organised. For what the parts do, read the [
 
 ## Modules
 
-Everything lives in `src/probelauf/`, one flat module per concern. The public API is re-exported from `probelauf`.
+Everything lives in `src/probelauf/`, grouped into one subpackage per stage of the flow. The public API is re-exported from `probelauf`, so code that uses Probelauf never imports a subpackage.
 
 | Module | Role |
 |---|---|
 | `_model.py` | The private base of every pydantic model: unknown fields rejected, frozen |
-| `toolcall.py` | `ToolCall`, the one shape of a tool call everywhere |
-| `scenario.py` | The scenario model, loading YAML, the content hash |
-| `adapters.py` | The two protocols you implement, plus `McpServer`, `AgentTurn`, `Snapshot` |
-| `config.py` | Finding and loading `.probelauf/probelauf.toml`, adapter factories, agent configs |
-| `run.py` | The runner: setup, then reset → send → snapshot → grade per repeat, then teardown |
-| `grade.py` | The hard checks and the snapshot diff |
-| `extract.py` | Fact extraction for `answer_facts` |
-| `store.py` | Benchmarks and runs on disk |
-| `compare.py` | Comparing two runs, metrics, the gate |
-| `report.py` | The text report for `compare` and `gate` |
+| `llm.py` | `JsonCompleter`, the client for models that answer in JSON |
 | `cli.py` | The `probelauf` command |
-
-Drafting from traces adds `trace.py`, `cut.py`, `scaffold.py`, `draft.py`, `truth.py`, `drafting.py`, `review.py` and `llm.py`; see [Drafting from traces](concepts/12-drafting.md#in-the-code).
+| **`core/`** | **Shapes every other part uses** |
+| `core/toolcall.py` | `ToolCall`, the one shape of a tool call everywhere |
+| `core/scenario.py` | The scenario model, loading YAML, the content hash |
+| `core/adapters.py` | The two protocols you implement, plus `McpServer`, `AgentTurn`, `Snapshot` |
+| **`project/`** | **The `.probelauf/` folder on disk** |
+| `project/config.py` | Finding and loading `.probelauf/probelauf.toml`, adapter factories, agent configs |
+| `project/store.py` | Benchmarks and runs on disk |
+| **`running/`** | **Running scenarios and grading each attempt** |
+| `running/run.py` | The runner: setup, then reset → send → snapshot → grade per repeat, then teardown |
+| `running/grade.py` | The hard checks and the snapshot diff |
+| `running/extract.py` | Fact extraction for `answer_facts` |
+| **`comparing/`** | **Comparing two runs** |
+| `comparing/compare.py` | Comparing two runs, metrics, the gate |
+| `comparing/report.py` | The text report for `compare` and `gate` |
+| **`drafting/`** | **Drafting scenarios from traces**, see [Drafting from traces](concepts/12-drafting.md#in-the-code) |
+| `drafting/trace.py` | Traces and the `TraceSource` protocol |
+| `drafting/cut.py` | Choosing the turn under test |
+| `drafting/scaffold.py` | The mechanical part of a draft, built without the LLM |
+| `drafting/draft.py` | The drafter prompt and the retry loop |
+| `drafting/truth.py` | Ground truth by running the reference calls |
+| `drafting/pipeline.py` | `draft_traces()`, from traces to validated drafts |
+| `drafting/review.py` | Draft and review files, `approve()`, `reject()` |
 
 ## Flow
 

@@ -1,7 +1,7 @@
 """The drafting pipeline behind ``probelauf draft``.
 
 Per trace: skip it if it has no consent, was processed before or has no feedback; cut it;
-draft a scenario (:func:`~probelauf.draft.draft_scenario`, with ground truth by execution);
+draft a scenario (:func:`~probelauf.drafting.draft.draft_scenario`, with ground truth by execution);
 run the draft against the policy config; write it with its review file.
 """
 
@@ -11,13 +11,11 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from probelauf.adapters import AgentUnderTest, DraftingEnvironment
-from probelauf.config import ConfigError, Project, load_policy_config
-from probelauf.cut import Cut, select_cut
-from probelauf.draft import DraftInputs, DraftModel, draft_scenario
-from probelauf.extract import ExtractionError, Extractor, FactExtractor
-from probelauf.grade import grade as default_grade
-from probelauf.review import (
+from probelauf.core.adapters import AgentUnderTest, DraftingEnvironment
+from probelauf.core.scenario import Scenario
+from probelauf.drafting.cut import Cut, select_cut
+from probelauf.drafting.draft import DraftInputs, DraftModel, draft_scenario
+from probelauf.drafting.review import (
     Validation,
     ValidationStatus,
     processed_trace_ids,
@@ -26,9 +24,11 @@ from probelauf.review import (
     taken_ids,
     write_draft,
 )
-from probelauf.run import RunError, run_attempt
-from probelauf.scenario import Scenario
-from probelauf.trace import Trace, load_traces
+from probelauf.drafting.trace import Trace, load_traces
+from probelauf.project.config import ConfigError, Project, load_policy_config
+from probelauf.running.extract import ExtractionError, Extractor, FactExtractor
+from probelauf.running.grade import grade as default_grade
+from probelauf.running.run import RunError, run_attempt
 
 type Output = Callable[[str], None]
 """Receives one progress line at a time."""
@@ -113,7 +113,7 @@ def draft_traces(
         only (str | None): Glob on trace ids, e.g. ``"c-00*"``.
         limit (int | None): Draft at most this many traces.
         extractor (FactExtractor | None): For validating drafts with ``answer_facts``.
-            Defaults to :meth:`~probelauf.extract.Extractor.from_env` when needed; if that
+            Defaults to :meth:`~probelauf.running.extract.Extractor.from_env` when needed; if that
             isn't configured, validation is skipped with a note.
         out (Output): Receives the progress lines: one when a trace starts, one per
             rejected attempt, one before validation, and one per finished trace with the

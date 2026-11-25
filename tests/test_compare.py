@@ -15,7 +15,7 @@ from probelauf import (
     format_report,
     gate,
 )
-from probelauf.compare import metrics
+from probelauf.comparing.compare import metrics
 
 
 def _run(

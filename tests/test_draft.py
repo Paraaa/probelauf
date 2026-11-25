@@ -5,9 +5,8 @@ import pytest
 from fakes import FakeDraftingEnvironment, FakeDraftModel
 
 from probelauf import DraftResult, Trace, parse_trace, select_cut
-from probelauf.config import AgentConfig
-from probelauf.cut import Cut
-from probelauf.draft import (
+from probelauf.drafting.cut import Cut
+from probelauf.drafting.draft import (
     RECORDED,
     DraftInputs,
     DraftModel,
@@ -18,7 +17,8 @@ from probelauf.draft import (
     render_trace,
     unique_id,
 )
-from probelauf.scaffold import build_scaffold
+from probelauf.drafting.scaffold import build_scaffold
+from probelauf.project.config import AgentConfig
 
 INVOICES = [
     {"id": "INV-1", "customer_id": "C-1", "date": "2026-08-28", "status": "open"},

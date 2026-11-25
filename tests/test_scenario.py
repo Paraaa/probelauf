@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 import yaml
 
-from probelauf.scenario import (
+from probelauf.core.scenario import (
     Scenario,
     ScenarioError,
     content_hash,

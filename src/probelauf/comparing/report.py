@@ -1,13 +1,13 @@
 """Terminal report for a comparison and its gate decision."""
 
-from probelauf.compare import (
+from probelauf.comparing.compare import (
     Comparison,
     Decision,
     Metrics,
     ScenarioClass,
     ScenarioComparison,
 )
-from probelauf.store import Result, RunInfo
+from probelauf.project.store import Result, RunInfo
 
 DETAIL_LINES = 3
 """Lines of a failing check's detail shown per check."""
@@ -25,8 +25,8 @@ def format_report(comparison: Comparison, decision: Decision) -> str:
     detail, followed by the ``probelauf show`` command that opens those transcripts.
 
     Args:
-        comparison (Comparison): From :func:`~probelauf.compare.compare`.
-        decision (Decision): From :func:`~probelauf.compare.gate`.
+        comparison (Comparison): From :func:`~probelauf.comparing.compare.compare`.
+        decision (Decision): From :func:`~probelauf.comparing.compare.gate`.
 
     Returns:
         str: The report, without a trailing newline.

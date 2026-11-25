@@ -101,4 +101,4 @@ A run without `--benchmark` runs the current scenarios and is recorded as benchm
 
 ## In the code
 
-[`store.py`](../../src/probelauf/store.py): `release()`, `load_manifest()`, `load_benchmark()`, `list_benchmarks()`, and the `Manifest` and `ScenarioRef` models. The content hash is `content_hash()` in [`scenario.py`](../../src/probelauf/scenario.py).
+[`project/store.py`](../../src/probelauf/project/store.py): `release()`, `load_manifest()`, `load_benchmark()`, `list_benchmarks()`, and the `Manifest` and `ScenarioRef` models. The content hash is `content_hash()` in [`core/scenario.py`](../../src/probelauf/core/scenario.py).

@@ -5,7 +5,7 @@ import pytest
 from fakes import FakeDraftingEnvironment
 
 from probelauf import DraftingEnvironment, Scenario, StatePredicate
-from probelauf.truth import (
+from probelauf.drafting.truth import (
     GroundTruthError,
     check_history_calls,
     compute_ground_truth,

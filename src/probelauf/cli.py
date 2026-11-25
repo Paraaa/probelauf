@@ -18,9 +18,17 @@ import typer
 from dotenv import find_dotenv, load_dotenv
 
 from probelauf import __version__
-from probelauf.adapters import DraftingEnvironment
-from probelauf.compare import compare, gate, metrics
-from probelauf.config import (
+from probelauf.comparing.compare import compare, gate, metrics
+from probelauf.comparing.report import format_report
+from probelauf.core.adapters import DraftingEnvironment
+from probelauf.core.scenario import Scenario, ScenarioError, load_scenario
+from probelauf.drafting.draft import DraftModel
+from probelauf.drafting.pipeline import draft_traces
+from probelauf.drafting.review import ReviewError, approve, list_drafts, reject
+from probelauf.drafting.trace import TraceError
+from probelauf.drafting.truth import check_history_calls
+from probelauf.llm import JsonCompleter, LlmError
+from probelauf.project.config import (
     PROJECT_DIR,
     ConfigError,
     Project,
@@ -28,16 +36,7 @@ from probelauf.config import (
     load_agent_config,
     load_project,
 )
-from probelauf.draft import DraftModel
-from probelauf.drafting import draft_traces
-from probelauf.extract import ExtractionError
-from probelauf.grade import diff_snapshots
-from probelauf.llm import JsonCompleter, LlmError
-from probelauf.report import format_report
-from probelauf.review import ReviewError, approve, list_drafts, reject
-from probelauf.run import RunError, run
-from probelauf.scenario import Scenario, ScenarioError, load_scenario
-from probelauf.store import (
+from probelauf.project.store import (
     Result,
     Run,
     StoreError,
@@ -49,8 +48,9 @@ from probelauf.store import (
     load_transcript,
     release,
 )
-from probelauf.trace import TraceError
-from probelauf.truth import check_history_calls
+from probelauf.running.extract import ExtractionError
+from probelauf.running.grade import diff_snapshots
+from probelauf.running.run import RunError, run
 
 app = typer.Typer(
     help="Trial runs for your agents before they meet real users.", no_args_is_help=True
@@ -222,7 +222,7 @@ def validate(
 
 
 def _check_histories(project: Project, scenarios: list[tuple[Path, Scenario]]) -> list[str]:
-    """Run :func:`~probelauf.truth.check_history_calls` for scenarios with history calls."""
+    """Run :func:`~probelauf.drafting.truth.check_history_calls` where the history has calls."""
     with_calls = [(p, s) for p, s in scenarios if any(m.tool_calls for m in s.user.history)]
     if not with_calls:
         return []

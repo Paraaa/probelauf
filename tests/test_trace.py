@@ -5,7 +5,7 @@ import pytest
 from fakes import FakeTraceSource
 
 from probelauf import Trace, TraceError, TraceSource, load_traces, parse_trace
-from probelauf.config import ConfigError, load_project
+from probelauf.project.config import ConfigError, load_project
 
 TRACE: dict[str, Any] = {
     "id": "t-1",

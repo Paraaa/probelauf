@@ -150,5 +150,5 @@ A scenario with `answer_facts` and no configured extractor is an error too, neve
 
 ## In the code
 
-- [`grade.py`](../../src/probelauf/grade.py): `grade()`, one function per hard check, `diff_snapshots()`, `values_equal()`
-- [`extract.py`](../../src/probelauf/extract.py): `Extractor`, `build_schema()`, `build_prompt()`, `compare_facts()`
+- [`running/grade.py`](../../src/probelauf/running/grade.py): `grade()`, one function per hard check, `diff_snapshots()`, `values_equal()`
+- [`running/extract.py`](../../src/probelauf/running/extract.py): `Extractor`, `build_schema()`, `build_prompt()`, `compare_facts()`

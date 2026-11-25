@@ -15,9 +15,9 @@ import openai
 from openai import OpenAI
 from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError, create_model
 
+from probelauf.core.scenario import Fact
 from probelauf.llm import ChatMessage, as_openai_messages
-from probelauf.scenario import Fact
-from probelauf.store import Check
+from probelauf.project.store import Check
 
 SYSTEM_PROMPT = (
     "You extract facts from an assistant's reply to a user's question. "
@@ -245,7 +245,7 @@ def compare_facts(expected: dict[str, Fact], extracted: dict[str, Any]) -> Check
     match within :data:`REL_TOLERANCE` or :data:`ABS_TOLERANCE`. Bools compare exactly.
 
     Args:
-        expected (dict[str, Fact]): From :attr:`~probelauf.scenario.Expected.answer_facts`.
+        expected (dict[str, Fact]): From :attr:`~probelauf.core.scenario.Expected.answer_facts`.
         extracted (dict[str, Any]): From :meth:`FactExtractor.extract`.
 
     Returns:

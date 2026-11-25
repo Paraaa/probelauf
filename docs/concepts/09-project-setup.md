@@ -81,4 +81,4 @@ This loads every scenario and config, imports both factories and loads every rel
 
 ## In the code
 
-[`config.py`](../../src/probelauf/config.py): `load_project()`, `Project` (with `scenarios_dir`, `configs_dir`, `benchmarks_dir`, `runs_dir`, `make_environment()`, `make_agent()` and `make_trace_source()`), `import_factory()`, `load_agent_config()`
+[`project/config.py`](../../src/probelauf/project/config.py): `load_project()`, `Project` (with `scenarios_dir`, `configs_dir`, `benchmarks_dir`, `runs_dir`, `make_environment()`, `make_agent()` and `make_trace_source()`), `import_factory()`, `load_agent_config()`

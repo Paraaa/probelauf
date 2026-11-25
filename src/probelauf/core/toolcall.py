@@ -1,8 +1,8 @@
 """One tool call with its outcome, the same shape wherever tool calls appear.
 
-The agent's turns (:class:`~probelauf.adapters.AgentTurn`), the scenario history
-(:class:`~probelauf.scenario.HistoryMessage`), production traces
-(:class:`~probelauf.trace.TraceTurn`) and the stored transcripts all use :class:`ToolCall`.
+The agent's turns (:class:`~probelauf.core.adapters.AgentTurn`), the scenario history
+(:class:`~probelauf.core.scenario.HistoryMessage`), production traces
+(:class:`~probelauf.drafting.trace.TraceTurn`) and the stored transcripts all use :class:`ToolCall`.
 """
 
 from typing import Any

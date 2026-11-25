@@ -3,8 +3,8 @@
 from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
 
-from probelauf.scenario import HistoryMessage, Row, Scenario
-from probelauf.toolcall import ToolArgs, ToolCall
+from probelauf.core.scenario import HistoryMessage, Row, Scenario
+from probelauf.core.toolcall import ToolArgs, ToolCall
 
 Snapshot = dict[str, list[Row]]
 """Table name -> rows. Volatile fields (generated ids, real timestamps) are excluded."""
@@ -65,7 +65,7 @@ class AgentUnderTest(Protocol):
             max_steps (int): Maximum number of tool calls for this message.
             history (list[HistoryMessage]): Earlier messages, oldest first. Empty for a
                 single-turn scenario. Assistant messages may carry
-                :attr:`~probelauf.scenario.HistoryMessage.tool_calls`: pass them to the
+                :attr:`~probelauf.core.scenario.HistoryMessage.tool_calls`: pass them to the
                 agent as calls it made before that message, with their results, in the
                 agent's own message format.
 
@@ -99,8 +99,8 @@ class Environment(Protocol):
         """Clear state, seed the scenario's fixtures and freeze the clock.
 
         Args:
-            scenario (Scenario): Provides :attr:`~probelauf.scenario.Scenario.fixtures`
-                and :attr:`~probelauf.scenario.Scenario.clock`.
+            scenario (Scenario): Provides :attr:`~probelauf.core.scenario.Scenario.fixtures`
+                and :attr:`~probelauf.core.scenario.Scenario.clock`.
         """
         ...
 

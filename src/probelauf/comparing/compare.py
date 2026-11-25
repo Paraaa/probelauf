@@ -17,7 +17,7 @@ missing       no valid results on one side
 from dataclasses import dataclass, field
 from typing import Literal
 
-from probelauf.store import DRAFT, Result, Run
+from probelauf.project.store import DRAFT, Result, Run
 
 type ScenarioClass = Literal["broke", "fixed", "stable_pass", "stable_fail", "noise", "missing"]
 """How a scenario changed from baseline to candidate, see the module docstring."""

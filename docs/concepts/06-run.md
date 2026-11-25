@@ -140,5 +140,5 @@ uv run probelauf show baseline@v1 cancel-order-001 -r 2   # one repeat
 
 ## In the code
 
-- [`run.py`](../../src/probelauf/run.py): `run()` loads the config and scenarios and builds the adapters; `run_scenarios()` is the loop, taking ready-made adapters
-- [`store.py`](../../src/probelauf/store.py): `RunWriter`, `load_run()`, `load_transcript()`, `list_runs()`, `latest_run()`, and the `RunInfo`, `Result`, `Check` and `Transcript` models
+- [`running/run.py`](../../src/probelauf/running/run.py): `run()` loads the config and scenarios and builds the adapters; `run_scenarios()` is the loop, taking ready-made adapters
+- [`project/store.py`](../../src/probelauf/project/store.py): `RunWriter`, `load_run()`, `load_transcript()`, `list_runs()`, `latest_run()`, and the `RunInfo`, `Result`, `Check` and `Transcript` models

@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from probelauf.adapters import (
+from probelauf.core.adapters import (
     AgentTurn,
     EnvironmentDescription,
     McpServer,
@@ -16,16 +16,16 @@ from probelauf.adapters import (
     ToolCall,
     ToolSpec,
 )
+from probelauf.core.scenario import HistoryMessage, Scenario
+from probelauf.drafting.trace import parse_trace
 from probelauf.llm import ChatMessage
-from probelauf.scenario import HistoryMessage, Scenario
-from probelauf.trace import parse_trace
 
 type ScriptEntry = AgentTurn | Callable[[FakeEnvironment], AgentTurn]
-"""A fixed :class:`~probelauf.adapters.AgentTurn`, or a function that builds one."""
+"""A fixed :class:`~probelauf.core.adapters.AgentTurn`, or a function that builds one."""
 
 
 class FakeEnvironment:
-    """In-memory :class:`~probelauf.adapters.Environment`: table name to rows, plus a clock.
+    """In-memory :class:`~probelauf.core.adapters.Environment`: table name to rows, plus a clock.
 
     Attributes:
         fail_reset (bool): Make :meth:`reset` raise, to test error handling.
@@ -84,7 +84,7 @@ class FakeEnvironment:
 
 
 class FakeAgent:
-    """Scripted :class:`~probelauf.adapters.AgentUnderTest` keyed by opening message.
+    """Scripted :class:`~probelauf.core.adapters.AgentUnderTest` keyed by opening message.
 
     Attributes:
         script (dict[str, ScriptEntry]): Opening message to :data:`ScriptEntry`.
@@ -153,7 +153,7 @@ class FakeAgent:
 
 
 class FakeExtractor:
-    """:class:`~probelauf.extract.FactExtractor` that returns fixed facts.
+    """:class:`~probelauf.running.extract.FactExtractor` that returns fixed facts.
 
     Attributes:
         facts (dict[str, Any]): Returned by every :meth:`extract` call.
@@ -213,7 +213,7 @@ NOT_CALLABLE = 42
 
 
 class FakeTraceSource:
-    """:class:`~probelauf.trace.TraceSource` that yields the items it was given.
+    """:class:`~probelauf.drafting.trace.TraceSource` that yields the items it was given.
 
     Attributes:
         items (list[Any]): Yielded as is, so tests can include invalid items.
@@ -318,7 +318,7 @@ class FakeDraftingEnvironment(FakeEnvironment):
 
 
 class FakeDraftModel:
-    """:class:`~probelauf.draft.DraftModel` that returns scripted replies in order.
+    """:class:`~probelauf.drafting.draft.DraftModel` that returns scripted replies in order.
 
     Attributes:
         replies (list[str]): Returned one per call; the last one repeats.

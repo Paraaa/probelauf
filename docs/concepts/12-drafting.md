@@ -163,11 +163,11 @@ Use a strong model for drafting: designing fixtures, distractors and a reference
 
 | Module | Contents |
 |---|---|
-| [`trace.py`](../../src/probelauf/trace.py) | `Trace`, `TraceSource`, `load_traces()`, `parse_trace()` |
-| [`cut.py`](../../src/probelauf/cut.py) | `select_cut()` |
-| [`scaffold.py`](../../src/probelauf/scaffold.py) | `build_scaffold()`, `fixtures_from_calls()` |
-| [`draft.py`](../../src/probelauf/draft.py) | the drafter prompt, `DraftProposal` (the judgment part), `draft_scenario()` with the recorded-calls path and the retry loop |
-| [`truth.py`](../../src/probelauf/truth.py) | `compute_ground_truth()`, `state_predicates()` |
-| [`drafting.py`](../../src/probelauf/drafting.py) | `draft_traces()` (the pipeline), `validate_draft()` |
-| [`review.py`](../../src/probelauf/review.py) | draft and review files, `approve()`, `reject()`, `processed_trace_ids()` |
+| [`drafting/trace.py`](../../src/probelauf/drafting/trace.py) | `Trace`, `TraceSource`, `load_traces()`, `parse_trace()` |
+| [`drafting/cut.py`](../../src/probelauf/drafting/cut.py) | `select_cut()` |
+| [`drafting/scaffold.py`](../../src/probelauf/drafting/scaffold.py) | `build_scaffold()`, `fixtures_from_calls()` |
+| [`drafting/draft.py`](../../src/probelauf/drafting/draft.py) | the drafter prompt, `DraftProposal` (the judgment part), `draft_scenario()` with the recorded-calls path and the retry loop |
+| [`drafting/truth.py`](../../src/probelauf/drafting/truth.py) | `compute_ground_truth()`, `state_predicates()` |
+| [`drafting/pipeline.py`](../../src/probelauf/drafting/pipeline.py) | `draft_traces()` (the pipeline), `validate_draft()` |
+| [`drafting/review.py`](../../src/probelauf/drafting/review.py) | draft and review files, `approve()`, `reject()`, `processed_trace_ids()` |
 | [`llm.py`](../../src/probelauf/llm.py) | `JsonCompleter`, the drafter's model client |

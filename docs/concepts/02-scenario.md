@@ -155,6 +155,6 @@ ORD-12 in the anatomy example is a **distractor**: a record that's there to catc
 
 ## In the code
 
-- [`src/probelauf/scenario.py`](../../src/probelauf/scenario.py) defines the model (`Scenario`, `UserSpec`, `Expected`, `StatePredicate`) with pydantic and loads YAML files. Unknown fields are rejected, so a typo like `tool_forbidden` fails loudly instead of being ignored.
+- [`src/probelauf/core/scenario.py`](../../src/probelauf/core/scenario.py) defines the model (`Scenario`, `UserSpec`, `Expected`, `StatePredicate`) with pydantic and loads YAML files. Unknown fields are rejected, so a typo like `tool_forbidden` fails loudly instead of being ignored.
 - Dates in YAML stay strings (`2026-03-04` isn't turned into a date object), so fixtures reach your system exactly as written.
 - `probelauf validate` loads every scenario and reports every invalid file.

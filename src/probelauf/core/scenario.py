@@ -9,7 +9,7 @@ import yaml
 from pydantic import AwareDatetime, Field, ValidationError, field_validator, model_validator
 
 from probelauf._model import Model
-from probelauf.toolcall import ToolArgs, ToolCall
+from probelauf.core.toolcall import ToolArgs, ToolCall
 
 Scalar = str | int | float | bool | None
 """A single column value in a :class:`StatePredicate`."""
@@ -67,7 +67,7 @@ class UserSpec(Model):
             Assistant messages may carry the tool calls behind them. The fixtures hold the
             world state at this point.
         opening_message (str): The message under test, sent to the agent via
-            :meth:`~probelauf.adapters.AgentUnderTest.send`.
+            :meth:`~probelauf.core.adapters.AgentUnderTest.send`.
         goal (str): What the user wants to achieve. Documentation for scenario authors only.
     """
 
@@ -96,7 +96,7 @@ class StatePredicate(Model):
     With ``absent: true``: no row in ``table`` matches ``where``.
 
     Attributes:
-        table (str): Table name in the :data:`~probelauf.adapters.Snapshot`.
+        table (str): Table name in the :data:`~probelauf.core.adapters.Snapshot`.
         where (dict[str, Scalar]): Column values that select the rows.
         equals (dict[str, Scalar] | None): Values the single matching row must have.
         absent (bool): Require that no row matches ``where``.
@@ -124,7 +124,7 @@ class Expected(Model):
             see :class:`StatePredicate`. Mutually exclusive with ``state_unchanged``.
         tools_forbidden (list[str]): Tool names the agent must not call.
         max_steps (int | None): Maximum number of tool calls, see
-            :attr:`~probelauf.adapters.AgentTurn.steps`.
+            :attr:`~probelauf.core.adapters.AgentTurn.steps`.
     """
 
     answer_facts: dict[str, Fact] | None = None
@@ -184,7 +184,7 @@ class Scenario(Model):
         clock (datetime): Frozen "now" for the run. Must be timezone-aware.
         user (UserSpec): The user's opening message and goal, see :class:`UserSpec`.
         fixtures (Fixtures): Table name to rows, seeded by
-            :meth:`~probelauf.adapters.Environment.reset`.
+            :meth:`~probelauf.core.adapters.Environment.reset`.
         expected (Expected): The checks a run must pass, see :class:`Expected`.
         origin (Origin | None): Provenance for drafted scenarios, see :class:`Origin`. Part
             of the content hash, but not of grading.

@@ -8,9 +8,8 @@ from typer.testing import CliRunner
 
 import probelauf.cli as cli
 from probelauf import load_scenario
-from probelauf.config import ConfigError, Project, load_project
-from probelauf.drafting import DraftRunSummary, draft_traces
-from probelauf.review import (
+from probelauf.drafting.pipeline import DraftRunSummary, draft_traces
+from probelauf.drafting.review import (
     REJECTED_FILE,
     ReviewError,
     approve,
@@ -19,6 +18,7 @@ from probelauf.review import (
     reject,
     rejection_reasons,
 )
+from probelauf.project.config import ConfigError, Project, load_project
 
 TOML = """\
 [adapters]

@@ -2,17 +2,7 @@
 
 from importlib.metadata import version as _version
 
-from probelauf.adapters import (
-    AgentTurn,
-    AgentUnderTest,
-    DraftingEnvironment,
-    Environment,
-    EnvironmentDescription,
-    McpServer,
-    Snapshot,
-    ToolSpec,
-)
-from probelauf.compare import (
+from probelauf.comparing.compare import (
     Comparison,
     Decision,
     Metrics,
@@ -22,47 +12,18 @@ from probelauf.compare import (
     compare,
     gate,
 )
-from probelauf.config import (
-    AgentConfig,
-    ConfigError,
-    DraftSettings,
-    Project,
-    load_agent_config,
-    load_policy_config,
-    load_project,
+from probelauf.comparing.report import format_report
+from probelauf.core.adapters import (
+    AgentTurn,
+    AgentUnderTest,
+    DraftingEnvironment,
+    Environment,
+    EnvironmentDescription,
+    McpServer,
+    Snapshot,
+    ToolSpec,
 )
-from probelauf.cut import Cut, select_cut
-from probelauf.draft import (
-    Archetype,
-    DraftError,
-    DraftInputs,
-    DraftModel,
-    DraftProposal,
-    DraftResult,
-    draft_scenario,
-    render_trace,
-)
-from probelauf.drafting import DraftRunSummary, draft_traces, validate_draft
-from probelauf.extract import ExtractionError, Extractor, FactExtractor
-from probelauf.grade import diff_snapshots, grade
-from probelauf.llm import ChatMessage, JsonCompleter, LlmError, as_openai_messages
-from probelauf.report import format_report
-from probelauf.review import (
-    DraftInfo,
-    Rejection,
-    ReviewError,
-    Validation,
-    ValidationStatus,
-    approve,
-    list_drafts,
-    load_rejections,
-    processed_trace_ids,
-    reject,
-    write_draft,
-)
-from probelauf.run import Grader, Output, RunError, run, run_attempt, run_scenarios
-from probelauf.scaffold import Scaffold, ScaffoldError, build_scaffold
-from probelauf.scenario import (
+from probelauf.core.scenario import (
     Expected,
     Fact,
     Fixtures,
@@ -80,7 +41,62 @@ from probelauf.scenario import (
     load_scenario,
     load_scenarios,
 )
-from probelauf.store import (
+from probelauf.core.toolcall import ToolArgs, ToolCall
+from probelauf.drafting.cut import Cut, select_cut
+from probelauf.drafting.draft import (
+    Archetype,
+    DraftError,
+    DraftInputs,
+    DraftModel,
+    DraftProposal,
+    DraftResult,
+    draft_scenario,
+    render_trace,
+)
+from probelauf.drafting.pipeline import DraftRunSummary, draft_traces, validate_draft
+from probelauf.drafting.review import (
+    DraftInfo,
+    Rejection,
+    ReviewError,
+    Validation,
+    ValidationStatus,
+    approve,
+    list_drafts,
+    load_rejections,
+    processed_trace_ids,
+    reject,
+    write_draft,
+)
+from probelauf.drafting.scaffold import Scaffold, ScaffoldError, build_scaffold
+from probelauf.drafting.trace import (
+    Feedback,
+    Rating,
+    Trace,
+    TraceError,
+    TraceLoad,
+    TraceSource,
+    TraceTurn,
+    load_traces,
+    parse_trace,
+)
+from probelauf.drafting.truth import (
+    GroundTruth,
+    GroundTruthError,
+    check_history_calls,
+    compute_ground_truth,
+    state_predicates,
+)
+from probelauf.llm import ChatMessage, JsonCompleter, LlmError, as_openai_messages
+from probelauf.project.config import (
+    AgentConfig,
+    ConfigError,
+    DraftSettings,
+    Project,
+    load_agent_config,
+    load_policy_config,
+    load_project,
+)
+from probelauf.project.store import (
     DRAFT,
     Check,
     ConfigRef,
@@ -102,25 +118,9 @@ from probelauf.store import (
     load_transcript,
     release,
 )
-from probelauf.toolcall import ToolArgs, ToolCall
-from probelauf.trace import (
-    Feedback,
-    Rating,
-    Trace,
-    TraceError,
-    TraceLoad,
-    TraceSource,
-    TraceTurn,
-    load_traces,
-    parse_trace,
-)
-from probelauf.truth import (
-    GroundTruth,
-    GroundTruthError,
-    check_history_calls,
-    compute_ground_truth,
-    state_predicates,
-)
+from probelauf.running.extract import ExtractionError, Extractor, FactExtractor
+from probelauf.running.grade import diff_snapshots, grade
+from probelauf.running.run import Grader, Output, RunError, run, run_attempt, run_scenarios
 
 __version__ = _version("probelauf")
 

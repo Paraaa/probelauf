@@ -22,9 +22,8 @@ from typing import Any, Literal, Self
 from pydantic import AwareDatetime, BaseModel, Field, TypeAdapter, ValidationError
 
 from probelauf._model import Model
-from probelauf.adapters import Snapshot
-from probelauf.config import AgentConfig, Project
-from probelauf.scenario import (
+from probelauf.core.adapters import Snapshot
+from probelauf.core.scenario import (
     HistoryMessage,
     Scenario,
     ScenarioError,
@@ -32,7 +31,8 @@ from probelauf.scenario import (
     load_scenario,
     load_scenarios,
 )
-from probelauf.toolcall import ToolCall
+from probelauf.core.toolcall import ToolCall
+from probelauf.project.config import AgentConfig, Project
 
 DRAFT = "draft"
 """Benchmark name of a run over the current scenarios instead of a release."""
@@ -54,9 +54,9 @@ class ScenarioRef(Model):
     """One scenario in a release, pinned by version and content hash.
 
     Attributes:
-        id (str): :attr:`~probelauf.scenario.Scenario.id`.
-        version (int): :attr:`~probelauf.scenario.Scenario.version` at release time.
-        sha256 (str): :func:`~probelauf.scenario.content_hash` at release time.
+        id (str): :attr:`~probelauf.core.scenario.Scenario.id`.
+        version (int): :attr:`~probelauf.core.scenario.Scenario.version` at release time.
+        sha256 (str): :func:`~probelauf.core.scenario.content_hash` at release time.
     """
 
     id: str
@@ -85,10 +85,10 @@ def release(project: Project, name: str, env_version: str) -> Manifest:
     """Freeze every scenario in the scenarios directory as a new benchmark.
 
     Args:
-        project (Project): Provides :attr:`~probelauf.config.Project.scenarios_dir` and
-            :attr:`~probelauf.config.Project.benchmarks_dir`.
+        project (Project): Provides :attr:`~probelauf.project.config.Project.scenarios_dir` and
+            :attr:`~probelauf.project.config.Project.benchmarks_dir`.
         name (str): Benchmark name. ``"draft"`` is reserved.
-        env_version (str): From :meth:`~probelauf.adapters.Environment.version`.
+        env_version (str): From :meth:`~probelauf.core.adapters.Environment.version`.
 
     Returns:
         Manifest: The written :class:`Manifest`.
@@ -125,7 +125,7 @@ def load_manifest(project: Project, name: str) -> Manifest:
     """Read a release manifest.
 
     Args:
-        project (Project): Provides :attr:`~probelauf.config.Project.benchmarks_dir`.
+        project (Project): Provides :attr:`~probelauf.project.config.Project.benchmarks_dir`.
         name (str): Benchmark name.
 
     Returns:
@@ -145,7 +145,7 @@ def list_benchmarks(project: Project) -> list[str]:
     """Return the names of all released benchmarks.
 
     Args:
-        project (Project): Provides :attr:`~probelauf.config.Project.benchmarks_dir`.
+        project (Project): Provides :attr:`~probelauf.project.config.Project.benchmarks_dir`.
 
     Returns:
         list[str]: Benchmark names, sorted.
@@ -223,8 +223,8 @@ class ConfigRef(Model):
     """The agent config a run used.
 
     Attributes:
-        name (str): :attr:`~probelauf.config.AgentConfig.name`.
-        sha256 (str): :attr:`~probelauf.config.AgentConfig.sha256`.
+        name (str): :attr:`~probelauf.project.config.AgentConfig.name`.
+        sha256 (str): :attr:`~probelauf.project.config.AgentConfig.sha256`.
     """
 
     name: str
@@ -238,7 +238,7 @@ class RunInfo(Model):
         run_id (str): ``YYYYMMDD-HHMMSS-<config>-<4 hex>``, UTC.
         benchmark (str): Benchmark name, or :data:`DRAFT`.
         config (ConfigRef): The agent config, see :class:`ConfigRef`.
-        environment_version (str): From :meth:`~probelauf.adapters.Environment.version`.
+        environment_version (str): From :meth:`~probelauf.core.adapters.Environment.version`.
         k (int): Repeats per scenario.
         started_at (datetime): Start time, UTC.
         finished_at (datetime | None): End time, ``None`` while running or after a crash.
@@ -285,8 +285,8 @@ class Result(Model):
     """The outcome of one scenario repeat, one entry in ``results.json``.
 
     Attributes:
-        scenario_id (str): :attr:`~probelauf.scenario.Scenario.id`.
-        scenario_version (int): :attr:`~probelauf.scenario.Scenario.version`.
+        scenario_id (str): :attr:`~probelauf.core.scenario.Scenario.id`.
+        scenario_version (int): :attr:`~probelauf.core.scenario.Scenario.version`.
         repeat (int): 1-based repeat number.
         status (Status): See :data:`Status`.
         checks (list[Check]): Every :class:`Check`, empty for errors.
@@ -307,7 +307,7 @@ class Transcript(Model):
     """Everything that happened in one scenario repeat, for debugging and review.
 
     Attributes:
-        scenario_id (str): :attr:`~probelauf.scenario.Scenario.id`.
+        scenario_id (str): :attr:`~probelauf.core.scenario.Scenario.id`.
         repeat (int): 1-based repeat number.
         history (list[HistoryMessage]): The conversation before the message under test.
         opening_message (str): The message sent to the agent.
@@ -369,10 +369,10 @@ class RunWriter:
         """Create ``.probelauf/runs/<run-id>/`` and write ``run.json``.
 
         Args:
-            project (Project): Provides :attr:`~probelauf.config.Project.runs_dir`.
+            project (Project): Provides :attr:`~probelauf.project.config.Project.runs_dir`.
             benchmark (str): Benchmark name, or :data:`DRAFT`.
-            config (AgentConfig): From :func:`~probelauf.config.load_agent_config`.
-            environment_version (str): From :meth:`~probelauf.adapters.Environment.version`.
+            config (AgentConfig): From :func:`~probelauf.project.config.load_agent_config`.
+            environment_version (str): From :meth:`~probelauf.core.adapters.Environment.version`.
             k (int): Repeats per scenario.
             extractor_model (str | None): Fact extraction model, if any.
         """
@@ -465,7 +465,7 @@ def load_run(project: Project, run_id: str) -> Run:
     """Load a run's metadata and results.
 
     Args:
-        project (Project): Provides :attr:`~probelauf.config.Project.runs_dir`.
+        project (Project): Provides :attr:`~probelauf.project.config.Project.runs_dir`.
         run_id (str): The run id.
 
     Returns:
@@ -493,7 +493,7 @@ def load_transcript(project: Project, run_id: str, scenario_id: str, repeat: int
     """Load one transcript of a run.
 
     Args:
-        project (Project): Provides :attr:`~probelauf.config.Project.runs_dir`.
+        project (Project): Provides :attr:`~probelauf.project.config.Project.runs_dir`.
         run_id (str): The run id.
         scenario_id (str): The scenario id.
         repeat (int): 1-based repeat number.
@@ -517,7 +517,7 @@ def list_runs(project: Project) -> list[RunInfo]:
     Run directories without a readable ``run.json`` are skipped.
 
     Args:
-        project (Project): Provides :attr:`~probelauf.config.Project.runs_dir`.
+        project (Project): Provides :attr:`~probelauf.project.config.Project.runs_dir`.
 
     Returns:
         list[RunInfo]: Sorted by start time, then run id.
@@ -540,7 +540,7 @@ def latest_run(project: Project, config: str, benchmark: str) -> RunInfo | None:
     never becomes a baseline.
 
     Args:
-        project (Project): Provides :attr:`~probelauf.config.Project.runs_dir`.
+        project (Project): Provides :attr:`~probelauf.project.config.Project.runs_dir`.
         config (str): Agent config name.
         benchmark (str): Benchmark name, or :data:`DRAFT`.
 

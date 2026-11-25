@@ -25,8 +25,8 @@ import yaml
 from pydantic import Field, ValidationError
 
 from probelauf._model import Model
-from probelauf.adapters import AgentUnderTest, Environment
-from probelauf.trace import TraceSource
+from probelauf.core.adapters import AgentUnderTest, Environment
+from probelauf.drafting.trace import TraceSource
 
 PROJECT_DIR = ".probelauf"
 """Folder that holds everything Probelauf owns in a project."""
@@ -108,11 +108,11 @@ class Project:
         root (Path): The ``.probelauf/`` directory. Relative paths in ``probelauf.toml``
             resolve from here, and it's put on ``sys.path`` for factory imports.
         environment_factory (str): ``module:function`` that returns an
-            :class:`~probelauf.adapters.Environment`.
+            :class:`~probelauf.core.adapters.Environment`.
         agent_factory (str): ``module:function`` that takes a config dict and returns an
-            :class:`~probelauf.adapters.AgentUnderTest`.
+            :class:`~probelauf.core.adapters.AgentUnderTest`.
         trace_source_factory (str | None): ``module:function`` that returns a
-            :class:`~probelauf.trace.TraceSource`. Only needed for drafting.
+            :class:`~probelauf.drafting.trace.TraceSource`. Only needed for drafting.
         k (int): Runs per scenario.
         max_steps_default (int): Step budget for scenarios that don't set ``max_steps``.
         scenarios_dir (Path): Absolute path of the scenarios directory.
@@ -144,7 +144,7 @@ class Project:
         """Call the environment factory.
 
         Returns:
-            Environment: The new :class:`~probelauf.adapters.Environment`.
+            Environment: The new :class:`~probelauf.core.adapters.Environment`.
 
         Raises:
             ConfigError: The factory can't be imported or returns a non-implementation.
@@ -161,7 +161,7 @@ class Project:
         """Call the trace source factory.
 
         Returns:
-            TraceSource: The new :class:`~probelauf.trace.TraceSource`.
+            TraceSource: The new :class:`~probelauf.drafting.trace.TraceSource`.
 
         Raises:
             ConfigError: ``[adapters] traces`` isn't set, or the factory can't be imported or
@@ -187,7 +187,7 @@ class Project:
             config (AgentConfig): From :func:`load_agent_config`.
 
         Returns:
-            AgentUnderTest: The new :class:`~probelauf.adapters.AgentUnderTest`.
+            AgentUnderTest: The new :class:`~probelauf.core.adapters.AgentUnderTest`.
 
         Raises:
             ConfigError: The factory can't be imported or returns a non-implementation.

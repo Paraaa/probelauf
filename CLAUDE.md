@@ -4,7 +4,7 @@ Guidance for Claude Code (and humans) working in this repository. Keep it short:
 
 ## Project
 
-Probelauf is a regression-testing harness for tool-using LLM agents. It runs an agent k times against versioned, fixture-seeded scenarios, grades the end state deterministically, and reports per scenario what a change broke or fixed.
+Probelauf turns a tool-using LLM agent's service into a benchmark and runs it against every change. It drafts scenarios from production traces, computes the expected outcome by executing reference calls, and a person approves each scenario (human in the loop). It then runs the agent k times against versioned, fixture-seeded scenarios, grades the end state deterministically, and reports per scenario what a change broke or fixed.
 
 Where to read up:
 - [docs/concepts/](docs/concepts/README.md): how the package works. Keep these pages in sync with the code.
@@ -25,7 +25,8 @@ Don't break these without a recorded decision:
 ## Layout
 
 ```
-src/probelauf/          core library, flat modules, public API re-exported in __init__.py
+src/probelauf/          core library, public API re-exported in __init__.py
+  core/ project/ running/ comparing/ drafting/   one subpackage per stage, see docs/architecture.md
 tests/                  core tests; tests/fakes.py holds fake adapters
 examples/<name>/        one system under test per folder, each its own uv workspace member
   .probelauf/           probelauf.toml, scenarios/, configs/, benchmarks/ (committed), runs/ (gitignored)
@@ -64,7 +65,7 @@ Python ≥ 3.13, uv workspace, pydantic v2, Typer, PyYAML, pytest, ruff (line le
 ## Coding guidelines
 
 - The core is synchronous and sequential. Examples may be async internally but expose sync entry points.
-- Keep modules flat and small. Add new public names to `src/probelauf/__init__.py` and `__all__`.
+- Keep modules small, each in the subpackage of its stage (`core`, `project`, `running`, `comparing`, `drafting`). Subpackage `__init__.py` files hold only a docstring. Add new public names to `src/probelauf/__init__.py` and `__all__`; code outside the core imports only from `probelauf`.
 - Full type hints everywhere, with built-in generics (`list[str]`, `X | None`). ty checks `src`, `examples` and `tests` (config in `pyproject.toml`; warnings fail too, and an `Any` must not leak into a typed value) and must pass, like ruff and pytest. Use `cast` or a `# ty: ignore[rule]` only where the data really is unknown, e.g. right after parsing YAML or JSON, or for a deliberately wrong argument in a test. `# type: ignore` doesn't count.
 - No `from __future__ import annotations`. Import annotated types directly; on an import cycle, restructure or quote the single annotation (`"Scenario"`).
 - Validate external input (YAML, TOML, fixtures, CLI args) at the boundary. Each module raises one specific error type (`ScenarioError`, `ConfigError`, ...) whose message names the offending file, field or value.

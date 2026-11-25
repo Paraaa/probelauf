@@ -99,5 +99,5 @@ echo $?        # 0, 1, 2 or 3
 
 ## In the code
 
-- [`compare.py`](../../src/probelauf/compare.py): `compare()`, `gate()`, `metrics()`, and the `Comparison`, `ScenarioComparison`, `Outcome`, `Metrics` and `Decision` types. Both functions are pure: they take loaded runs and touch no files.
-- [`report.py`](../../src/probelauf/report.py): `format_report()`
+- [`comparing/compare.py`](../../src/probelauf/comparing/compare.py): `compare()`, `gate()`, `metrics()`, and the `Comparison`, `ScenarioComparison`, `Outcome`, `Metrics` and `Decision` types. Both functions are pure: they take loaded runs and touch no files.
+- [`comparing/report.py`](../../src/probelauf/comparing/report.py): `format_report()`

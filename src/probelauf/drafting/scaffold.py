@@ -11,10 +11,10 @@ from typing import Any
 
 from pydantic import JsonValue
 
-from probelauf.adapters import EnvironmentDescription
-from probelauf.scenario import Fixtures, HistoryMessage, Row
-from probelauf.toolcall import ToolCall
-from probelauf.trace import Trace, TraceTurn
+from probelauf.core.adapters import EnvironmentDescription
+from probelauf.core.scenario import Fixtures, HistoryMessage, Row
+from probelauf.core.toolcall import ToolCall
+from probelauf.drafting.trace import Trace, TraceTurn
 
 MIN_MATCHING_FIELDS = 2
 """A result object needs at least this many fields that are columns of a table."""

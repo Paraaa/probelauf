@@ -32,7 +32,7 @@ The environment is your **real local stack**: the MCP server and the data behind
 
 ## The contract
 
-An environment adapter implements six methods (the `Environment` protocol in [`adapters.py`](../../src/probelauf/adapters.py)):
+An environment adapter implements six methods (the `Environment` protocol in [`core/adapters.py`](../../src/probelauf/core/adapters.py)):
 
 | Method | When Probelauf calls it | What it must do |
 |---|---|---|

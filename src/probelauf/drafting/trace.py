@@ -11,7 +11,7 @@ from typing import Any, Literal, Protocol, Self, cast, runtime_checkable
 from pydantic import AwareDatetime, Field, ValidationError, model_validator
 
 from probelauf._model import Model
-from probelauf.toolcall import ToolCall
+from probelauf.core.toolcall import ToolCall
 
 Rating = Literal["positive", "negative"]
 """User feedback on a whole trace or one assistant turn."""

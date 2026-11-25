@@ -11,8 +11,9 @@ from fakes import FakeAgent, FakeEnvironment
 from openai.types.chat import ChatCompletion
 
 from probelauf import AgentTurn, load_run, load_scenario
-from probelauf.config import AgentConfig, load_project
-from probelauf.extract import (
+from probelauf.core.scenario import Fact
+from probelauf.project.config import AgentConfig, load_project
+from probelauf.running.extract import (
     ExtractionError,
     Extractor,
     FactExtractor,
@@ -20,8 +21,7 @@ from probelauf.extract import (
     build_schema,
     compare_facts,
 )
-from probelauf.run import run_scenarios
-from probelauf.scenario import Fact
+from probelauf.running.run import run_scenarios
 
 FACTS = {
     "unpaid": ["INV-1043", "INV-1050"],

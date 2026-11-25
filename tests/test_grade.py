@@ -15,9 +15,9 @@ from probelauf import (
     load_run,
     load_scenario,
 )
-from probelauf.config import AgentConfig, load_project
-from probelauf.extract import ExtractionError
-from probelauf.grade import (
+from probelauf.project.config import AgentConfig, load_project
+from probelauf.running.extract import ExtractionError
+from probelauf.running.grade import (
     check_end_state,
     check_max_steps,
     check_state_unchanged,
@@ -26,7 +26,7 @@ from probelauf.grade import (
     grade,
     values_equal,
 )
-from probelauf.run import run_scenarios
+from probelauf.running.run import run_scenarios
 
 EXAMPLE = load_scenario(Path(__file__).parent / "data" / "scenarios" / "example-001.yaml")
 

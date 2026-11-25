@@ -3,7 +3,7 @@ from typing import Any
 import pytest
 
 from probelauf import Trace, parse_trace
-from probelauf.cut import Cut, select_cut
+from probelauf.drafting.cut import Cut, select_cut
 
 
 def _trace(ratings: list[str | None], trace_rating: str | None = None) -> Trace:

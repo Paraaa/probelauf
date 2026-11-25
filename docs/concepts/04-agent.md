@@ -4,7 +4,7 @@ The **agent under test** is your agent: the thing that reads a user message, cal
 
 ## The contract
 
-You wrap your agent in an **agent adapter** with one method (the `AgentUnderTest` protocol in [`adapters.py`](../../src/probelauf/adapters.py)):
+You wrap your agent in an **agent adapter** with one method (the `AgentUnderTest` protocol in [`core/adapters.py`](../../src/probelauf/core/adapters.py)):
 
 ```python
 def send(

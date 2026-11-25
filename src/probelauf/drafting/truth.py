@@ -21,9 +21,9 @@ from typing import Any
 
 from pydantic import JsonValue
 
-from probelauf.adapters import DraftingEnvironment, Snapshot, ToolCall
-from probelauf.grade import check_end_state, diff_snapshots, values_equal
-from probelauf.scenario import Expected, Fact, Row, Scenario, StatePredicate
+from probelauf.core.adapters import DraftingEnvironment, Snapshot, ToolCall
+from probelauf.core.scenario import Expected, Fact, Row, Scenario, StatePredicate
+from probelauf.running.grade import check_end_state, diff_snapshots, values_equal
 
 
 class GroundTruthError(ValueError):
@@ -39,7 +39,7 @@ class GroundTruth:
             the execution.
         calls (list[ToolCall]): The reference calls with their actual results.
         diff (list[str]): State changes made by the reference calls, see
-            :func:`~probelauf.grade.diff_snapshots`.
+            :func:`~probelauf.running.grade.diff_snapshots`.
         checked_facts (list[str]): ``answer_facts`` whose values were found in the results.
         unchecked_facts (list[str]): ``answer_facts`` a person has to confirm.
     """
@@ -133,12 +133,12 @@ def check_history_calls(env: DraftingEnvironment, scenario: Scenario) -> list[st
 
     The fixtures hold the world after the history, so a call only has to return what was
     recorded if no writing call follows it: earlier calls saw the state before that write.
-    Writing calls are known from :meth:`~probelauf.adapters.DraftingEnvironment.describe`
+    Writing calls are known from :meth:`~probelauf.core.adapters.DraftingEnvironment.describe`
     or, for tools of unknown kind, from a state change; they aren't compared themselves.
 
     A recorded result matches if the actual one contains it: lists match item by item in
     any order, dicts on the recorded keys (extra keys are fine), and scalars by
-    :func:`~probelauf.grade.values_equal`. A recorded error matches any error.
+    :func:`~probelauf.running.grade.values_equal`. A recorded error matches any error.
 
     Args:
         env (DraftingEnvironment): Set up; it's reset to the scenario's fixtures here and

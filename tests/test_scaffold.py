@@ -3,9 +3,9 @@ from typing import Any
 import pytest
 
 from probelauf import parse_trace
-from probelauf.adapters import EnvironmentDescription, ToolSpec
-from probelauf.scaffold import ScaffoldError, build_scaffold, fixtures_from_calls
-from probelauf.toolcall import ToolCall
+from probelauf.core.adapters import EnvironmentDescription, ToolSpec
+from probelauf.core.toolcall import ToolCall
+from probelauf.drafting.scaffold import ScaffoldError, build_scaffold, fixtures_from_calls
 
 DESCRIPTION = EnvironmentDescription(
     tools=[

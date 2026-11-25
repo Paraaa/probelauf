@@ -16,12 +16,20 @@ import functools
 import time
 from collections.abc import Callable
 
-from probelauf.adapters import AgentTurn, AgentUnderTest, Environment, Snapshot
-from probelauf.config import AgentConfig, Project, load_agent_config
-from probelauf.extract import Extractor, FactExtractor
-from probelauf.grade import grade as default_grade
-from probelauf.scenario import Scenario, load_scenarios
-from probelauf.store import DRAFT, Check, Result, RunWriter, Status, Transcript, load_benchmark
+from probelauf.core.adapters import AgentTurn, AgentUnderTest, Environment, Snapshot
+from probelauf.core.scenario import Scenario, load_scenarios
+from probelauf.project.config import AgentConfig, Project, load_agent_config
+from probelauf.project.store import (
+    DRAFT,
+    Check,
+    Result,
+    RunWriter,
+    Status,
+    Transcript,
+    load_benchmark,
+)
+from probelauf.running.extract import Extractor, FactExtractor
+from probelauf.running.grade import grade as default_grade
 
 type Grader = Callable[[Scenario, AgentTurn, Snapshot, Snapshot], list[Check]]
 """Grades one repeat: ``(scenario, turn, before, after) -> checks``."""
@@ -48,21 +56,21 @@ def run(
     """Run a benchmark, or the current scenarios, with one agent config.
 
     Args:
-        project (Project): From :func:`~probelauf.config.load_project`.
-        config_name (str): Agent config in :attr:`~probelauf.config.Project.configs_dir`.
+        project (Project): From :func:`~probelauf.project.config.load_project`.
+        config_name (str): Agent config in :attr:`~probelauf.project.config.Project.configs_dir`.
         benchmark (str | None): Released benchmark name. ``None`` runs the current
-            scenarios as a :data:`~probelauf.store.DRAFT` run.
+            scenarios as a :data:`~probelauf.project.store.DRAFT` run.
         k (int | None): Repeats per scenario, defaults to
-            :attr:`~probelauf.config.Project.k`.
+            :attr:`~probelauf.project.config.Project.k`.
         scenario_filter (str | None): Glob on the scenario id, e.g. ``"invoice-*"``.
         extractor (FactExtractor | None): Fact extractor for ``answer_facts``. Defaults to
-            :meth:`~probelauf.extract.Extractor.from_env` if a scenario needs one.
+            :meth:`~probelauf.running.extract.Extractor.from_env` if a scenario needs one.
         grade (Grader | None): Grades each repeat, see :data:`Grader`. Defaults to
-            :func:`~probelauf.grade.grade` with ``extractor``.
+            :func:`~probelauf.running.grade.grade` with ``extractor``.
         out (Output): Receives the progress lines.
 
     Returns:
-        str: The run id, see :class:`~probelauf.store.RunWriter`.
+        str: The run id, see :class:`~probelauf.project.store.RunWriter`.
 
     Raises:
         ConfigError: The config or an adapter factory is invalid.
@@ -119,18 +127,18 @@ def run_scenarios(
     results written so far stay, and ``run.json`` gets ``"interrupted": true``.
 
     Args:
-        project (Project): Provides :attr:`~probelauf.config.Project.runs_dir` and
-            :attr:`~probelauf.config.Project.max_steps_default`.
+        project (Project): Provides :attr:`~probelauf.project.config.Project.runs_dir` and
+            :attr:`~probelauf.project.config.Project.max_steps_default`.
         env (Environment): The system under test.
         agent (AgentUnderTest): The agent, built from ``config``.
         config (AgentConfig): Recorded in ``run.json``.
         scenarios (list[Scenario]): What to run, in order.
-        benchmark (str): Benchmark name, or :data:`~probelauf.store.DRAFT`.
+        benchmark (str): Benchmark name, or :data:`~probelauf.project.store.DRAFT`.
         k (int): Repeats per scenario.
         extractor (FactExtractor | None): Fact extractor for ``answer_facts``. Its model is
             recorded in ``run.json``.
         grade (Grader | None): Grades each repeat. Defaults to
-            :func:`~probelauf.grade.grade` with ``extractor``.
+            :func:`~probelauf.running.grade.grade` with ``extractor``.
         out (Output): Receives the progress lines.
 
     Returns:

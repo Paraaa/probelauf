@@ -6,7 +6,7 @@ because the history of any later turn already contains the old agent's error.
 
 from dataclasses import dataclass
 
-from probelauf.trace import Rating, Trace
+from probelauf.drafting.trace import Rating, Trace
 
 
 @dataclass(frozen=True)
@@ -14,7 +14,7 @@ class Cut:
     """Where to cut a trace.
 
     Attributes:
-        turn (int | None): Index in :attr:`~probelauf.trace.Trace.turns` of the assistant
+        turn (int | None): Index in :attr:`~probelauf.drafting.trace.Trace.turns` of the assistant
             turn under test. ``None`` when the drafter has to find the first faulty turn
             itself: the trace is rated negative as a whole and has several assistant turns.
         rating (Rating): The feedback the cut is based on.

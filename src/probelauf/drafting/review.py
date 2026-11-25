@@ -16,11 +16,11 @@ import yaml
 from pydantic import AwareDatetime, ConfigDict, Field, ValidationError
 
 from probelauf._model import Model
-from probelauf.adapters import ToolCall
-from probelauf.config import Project
-from probelauf.draft import DraftResult, render_trace
-from probelauf.scenario import Fixtures, Scenario, ScenarioError, dump_scenario, load_scenario
-from probelauf.store import Result, Transcript
+from probelauf.core.adapters import ToolCall
+from probelauf.core.scenario import Fixtures, Scenario, ScenarioError, dump_scenario, load_scenario
+from probelauf.drafting.draft import DraftResult, render_trace
+from probelauf.project.config import Project
+from probelauf.project.store import Result, Transcript
 
 REVIEW_SUFFIX = ".review.md"
 """Suffix of the evidence file next to each draft YAML."""
@@ -112,8 +112,8 @@ def write_draft(project: Project, result: DraftResult, validation: Validation) -
     """Write a successful draft and its review file to the drafts directory.
 
     Args:
-        project (Project): Provides :attr:`~probelauf.config.DraftSettings.drafts_dir`.
-        result (DraftResult): A result with :attr:`~probelauf.draft.DraftResult.scenario`.
+        project (Project): Provides :attr:`~probelauf.project.config.DraftSettings.drafts_dir`.
+        result (DraftResult): A result with :attr:`~probelauf.drafting.draft.DraftResult.scenario`.
         validation (Validation): From the validation runs.
 
     Returns:

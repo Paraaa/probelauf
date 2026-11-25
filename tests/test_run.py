@@ -18,8 +18,8 @@ from probelauf import (
     load_scenario,
     load_transcript,
 )
-from probelauf.config import AgentConfig, Project, load_project
-from probelauf.run import RunError, run, run_scenarios
+from probelauf.project.config import AgentConfig, Project, load_project
+from probelauf.running.run import RunError, run, run_scenarios
 
 EXAMPLE = Path(__file__).parent / "data" / "scenarios" / "example-001.yaml"
 TOML = '[adapters]\nenvironment = "fakes:make_environment"\nagent = "fakes:make_agent"\n'

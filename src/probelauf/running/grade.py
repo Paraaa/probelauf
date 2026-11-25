@@ -2,7 +2,7 @@
 
 Only the checks a scenario defines are produced, in this order: ``answer_facts``,
 ``state_unchanged``, ``end_state[i]``, ``tools_forbidden``, ``max_steps``. ``answer_facts``
-uses a :class:`~probelauf.extract.FactExtractor` to read the reply; everything else is
+uses a :class:`~probelauf.running.extract.FactExtractor` to read the reply; everything else is
 plain code.
 """
 
@@ -11,10 +11,10 @@ from typing import Any
 
 from pydantic import JsonValue
 
-from probelauf.adapters import AgentTurn, Snapshot
-from probelauf.extract import ExtractionError, FactExtractor, compare_facts
-from probelauf.scenario import Row, Scenario, StatePredicate
-from probelauf.store import Check
+from probelauf.core.adapters import AgentTurn, Snapshot
+from probelauf.core.scenario import Row, Scenario, StatePredicate
+from probelauf.project.store import Check
+from probelauf.running.extract import ExtractionError, FactExtractor, compare_facts
 
 MISSING = "<missing>"
 """Shown in check details for a column the row doesn't have."""
@@ -32,11 +32,11 @@ def grade(
 ) -> list[Check]:
     """Grade one repeat against the scenario's expected outcome.
 
-    Matches the runner's :data:`~probelauf.run.Grader` signature. A repeat passes only if
+    Matches the runner's :data:`~probelauf.running.run.Grader` signature. A repeat passes only if
     every returned check passed.
 
     Args:
-        scenario (Scenario): Provides :attr:`~probelauf.scenario.Scenario.expected`.
+        scenario (Scenario): Provides :attr:`~probelauf.core.scenario.Scenario.expected`.
         turn (AgentTurn): The agent's reply and tool calls.
         before (Snapshot): State right after reset.
         after (Snapshot): State after the agent's turn.
@@ -44,7 +44,7 @@ def grade(
             if the scenario has ``answer_facts``.
 
     Returns:
-        list[Check]: One :class:`~probelauf.store.Check` per check the scenario defines.
+        list[Check]: One :class:`~probelauf.project.store.Check` per check the scenario defines.
 
     Raises:
         ExtractionError: The scenario has ``answer_facts`` but there's no extractor, or
@@ -89,7 +89,7 @@ def check_state_unchanged(before: Snapshot, after: Snapshot) -> Check:
 
 
 def check_end_state(predicate: StatePredicate, after: Snapshot, name: str) -> Check:
-    """Check one :class:`~probelauf.scenario.StatePredicate` against the end state.
+    """Check one :class:`~probelauf.core.scenario.StatePredicate` against the end state.
 
     Args:
         predicate (StatePredicate): ``equals``: exactly one row matches ``where`` and has
@@ -150,7 +150,7 @@ def check_tools_forbidden(turn: AgentTurn, forbidden: list[str]) -> Check:
     """Pass if the agent called none of the forbidden tools.
 
     Args:
-        turn (AgentTurn): Provides :attr:`~probelauf.adapters.AgentTurn.tool_calls`.
+        turn (AgentTurn): Provides :attr:`~probelauf.core.adapters.AgentTurn.tool_calls`.
         forbidden (list[str]): Tool names.
 
     Returns:
@@ -167,7 +167,7 @@ def check_max_steps(turn: AgentTurn, max_steps: int) -> Check:
     """Pass if the agent made at most ``max_steps`` tool calls.
 
     Args:
-        turn (AgentTurn): Provides :attr:`~probelauf.adapters.AgentTurn.steps`.
+        turn (AgentTurn): Provides :attr:`~probelauf.core.adapters.AgentTurn.steps`.
         max_steps (int): The budget.
 
     Returns:

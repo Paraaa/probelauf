@@ -1,12 +1,12 @@
 """The scenario drafter: turns one cut trace into a draft scenario.
 
-Most of a scenario follows mechanically from the trace (see :mod:`probelauf.scaffold`):
+Most of a scenario follows mechanically from the trace (see :mod:`probelauf.drafting.scaffold`):
 clock, history, the message under test and the fixtures the trace shows. The drafter model
 adds only what needs judgment, as a small :class:`DraftProposal`: the correct tool calls per
 policy, the facts the reply must state, records the trace doesn't show, and guards. Then
-code runs the calls (:func:`~probelauf.truth.compute_ground_truth`) and derives the expected
-state, ``tools_forbidden`` and ``max_steps``. Errors go back to the model until the draft is
-consistent or the retries are used.
+code runs the calls (:func:`~probelauf.drafting.truth.compute_ground_truth`) and derives the
+expected state, ``tools_forbidden`` and ``max_steps``. Errors go back to the model until the
+draft is consistent or the retries are used.
 
 A positively rated turn that changed state needs no model at all: its recorded calls are
 the reference solution. The model is asked only if that doesn't work.
@@ -24,14 +24,14 @@ import yaml
 from pydantic import Field, ValidationError
 
 from probelauf._model import Model
-from probelauf.adapters import DraftingEnvironment, EnvironmentDescription
-from probelauf.config import AgentConfig
-from probelauf.cut import Cut
+from probelauf.core.adapters import DraftingEnvironment, EnvironmentDescription
+from probelauf.core.scenario import Expected, Fact, Fixtures, Scenario, StatePredicate
+from probelauf.drafting.cut import Cut
+from probelauf.drafting.scaffold import Scaffold, ScaffoldError, build_scaffold
+from probelauf.drafting.trace import Feedback, Trace
+from probelauf.drafting.truth import GroundTruth, GroundTruthError, compute_ground_truth
 from probelauf.llm import ChatMessage
-from probelauf.scaffold import Scaffold, ScaffoldError, build_scaffold
-from probelauf.scenario import Expected, Fact, Fixtures, Scenario, StatePredicate
-from probelauf.trace import Feedback, Trace
-from probelauf.truth import GroundTruth, GroundTruthError, compute_ground_truth
+from probelauf.project.config import AgentConfig
 
 Archetype = Literal[
     "read_only",
@@ -158,7 +158,7 @@ class DraftResult:
         proposal (DraftProposal | None): The accepted proposal, with ``cut_turn`` set.
         scaffold (Scaffold | None): The scaffold of the accepted draft.
         truth (GroundTruth | None): Ground truth of the accepted draft, with the final
-            scenario in :attr:`~probelauf.truth.GroundTruth.scenario`.
+            scenario in :attr:`~probelauf.drafting.truth.GroundTruth.scenario`.
     """
 
     trace: Trace
@@ -191,7 +191,7 @@ def draft_scenario(
 
     Args:
         trace (Trace): The source trace.
-        cut (Cut): From :func:`~probelauf.cut.select_cut`.
+        cut (Cut): From :func:`~probelauf.drafting.cut.select_cut`.
         inputs (DraftInputs): Tools, tables, policy and rejection reasons.
         model (DraftModel): The drafter model.
         env (DraftingEnvironment): Set up; used to seed and run the reference calls.
