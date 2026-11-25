@@ -235,7 +235,7 @@ Left for a release, **moved to [TASKS.md](../TASKS.md) as U01 and U05** (the pub
 - **Optional dependencies as extras** where a feature isn't needed by everyone, for example `probelauf[ui]` for the web UI (14). `openai` stays a core dependency, since grading uses it for fact extraction.
 - **Release pipeline:** build wheel and sdist, check them with `twine check`, install the wheel into a clean environment and run the CLI, publish with PyPI trusted publishing.
 - **Supported versions:** test against every Python version from the minimum upwards.
-- **CI:** none yet; the checks run locally (`ruff`, `ty`, `pytest`).
+- **CI:** workflows in `.github/workflows/` (U05); they run once the repository has a GitHub remote.
 
 ## 16. Prior work and comparison
 
