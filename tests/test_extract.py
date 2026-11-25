@@ -279,11 +279,11 @@ def test_extractor_failure_is_a_harness_error(tmp_path: Path) -> None:
     agent = FakeAgent({scenario.user.opening_message: AgentTurn("INV-1043 is open.")}, env=env)
 
     run_id = run_scenarios(
-        project,
         env,
         agent,
         AgentConfig(name="c", data={}, sha256="x"),
         [scenario],
+        runs_dir=project.runs_dir,
         benchmark="draft",
         k=1,
         extractor=extractor,

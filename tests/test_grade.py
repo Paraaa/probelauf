@@ -294,11 +294,11 @@ def test_runner_uses_grade_by_default(tmp_path: Path) -> None:
     env = FakeEnvironment()
     agent = FakeAgent({EXAMPLE.user.opening_message: remind}, env=env)
     run_id = run_scenarios(
-        project,
         env,
         agent,
         AgentConfig(name="c", data={}, sha256="x"),
         [EXAMPLE],
+        runs_dir=project.runs_dir,
         benchmark="draft",
         k=1,
         extractor=FakeExtractor(),

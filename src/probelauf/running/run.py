@@ -16,10 +16,11 @@ import functools
 import time
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
+from pathlib import Path
 
 from probelauf.core.adapters import AgentTurn, AgentUnderTest, Environment, Snapshot
 from probelauf.core.scenario import Scenario, load_scenarios
-from probelauf.project.config import AgentConfig, Project, load_agent_config
+from probelauf.project.config import DEFAULT_MAX_STEPS, AgentConfig, Project, load_agent_config
 from probelauf.project.store import (
     DRAFT,
     Check,
@@ -126,13 +127,14 @@ def run(
         extractor = Extractor.from_env()
 
     return run_scenarios(
-        project,
         project.make_environment(),
         project.make_agent(config),
         config,
         scenarios,
+        runs_dir=project.runs_dir,
         benchmark=benchmark or DRAFT,
         k=k or project.k,
+        max_steps_default=project.max_steps_default,
         extractor=extractor,
         grade=grade,
         out=out,
@@ -140,14 +142,15 @@ def run(
 
 
 def run_scenarios(
-    project: Project,
     env: Environment,
     agent: AgentUnderTest,
     config: AgentConfig,
     scenarios: list[Scenario],
     *,
+    runs_dir: Path,
     benchmark: str,
     k: int,
+    max_steps_default: int = DEFAULT_MAX_STEPS,
     extractor: FactExtractor | None = None,
     grade: Grader | None = None,
     out: Output = print,
@@ -158,15 +161,18 @@ def run_scenarios(
     ``env.setup()`` has started, also on errors and Ctrl-C. Ctrl-C stops the run cleanly:
     results written so far stay, and ``run.json`` gets ``"interrupted": true``.
 
+    Needs no project: a script can run scenarios it built in code into any directory.
+
     Args:
-        project (Project): Provides :attr:`~probelauf.project.config.Project.runs_dir` and
-            :attr:`~probelauf.project.config.Project.max_steps_default`.
         env (Environment): The system under test.
         agent (AgentUnderTest): The agent, built from ``config``.
         config (AgentConfig): Recorded in ``run.json``.
         scenarios (list[Scenario]): What to run, in order.
+        runs_dir (Path): Where the run directory is created, e.g.
+            :attr:`~probelauf.project.config.Project.runs_dir`.
         benchmark (str): Benchmark name, or :data:`~probelauf.project.store.DRAFT`.
         k (int): Repeats per scenario.
+        max_steps_default (int): Step budget for scenarios that don't set ``max_steps``.
         extractor (FactExtractor | None): Fact extractor for ``answer_facts``. Its model is
             recorded in ``run.json``.
         grade (Grader | None): Grades each repeat. Defaults to
@@ -185,12 +191,12 @@ def run_scenarios(
     width = max(len(s.id) for s in scenarios)
     with (
         running_environment(env, out),
-        RunWriter(project, benchmark, config, env.version(), k, extractor_model) as writer,
+        RunWriter(runs_dir, benchmark, config, env.version(), k, extractor_model) as writer,
     ):
         out(f"run {writer.run_id}: {len(scenarios)} scenario(s) × {k}, config {config.name}")
         try:
             for scenario in scenarios:
-                max_steps = scenario.expected.max_steps or project.max_steps_default
+                max_steps = scenario.expected.max_steps or max_steps_default
                 for repeat in range(1, k + 1):
                     result, transcript = run_attempt(env, agent, scenario, repeat, max_steps, grade)
                     writer.write(result, transcript)

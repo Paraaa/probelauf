@@ -159,7 +159,7 @@ def test_run_written_with_run_writer_is_readable(project: Project) -> None:
     )
     snapshot = {"invoices": [{"id": "I", "status": "open"}]}
 
-    with RunWriter(project, "v1", CONFIG, environment_version="env-1", k=2) as writer:
+    with RunWriter(project.runs_dir, "v1", CONFIG, environment_version="env-1", k=2) as writer:
         writer.write(
             _result("s", 1),
             Transcript(
@@ -194,7 +194,7 @@ def test_run_written_with_run_writer_is_readable(project: Project) -> None:
 
 
 def test_ctrl_c_marks_the_run_interrupted_and_keeps_results(project: Project) -> None:
-    writer = RunWriter(project, DRAFT, CONFIG, environment_version="e", k=1)
+    writer = RunWriter(project.runs_dir, DRAFT, CONFIG, environment_version="e", k=1)
 
     def interrupted_run() -> None:
         with writer:
@@ -210,7 +210,7 @@ def test_ctrl_c_marks_the_run_interrupted_and_keeps_results(project: Project) ->
 
 
 def test_closed_writer_rejects_results(project: Project) -> None:
-    writer = RunWriter(project, DRAFT, CONFIG, environment_version="e", k=1)
+    writer = RunWriter(project.runs_dir, DRAFT, CONFIG, environment_version="e", k=1)
     first = writer.close()
     assert writer.close() == first
     with pytest.raises(StoreError, match="closed"):
@@ -220,7 +220,7 @@ def test_closed_writer_rejects_results(project: Project) -> None:
 def test_latest_run_picks_the_newest_complete_match(project: Project) -> None:
     def make(config: str, benchmark: str, *, close: bool = True, interrupted: bool = False) -> str:
         writer = RunWriter(
-            project,
+            project.runs_dir,
             benchmark,
             AgentConfig(name=config, data={}, sha256="x"),
             environment_version="e",
@@ -246,7 +246,7 @@ def test_latest_run_picks_the_newest_complete_match(project: Project) -> None:
 
 def test_list_runs_skips_unreadable_dirs(project: Project) -> None:
     (project.runs_dir / "junk").mkdir(parents=True)
-    RunWriter(project, DRAFT, CONFIG, environment_version="e", k=1).close()
+    RunWriter(project.runs_dir, DRAFT, CONFIG, environment_version="e", k=1).close()
     assert len(list_runs(project)) == 1
 
 

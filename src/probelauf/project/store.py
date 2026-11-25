@@ -354,17 +354,18 @@ class RunWriter:
 
     def __init__(
         self,
-        project: Project,
+        runs_dir: Path,
         benchmark: str,
         config: AgentConfig,
         environment_version: str,
         k: int,
         extractor_model: str | None = None,
     ) -> None:
-        """Create ``.probelauf/runs/<run-id>/`` and write ``run.json``.
+        """Create ``<runs_dir>/<run-id>/`` and write ``run.json``.
 
         Args:
-            project (Project): Provides :attr:`~probelauf.project.config.Project.runs_dir`.
+            runs_dir (Path): Parent of the run directory, usually
+                :attr:`~probelauf.project.config.Project.runs_dir`.
             benchmark (str): Benchmark name, or :data:`DRAFT`.
             config (AgentConfig): From :func:`~probelauf.project.config.load_agent_config`.
             environment_version (str): From :meth:`~probelauf.core.adapters.Environment.version`.
@@ -373,7 +374,7 @@ class RunWriter:
         """
         started_at = datetime.now(UTC)
         run_id = f"{started_at:%Y%m%d-%H%M%S}-{config.name}-{secrets.token_hex(2)}"
-        self.path = project.runs_dir / run_id
+        self.path = runs_dir / run_id
         (self.path / "transcripts").mkdir(parents=True)
         self.info = RunInfo(
             run_id=run_id,

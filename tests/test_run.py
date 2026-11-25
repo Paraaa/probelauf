@@ -54,13 +54,14 @@ def _run(
     lines: list[str] = []
     kwargs.setdefault("extractor", FakeExtractor())
     run_id = run_scenarios(
-        project,
         env,
         agent,
         CONFIG,
         scenarios or [SCENARIO],
+        runs_dir=project.runs_dir,
         benchmark="draft",
         k=k,
+        max_steps_default=project.max_steps_default,
         out=lines.append,
         **kwargs,
     )
@@ -323,3 +324,24 @@ def test_running_environment_raises_run_error_when_setup_fails() -> None:
     ):
         pytest.fail("the block must not run")
     assert env.calls == ["setup", "teardown"]
+
+
+def test_run_scenarios_needs_no_project(tmp_path: Path) -> None:
+    env = FakeEnvironment()
+    runs_dir = tmp_path / "runs"
+
+    run_id = run_scenarios(
+        env,
+        FakeAgent(env=env),
+        CONFIG,
+        [SCENARIO],
+        runs_dir=runs_dir,
+        benchmark="draft",
+        k=2,
+        extractor=FakeExtractor(),
+        out=lambda _: None,
+    )
+
+    assert not (tmp_path / ".probelauf").exists()
+    assert (runs_dir / run_id / "run.json").is_file()
+    assert len(list((runs_dir / run_id / "transcripts").iterdir())) == 2

@@ -34,6 +34,9 @@ PROJECT_DIR = ".probelauf"
 PROJECT_FILE = "probelauf.toml"
 """Project file inside :data:`PROJECT_DIR`."""
 
+DEFAULT_MAX_STEPS = 10
+"""Step budget for scenarios that don't set ``max_steps``, unless ``probelauf.toml`` changes it."""
+
 _CONFIG_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
@@ -49,7 +52,7 @@ class _Adapters(Model):
 
 class _Run(Model):
     k: int = Field(default=3, ge=1)
-    max_steps_default: int = Field(default=10, ge=1)
+    max_steps_default: int = Field(default=DEFAULT_MAX_STEPS, ge=1)
     scenarios_dir: str = "scenarios"
     configs_dir: str = "configs"
 
