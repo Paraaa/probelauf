@@ -21,6 +21,7 @@ clock: "2026-03-12T10:00:00Z"            # "now" is frozen, so "last week" is al
 
 user:
   opening_message: Which of Jane Doe's orders from last week haven't shipped yet?
+  goal: Know which orders are still waiting   # for people reading the scenario
 
 fixtures:                                # the database before the agent starts
   customers:

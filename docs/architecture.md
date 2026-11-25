@@ -43,6 +43,10 @@ cli ──► config (project, adapters) ──► run ──► adapters (your 
                                         └──► store (results, transcripts)
 
 cli ──► store (load runs) ──► compare ──► report
+
+cli ──► pipeline ──► trace ──► cut ──► scaffold ──► draft (llm) ──► truth ──► review (drafts/)
+           │                                                          │
+           └──► run (validation against the policy config)            └──► adapters (call_tool)
 ```
 
 ## What is deterministic and what isn't

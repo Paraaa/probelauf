@@ -31,9 +31,9 @@ class AgentTurn:
     reply: str                    # the final text reply
     tool_calls: list[ToolCall]    # every tool call, in order
 
-class ToolCall(BaseModel):         # frozen; build it with keyword arguments
+class ToolCall(Model):             # pydantic, frozen; build it with keyword arguments
     name: str                     # tool name
-    args: dict[str, Any] = {}     # arguments the agent sent
+    args: ToolArgs = {}           # arguments the agent sent (a dict)
     result: Any = None            # JSON-serializable result
     error: str | None = None      # error message, if the call failed
 ```

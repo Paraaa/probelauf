@@ -20,6 +20,7 @@ clock: "2026-03-12T10:00:00Z"
 
 user:
   opening_message: Which of Jane Doe's orders from last week haven't shipped yet?
+  goal: Know which orders are still waiting
 
 fixtures:
   customers:

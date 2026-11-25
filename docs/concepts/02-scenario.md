@@ -35,7 +35,7 @@ clock: "2026-03-12T10:00:00Z"            # the frozen "now" for this scenario
 
 user:
   opening_message: Which of Jane Doe's orders from last week haven't shipped yet?
-  goal: Know which orders are still waiting   # for humans reading the scenario
+  goal: Know which orders are still waiting   # required; for people reading the scenario
 
 fixtures:                                # the start state, table by table
   customers:
@@ -60,7 +60,7 @@ expected:                                # what must be true afterwards
 | `clock` | The frozen current time, with timezone. The system under test must use it instead of the real clock. |
 | `user.history` | Optional. The conversation before the message under test, see [Multi-turn conversations](#multi-turn-conversations). |
 | `user.opening_message` | The message under test: what the agent receives and answers. |
-| `user.goal` | What the user actually wants. Only for people reading the scenario; Probelauf doesn't use it. |
+| `user.goal` | Required. One sentence on what the user actually wants. It's for people reading the scenario; grading doesn't use it. |
 | `fixtures` | Table name → rows. The environment loads exactly these records before the agent starts. Which tables and columns exist is up to your system. |
 | `expected` | The checks. A scenario needs at least one of `answer_facts`, `state_unchanged` or `end_state`. |
 | `origin` | Optional provenance of a drafted scenario: `source_traces`, `cut_turn`, `reference_calls`. Ignored by grading, but part of the content hash. |

@@ -15,14 +15,14 @@ What you need to build to test your own agent with Probelauf, step by step. For 
 
 ## 1. Make your system controllable
 
-This is usually the real work, and it pays off beyond Probelauf. Your local stack needs:
+This is usually the real work, and it pays off beyond Probelauf. Your local stack needs four things:
 
-| Need | Typical implementation |
-|---|---|
-| Reset + seed | Delete all rows and insert fixtures, or restore a database snapshot and run a seeder. One seeder per entity type. |
-| Frozen clock | Every "now" in the system goes through one function that reads an injected value (a config entry, an env var, a table), or `libfaketime` in a container. |
-| Captured side effects | Email, payments and third-party APIs write to an outbox (a table, a file) instead of executing. |
-| Reset visible to the running server | Don't cache state across requests, or provide a way to invalidate it. |
+- **Reset and seed:** empty the data store and load a scenario's fixtures.
+- **A frozen clock:** every "now" in the system can be set from outside.
+- **Captured side effects:** emails, payments and third-party calls land in an outbox instead of going out.
+- **Resets the running server sees:** no state cached across requests.
+
+[Environment](03-environment.md#typical-implementations) explains why each one matters and how it's usually built.
 
 ## 2. The environment adapter
 
@@ -68,16 +68,20 @@ See [Environment](03-environment.md).
 ## 3. The agent adapter
 
 ```python
+from typing import Any
+
 from probelauf import AgentTurn, HistoryMessage, McpServer, ToolCall
 
 
 class MyAgent:
-    def __init__(self, config: dict) -> None:
+    def __init__(self, config: dict[str, Any]) -> None:
         self.config = config
 
     def send(self, message: str, mcp_servers: list[McpServer], max_steps: int,
              history: list[HistoryMessage]) -> AgentTurn:
-        earlier = [{"role": m.role, "content": m.content} for m in history]
+        # Convert the history, including each message's tool_calls, to your agent's own
+        # message format. See the invoicing example for the OpenAI chat format.
+        earlier = my_agent.to_messages(history)
         reply, steps = my_agent.answer(message, history=earlier, server_url=mcp_servers[0].url,
                                        max_tool_calls=max_steps, **self.config)
         return AgentTurn(
@@ -88,11 +92,18 @@ class MyAgent:
         )
 
 
-def make_agent(config: dict) -> MyAgent:
+def make_agent(config: dict[str, Any]) -> MyAgent:
     return MyAgent(config)
 ```
 
-Your agent needs to accept the server URL and earlier messages from outside, enforce a tool call limit, start from a fresh context on every call, and report its tool calls. See [Agent](04-agent.md).
+`my_agent` stands for your own agent code. It needs to:
+
+- take the server URL and the earlier messages from the caller,
+- stop after `max_steps` tool calls,
+- start from a fresh context on every call, and
+- report every tool call it made.
+
+See [Agent](04-agent.md).
 
 ## 4. Create `.probelauf/`
 

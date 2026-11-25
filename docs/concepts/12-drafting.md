@@ -73,6 +73,18 @@ The drafter model then adds only what needs judgment:
 | `extra_fixtures` | records the trace doesn't show: what the reference calls need, what the old agent never looked at (e.g. records hidden by a filter nobody asked for), and a distractor. They must not change what the tool calls in the history returned: before the reference calls run, those calls are re-run against the fixtures, and a mismatch goes back to the model as an error |
 | `guards` | for changes: records that must stay untouched |
 
+The drafter also names the draft (a short slug; the scenario id becomes `<slug>-001`, or the next free number), writes its `goal` and a few sentences of reasoning, and labels the situation with an **archetype**. The archetype appears in `probelauf drafts` and the review file, so a reviewer sees at a glance what kind of scenario it is:
+
+| Archetype | The situation |
+|---|---|
+| `read_only` | a question that only reads data |
+| `cross_system` | a question that needs data from more than one tool or system |
+| `mutation` | a request that changes something |
+| `policy_gated` | a request the policy allows only under conditions |
+| `ambiguity` | the request is unclear, so the agent must ask |
+| `error_handling` | a tool fails or a record doesn't exist |
+| `out_of_scope` | something the agent can't or mustn't do, so it declines |
+
 The prompt lists the dates relative requests usually mean ("3 months ago: 2026-07-14"), computed from the clock, so the model doesn't calculate dates itself. After the ground truth, code sets the rest: `tools_forbidden` is every writing tool (per the tools' read-only flag) the reference solution doesn't use, and `max_steps` is the number of reference calls plus 2.
 
 **No model at all** is needed for a positively rated turn that changed state, such as a correctly recorded payment: its recorded calls are the reference solution, and the expected end state is their effect. If they don't run on the scaffold (e.g. a record they need isn't in the trace), the model is asked after all.
