@@ -218,7 +218,7 @@ The files in `.probelauf/` stay the source of truth: the UI reads them and write
 
 Probelauf should be a correct, typed Python package by the standards, so it is safe to depend on.
 
-**Done on 2026-11-15** (see [decisions.md](decisions.md#architecture)): `py.typed`; pyright in strict mode over `src`, `examples` and `tests`; ruff with `ANN`, `D` (Google), `RUF`, `SIM`, `C4`, `PERF` and `PT`; one shared pydantic base (`probelauf._model.Model`, frozen, `extra="forbid"`); one `ToolCall` model instead of four shapes; models instead of dicts for rejections, chat messages and review front matter; aliases (`Row`, `Fixtures`, `ToolArgs`) and `pydantic.JsonValue` instead of bare `Any`.
+**Done on 2026-11-15** (see [decisions.md](decisions.md#architecture)): `py.typed`; pyright in strict mode over `src`, `examples` and `tests` (replaced by ty on 2026-11-25); ruff with `ANN`, `D` (Google), `RUF`, `SIM`, `C4`, `PERF` and `PT`; one shared pydantic base (`probelauf._model.Model`, frozen, `extra="forbid"`); one `ToolCall` model instead of four shapes; models instead of dicts for rejections, chat messages and review front matter; aliases (`Row`, `Fixtures`, `ToolArgs`) and `pydantic.JsonValue` instead of bare `Any`.
 
 Left for a release:
 
@@ -227,7 +227,7 @@ Left for a release:
 - **Optional dependencies as extras** where a feature isn't needed by everyone, for example `probelauf[ui]` for the web UI (14). `openai` stays a core dependency, since grading uses it for fact extraction.
 - **Release pipeline:** build wheel and sdist, check them with `twine check`, install the wheel into a clean environment and run the CLI, publish with PyPI trusted publishing.
 - **Supported versions:** test against every Python version from the minimum upwards.
-- **CI:** none yet; the checks run locally (`ruff`, `pyright`, `pytest`).
+- **CI:** none yet; the checks run locally (`ruff`, `ty`, `pytest`).
 
 ## 16. Prior work and comparison
 
