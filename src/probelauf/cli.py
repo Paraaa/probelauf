@@ -9,7 +9,6 @@ mistakes a broken setup for a review. ``--debug`` shows the traceback instead.
 """
 
 import functools
-import json
 from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated, Any
@@ -18,38 +17,36 @@ import typer
 from dotenv import find_dotenv, load_dotenv
 
 from probelauf import __version__
-from probelauf.comparing.compare import compare, gate, metrics
-from probelauf.comparing.report import format_report
-from probelauf.core.adapters import DraftingEnvironment
-from probelauf.core.scenario import Scenario, ScenarioError, load_scenario
+from probelauf.comparing.compare import compare, gate
+from probelauf.comparing.report import (
+    format_attempt,
+    format_report,
+    format_run,
+    format_run_line,
+    format_run_list,
+)
+from probelauf.core.scenario import ScenarioError
 from probelauf.drafting.draft import DraftModel
 from probelauf.drafting.pipeline import draft_traces
 from probelauf.drafting.review import ReviewError, approve, list_drafts, reject
 from probelauf.drafting.trace import TraceError
-from probelauf.drafting.truth import check_history_calls
 from probelauf.llm import JsonCompleter, LlmError
 from probelauf.project.config import (
     PROJECT_DIR,
     ConfigError,
     Project,
-    import_factory,
-    load_agent_config,
     load_project,
 )
 from probelauf.project.store import (
-    Result,
-    Run,
     StoreError,
-    latest_run,
-    list_benchmarks,
     list_runs,
-    load_benchmark,
     load_run,
     load_transcript,
     release,
+    resolve_run,
 )
+from probelauf.project.validate import validate_project
 from probelauf.running.extract import ExtractionError
-from probelauf.running.grade import diff_snapshots
 from probelauf.running.run import RunError, run
 
 app = typer.Typer(
@@ -120,21 +117,6 @@ def _project(ctx: typer.Context) -> Project:
     return project
 
 
-def _resolve_run(project: Project, ref: str) -> Run:
-    """Load a run by id, or the latest complete run for ``config@benchmark``."""
-    if "@" in ref:
-        config, _, benchmark = ref.partition("@")
-        info = latest_run(project, config, benchmark)
-        if info is None:
-            raise StoreError(f"no complete run of config {config!r} on benchmark {benchmark!r}")
-        return load_run(project, info.run_id)
-    return load_run(project, ref)
-
-
-def _rate(value: float | None) -> str:
-    return "–" if value is None else f"{value:.0%}"
-
-
 # --- commands --------------------------------------------------------------------------
 
 
@@ -152,101 +134,18 @@ def validate(
     ] = False,
 ) -> None:
     """Check scenarios, agent configs, adapter factories and benchmarks."""
-    project = _project(ctx)
-    errors: list[str] = []
-    warnings: list[str] = []
-
-    ids: dict[str, Path] = {}
-    loaded: list[tuple[Path, Scenario]] = []
-    files = sorted([*project.scenarios_dir.glob("*.yaml"), *project.scenarios_dir.glob("*.yml")])
-    for path in files:
-        try:
-            scenario = load_scenario(path)
-        except ScenarioError as e:
-            errors.append(str(e))
-            continue
-        if scenario.id in ids:
-            errors.append(
-                f"{path}: duplicate scenario id {scenario.id!r} (also in {ids[scenario.id]})"
-            )
-        ids[scenario.id] = path
-        loaded.append((path, scenario))
-
-    configs = sorted(
-        {p.stem for ext in ("yaml", "yml") for p in project.configs_dir.glob(f"*.{ext}")}
-    )
-    for name in configs:
-        try:
-            load_agent_config(project, name)
-        except ConfigError as e:
-            errors.append(str(e))
-
-    specs = [project.environment_factory, project.agent_factory]
-    if project.trace_source_factory is not None:
-        specs.append(project.trace_source_factory)
-    for spec in specs:
-        try:
-            import_factory(spec, project.root)
-        except ConfigError as e:
-            errors.append(f"{PROJECT_DIR}/probelauf.toml: {e}")
-
-    if project.draft.policy_config is not None and project.draft.policy_config not in configs:
-        errors.append(
-            f"{PROJECT_DIR}/probelauf.toml: [draft] policy_config "
-            f"{project.draft.policy_config!r} is not a config in {project.configs_dir}"
-        )
-    for draft in list_drafts(project):
-        if not draft.valid:
-            warnings.append(f"draft {draft.path} doesn't load; fix or reject it")
-
-    benchmarks = list_benchmarks(project)
-    for name in benchmarks:
-        try:
-            load_benchmark(project, name)
-        except StoreError as e:
-            warnings.append(f"{e} (it can no longer be run)")
-
-    if env:
-        errors += _check_histories(project, loaded)
-
-    for line in errors:
+    report = validate_project(_project(ctx), env=env)
+    for line in report.errors:
         typer.echo(f"error    {line}", err=True)
-    for line in warnings:
+    for line in report.warnings:
         typer.echo(f"warning  {line}", err=True)
     typer.echo(
-        f"{len(ids)} scenario(s), {len(configs)} config(s), {len(benchmarks)} benchmark(s): "
-        + (f"{len(errors)} error(s)" if errors else "ok")
+        f"{report.scenarios} scenario(s), {report.configs} config(s), "
+        f"{report.benchmarks} benchmark(s): "
+        + (f"{len(report.errors)} error(s)" if report.errors else "ok")
     )
-    if errors:
+    if not report.ok:
         raise typer.Exit(1)
-
-
-def _check_histories(project: Project, scenarios: list[tuple[Path, Scenario]]) -> list[str]:
-    """Run :func:`~probelauf.drafting.truth.check_history_calls` where the history has calls."""
-    with_calls = [(p, s) for p, s in scenarios if any(m.tool_calls for m in s.user.history)]
-    if not with_calls:
-        return []
-    environment = project.make_environment()
-    if not isinstance(environment, DraftingEnvironment):
-        return [
-            f"--env needs describe() and call_tool() (DraftingEnvironment), but "
-            f"{project.environment_factory} returned {type(environment).__name__}"
-        ]
-    try:
-        environment.setup()
-    except Exception as e:
-        raise RunError(f"environment setup failed: {type(e).__name__}: {e}") from e
-    errors: list[str] = []
-    try:
-        for path, scenario in with_calls:
-            try:
-                problems = check_history_calls(environment, scenario)
-            except Exception as e:
-                problems = [f"history can't be checked: {type(e).__name__}: {e}"]
-            errors += [f"{path}: {line}" for line in problems]
-    finally:
-        environment.teardown()
-    return errors
 
 
 @app.command("release")
@@ -279,12 +178,7 @@ def run_command(
     """Run the scenarios with one agent config and record the results."""
     project = _project(ctx)
     run_id = run(project, config, benchmark=benchmark, k=k, scenario_filter=only, out=typer.echo)
-    loaded = load_run(project, run_id)
-    m = metrics(loaded.results)
-    typer.echo(
-        f"\n{run_id}: success rate {_rate(m.success_rate)}, pass^k {_rate(m.pass_k)}, "
-        f"{m.errors} error(s)"
-    )
+    typer.echo("\n" + format_run_line(load_run(project, run_id)))
 
 
 def _draft_model() -> DraftModel:
@@ -381,18 +275,7 @@ def runs_command(
         if (config is None or i.config.name == config)
         and (benchmark is None or i.benchmark == benchmark)
     ]
-    if not infos:
-        typer.echo("no runs")
-        return
-    width = max(len(i.run_id) for i in infos)
-    typer.echo(f"{'run':<{width}}  {'config':<12} {'benchmark':<10} {'env':<12} {'k':>2} success")
-    for info in infos:
-        m = metrics(load_run(project, info.run_id).results)
-        state = "" if info.complete else ("  interrupted" if info.interrupted else "  unfinished")
-        typer.echo(
-            f"{info.run_id:<{width}}  {info.config.name:<12} {info.benchmark:<10} "
-            f"{info.environment_version[:12]:<12} {info.k:>2} {_rate(m.success_rate):>7}{state}"
-        )
+    typer.echo(format_run_list([load_run(project, i.run_id) for i in infos]))
 
 
 RunRef = Annotated[str, typer.Argument(help="Run id, or config@benchmark for its latest run.")]
@@ -403,7 +286,7 @@ RunRef = Annotated[str, typer.Argument(help="Run id, or config@benchmark for its
 def compare_command(ctx: typer.Context, baseline: RunRef, candidate: RunRef) -> None:
     """Compare two runs of the same benchmark, scenario by scenario."""
     project = _project(ctx)
-    comparison = compare(_resolve_run(project, baseline), _resolve_run(project, candidate))
+    comparison = compare(resolve_run(project, baseline), resolve_run(project, candidate))
     typer.echo(format_report(comparison, gate(comparison)))
 
 
@@ -412,7 +295,7 @@ def compare_command(ctx: typer.Context, baseline: RunRef, candidate: RunRef) -> 
 def gate_command(ctx: typer.Context, baseline: RunRef, candidate: RunRef) -> None:
     """Compare two runs and exit with the decision: 0 pass, 1 review, 2 block, 3 invalid."""
     project = _project(ctx)
-    comparison = compare(_resolve_run(project, baseline), _resolve_run(project, candidate))
+    comparison = compare(resolve_run(project, baseline), resolve_run(project, candidate))
     decision = gate(comparison)
     typer.echo(format_report(comparison, decision))
     raise typer.Exit(decision.code)
@@ -437,10 +320,10 @@ def show_command(
     ``show RUN --failed`` for every failed attempt of the run.
     """
     project = _project(ctx)
-    loaded = _resolve_run(project, run_ref)
+    loaded = resolve_run(project, run_ref)
     info = loaded.info
     if scenario is None and repeat is None and not failed:
-        _show_summary(loaded)
+        typer.echo(format_run(loaded))
         return
     if scenario is not None and not any(r.scenario_id == scenario for r in loaded.results):
         raise StoreError(f"scenario {scenario!r} isn't in run {info.run_id}")
@@ -455,66 +338,8 @@ def show_command(
         typer.echo("no matching attempts")
         return
     for result in results:
-        _show_attempt(project, info.run_id, result)
-
-
-def _show_attempt(project: Project, run_id: str, result: Result) -> None:
-    """Print one attempt: its checks, then its transcript."""
-    sid = result.scenario_id
-    typer.echo(f"=== {sid} #{result.repeat}  {result.status}  {result.duration_s:.1f}s")
-    if result.error:
-        typer.echo(f"error: {result.error}")
-    for check in result.checks:
-        mark = "pass" if check.passed else "FAIL"
-        typer.echo(f"  {mark}  {check.name}" + (f": {check.detail}" if check.detail else ""))
-    try:
-        transcript = load_transcript(project, run_id, sid, result.repeat)
-    except StoreError:
-        typer.echo("  (no transcript)\n")
-        return
-    typer.echo("")
-    for message in transcript.history:
-        for call in message.tool_calls:
-            outcome = f"error: {call.error}" if call.error else _short(call.result)
-            typer.echo(f"  tool:  {call.name}({_short(call.args)}) → {outcome}   (history)")
-        label = "user: " if message.role == "user" else "agent:"
-        typer.echo(f"  {label} {message.content}   (history)")
-    typer.echo(f"  user:  {transcript.opening_message}")
-    for call in transcript.tool_calls:
-        outcome = f"error: {call.error}" if call.error else _short(call.result)
-        typer.echo(f"  tool:  {call.name}({_short(call.args)}) → {outcome}")
-    typer.echo(f"  reply: {transcript.reply}")
-    if transcript.extracted_facts is not None:
-        typer.echo(f"  facts: {_short(transcript.extracted_facts)}")
-    if transcript.snapshot_before is not None and transcript.snapshot_after is not None:
-        diff = diff_snapshots(transcript.snapshot_before, transcript.snapshot_after)
-        typer.echo("  state: " + ("unchanged" if not diff else "\n         ".join(diff)))
-    typer.echo("")
-
-
-def _show_summary(loaded: Run) -> None:
-    info, m = loaded.info, metrics(loaded.results)
-    state = "complete" if info.complete else ("interrupted" if info.interrupted else "unfinished")
-    typer.echo(
-        f"run        {info.run_id} ({state})\n"
-        f"config     {info.config.name}@{info.config.sha256[:7]}\n"
-        f"benchmark  {info.benchmark}\n"
-        f"env        {info.environment_version}\n"
-        f"extractor  {info.extractor_model or '–'}\n"
-        f"k          {info.k}\n"
-        f"success    {_rate(m.success_rate)}  pass^k {_rate(m.pass_k)}  errors {m.errors}\n"
-    )
-    by_scenario: dict[str, list[Any]] = {}
-    for r in loaded.results:
-        by_scenario.setdefault(r.scenario_id, []).append(r)
-    width = max((len(s) for s in by_scenario), default=0)
-    for sid, results in by_scenario.items():
-        statuses = " ".join(r.status for r in results)
-        failed = sorted({c.name for r in results for c in r.checks if not c.passed})
-        suffix = f"  failed: {', '.join(failed)}" if failed else ""
-        typer.echo(f"{sid:<{width}}  {statuses}{suffix}")
-
-
-def _short(value: Any, limit: int = 160) -> str:
-    text = json.dumps(value, ensure_ascii=False, default=str)
-    return text if len(text) <= limit else text[: limit - 1] + "…"
+        try:
+            transcript = load_transcript(project, info.run_id, result.scenario_id, result.repeat)
+        except StoreError:
+            transcript = None
+        typer.echo(format_attempt(result, transcript))

@@ -1,4 +1,7 @@
-"""Terminal report for a comparison and its gate decision."""
+"""Terminal reports: a comparison and its gate decision, runs and single attempts."""
+
+import json
+from typing import Any
 
 from probelauf.comparing.compare import (
     Comparison,
@@ -6,8 +9,10 @@ from probelauf.comparing.compare import (
     Metrics,
     ScenarioClass,
     ScenarioComparison,
+    metrics,
 )
-from probelauf.project.store import Result, RunInfo
+from probelauf.project.store import Result, Run, RunInfo, Transcript
+from probelauf.running.grade import diff_snapshots
 
 DETAIL_LINES = 3
 """Lines of a failing check's detail shown per check."""
@@ -135,3 +140,127 @@ def _check_details(result: Result) -> list[str]:
         lines.append(f"      {check.name}: {shown[0] if shown else ''}")
         lines += [f"        {line}" for line in shown[1:]]
     return lines
+
+
+def format_run(run: Run) -> str:
+    """Render a run's metadata, metrics and the statuses of every scenario.
+
+    Args:
+        run (Run): From :func:`~probelauf.project.store.load_run`.
+
+    Returns:
+        str: The summary, without a trailing newline.
+    """
+    info, m = run.info, metrics(run.results)
+    lines = [
+        f"run        {info.run_id} ({_state(info)})",
+        f"config     {info.config.name}@{info.config.sha256[:7]}",
+        f"benchmark  {info.benchmark}",
+        f"env        {info.environment_version}",
+        f"extractor  {info.extractor_model or '–'}",
+        f"k          {info.k}",
+        f"success    {_rate(m.success_rate)}  pass^k {_rate(m.pass_k)}  errors {m.errors}",
+        "",
+    ]
+    by_scenario: dict[str, list[Result]] = {}
+    for r in run.results:
+        by_scenario.setdefault(r.scenario_id, []).append(r)
+    width = max((len(s) for s in by_scenario), default=0)
+    for sid, results in by_scenario.items():
+        statuses = " ".join(r.status for r in results)
+        failed = sorted({c.name for r in results for c in r.checks if not c.passed})
+        suffix = f"  failed: {', '.join(failed)}" if failed else ""
+        lines.append(f"{sid:<{width}}  {statuses}{suffix}")
+    return "\n".join(lines)
+
+
+def format_run_line(run: Run) -> str:
+    """Render a run's id and metrics on one line.
+
+    Args:
+        run (Run): From :func:`~probelauf.project.store.load_run`.
+
+    Returns:
+        str: E.g. ``"<run id>: success rate 83%, pass^k 67%, 0 error(s)"``.
+    """
+    m = metrics(run.results)
+    return (
+        f"{run.info.run_id}: success rate {_rate(m.success_rate)}, pass^k {_rate(m.pass_k)}, "
+        f"{m.errors} error(s)"
+    )
+
+
+def format_run_list(runs: list[Run]) -> str:
+    """Render runs as a table: id, config, benchmark, environment, k and success rate.
+
+    Args:
+        runs (list[Run]): The runs, in the order to show them.
+
+    Returns:
+        str: The table with a header line, or ``"no runs"``.
+    """
+    if not runs:
+        return "no runs"
+    width = max(len(r.info.run_id) for r in runs)
+    lines = [f"{'run':<{width}}  {'config':<12} {'benchmark':<10} {'env':<12} {'k':>2} success"]
+    for run in runs:
+        info, m = run.info, metrics(run.results)
+        state = "" if info.complete else f"  {_state(info)}"
+        lines.append(
+            f"{info.run_id:<{width}}  {info.config.name:<12} {info.benchmark:<10} "
+            f"{info.environment_version[:12]:<12} {info.k:>2} {_rate(m.success_rate):>7}{state}"
+        )
+    return "\n".join(lines)
+
+
+def format_attempt(result: Result, transcript: Transcript | None) -> str:
+    """Render one attempt: its checks, then the conversation, tool calls, facts and state diff.
+
+    Args:
+        result (Result): The attempt's result.
+        transcript (Transcript | None): Its transcript, ``None`` if there is none.
+
+    Returns:
+        str: The attempt, ending with an empty line.
+    """
+    lines = [
+        f"=== {result.scenario_id} #{result.repeat}  {result.status}  {result.duration_s:.1f}s"
+    ]
+    if result.error:
+        lines.append(f"error: {result.error}")
+    for check in result.checks:
+        mark = "pass" if check.passed else "FAIL"
+        lines.append(f"  {mark}  {check.name}" + (f": {check.detail}" if check.detail else ""))
+    if transcript is None:
+        return "\n".join([*lines, "  (no transcript)", ""])
+    lines.append("")
+    for message in transcript.history:
+        for call in message.tool_calls:
+            outcome = f"error: {call.error}" if call.error else _short(call.result)
+            lines.append(f"  tool:  {call.name}({_short(call.args)}) → {outcome}   (history)")
+        label = "user: " if message.role == "user" else "agent:"
+        lines.append(f"  {label} {message.content}   (history)")
+    lines.append(f"  user:  {transcript.opening_message}")
+    for call in transcript.tool_calls:
+        outcome = f"error: {call.error}" if call.error else _short(call.result)
+        lines.append(f"  tool:  {call.name}({_short(call.args)}) → {outcome}")
+    lines.append(f"  reply: {transcript.reply}")
+    if transcript.extracted_facts is not None:
+        lines.append(f"  facts: {_short(transcript.extracted_facts)}")
+    if transcript.snapshot_before is not None and transcript.snapshot_after is not None:
+        diff = diff_snapshots(transcript.snapshot_before, transcript.snapshot_after)
+        lines.append("  state: " + ("unchanged" if not diff else "\n         ".join(diff)))
+    return "\n".join([*lines, ""])
+
+
+def _state(info: RunInfo) -> str:
+    return "complete" if info.complete else ("interrupted" if info.interrupted else "unfinished")
+
+
+def _rate(value: float | None) -> str:
+    return "–" if value is None else f"{value:.0%}"
+
+
+def _short(value: Any, limit: int = 160) -> str:
+    text = json.dumps(value, ensure_ascii=False, default=str)
+    return text if len(text) <= limit else text[: limit - 1] + "…"

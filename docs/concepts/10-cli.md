@@ -135,4 +135,4 @@ uv run probelauf gate baseline@v1 candidate@v1   # the job fails on 1, 2 or 3
 
 ## In the code
 
-[`cli.py`](../../src/probelauf/cli.py), built with Typer. Every command is a thin wrapper around the Python API: `run()`, `release()`, `load_run()`, `compare()`, `gate()` and `format_report()` can be used directly from Python.
+[`cli.py`](../../src/probelauf/cli.py), built with Typer. Every command is a thin wrapper around the Python API, so all of it can be used directly from Python: `validate_project()`, `run()`, `release()`, `resolve_run()` (a run id or `config@benchmark`), `compare()`, `gate()`, and for the output `format_report()`, `format_run()`, `format_run_list()` and `format_attempt()`.

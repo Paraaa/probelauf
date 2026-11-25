@@ -12,7 +12,13 @@ from probelauf.comparing.compare import (
     compare,
     gate,
 )
-from probelauf.comparing.report import format_report
+from probelauf.comparing.report import (
+    format_attempt,
+    format_report,
+    format_run,
+    format_run_line,
+    format_run_list,
+)
 from probelauf.core.adapters import (
     AgentTurn,
     AgentUnderTest,
@@ -117,7 +123,9 @@ from probelauf.project.store import (
     load_run,
     load_transcript,
     release,
+    resolve_run,
 )
+from probelauf.project.validate import ProjectValidation, validate_project
 from probelauf.running.extract import ExtractionError, Extractor, FactExtractor
 from probelauf.running.grade import diff_snapshots, grade
 from probelauf.running.run import Grader, Output, RunError, run, run_attempt, run_scenarios
@@ -168,6 +176,7 @@ __all__ = [
     "Outcome",
     "Output",
     "Project",
+    "ProjectValidation",
     "Rating",
     "ReferenceCall",
     "Rejection",
@@ -214,7 +223,11 @@ __all__ = [
     "draft_scenario",
     "draft_traces",
     "dump_scenario",
+    "format_attempt",
     "format_report",
+    "format_run",
+    "format_run_line",
+    "format_run_list",
     "gate",
     "grade",
     "latest_run",
@@ -237,11 +250,13 @@ __all__ = [
     "reject",
     "release",
     "render_trace",
+    "resolve_run",
     "run",
     "run_attempt",
     "run_scenarios",
     "select_cut",
     "state_predicates",
     "validate_draft",
+    "validate_project",
     "write_draft",
 ]

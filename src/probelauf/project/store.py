@@ -533,6 +533,29 @@ def list_runs(project: Project) -> list[RunInfo]:
     return sorted(infos, key=lambda i: (i.started_at, i.run_id))
 
 
+def resolve_run(project: Project, ref: str) -> Run:
+    """Load a run by id, or the latest complete run for ``config@benchmark``.
+
+    Args:
+        project (Project): Provides :attr:`~probelauf.project.config.Project.runs_dir`.
+        ref (str): A run id, or ``<config>@<benchmark>`` for that pair's newest complete run,
+            see :func:`latest_run`.
+
+    Returns:
+        Run: The loaded :class:`Run`.
+
+    Raises:
+        StoreError: The run doesn't exist, or there's no complete run for the pair.
+    """
+    if "@" in ref:
+        config, _, benchmark = ref.partition("@")
+        info = latest_run(project, config, benchmark)
+        if info is None:
+            raise StoreError(f"no complete run of config {config!r} on benchmark {benchmark!r}")
+        return load_run(project, info.run_id)
+    return load_run(project, ref)
+
+
 def latest_run(project: Project, config: str, benchmark: str) -> RunInfo | None:
     """Return the newest complete run of a config on a benchmark.
 
