@@ -20,13 +20,13 @@ Global options go before the command: `probelauf --debug run -c baseline`.
 | `release NAME` | Freezes the current scenarios as benchmark `NAME`, recording the environment version. |
 | `run -c CONFIG [-b BENCHMARK] [-k N] [--only GLOB]` | Runs the scenarios and prints one line per attempt, then a summary. Without `-b` it's a draft run. |
 | `runs [-c CONFIG] [-b BENCHMARK]` | Lists runs, oldest first: id, config, benchmark, environment, k, success rate. |
-| `show RUN [SCENARIO] [--repeat N] [--failed]` | A run's summary, or attempts in detail: checks, conversation history, tool calls, reply, extracted facts, state diff. `--repeat` picks one repeat, `--failed` only attempts that didn't pass. Both work without a scenario: `show RUN --failed` shows every failed attempt of the run. |
-| `compare BASELINE CANDIDATE` | The comparison report. |
+| `show RUN [SCENARIO] [--repeat N] [--failed] [--format text\|json]` | A run's summary, or attempts in detail: checks, conversation history, tool calls, reply, extracted facts, state diff. `--repeat` picks one repeat, `--failed` only attempts that didn't pass. Both work without a scenario: `show RUN --failed` shows every failed attempt of the run. `--format json` prints the run's metadata and results, or a list of `{result, transcript}`. |
+| `compare BASELINE CANDIDATE [--format text\|md\|json]` | The comparison report. `md` is meant for a pull request comment, `json` for other tools (see [the JSON report](08-comparing-runs.md#the-json-report)). |
 | `draft [--only GLOB] [--limit N]` | Drafts scenarios from new traces into `drafts/`, with a review file each, and shows progress and the estimated time left. `--limit` caps the number of traces per run. See [Drafting from traces](12-drafting.md). |
 | `drafts` | Lists the drafts waiting for review, with archetype, validation status and source trace. |
 | `approve ID` | Validates a draft and moves it to `scenarios/`. |
 | `reject ID --reason TEXT [--redraft]` | Deletes a draft and records the reason in `drafts/rejected.jsonl` for the drafter. With `--redraft`, its trace is drafted again on the next `draft`. |
-| `gate BASELINE CANDIDATE` | The same report, then exits with the decision code. |
+| `gate BASELINE CANDIDATE [--format text\|md\|json]` | The same report, then exits with the decision code, in every format. |
 
 `RUN`, `BASELINE` and `CANDIDATE` are a run id, or `config@benchmark` for the newest complete run of that config on that benchmark, e.g. `baseline@v1` or `baseline@draft`.
 
@@ -133,6 +133,14 @@ uv run probelauf run -c candidate -b v1
 uv run probelauf gate baseline@v1 candidate@v1   # the job fails on 1, 2 or 3
 ```
 
+To post the result on the pull request, write it as Markdown and keep the exit code:
+
+```bash
+uv run probelauf gate baseline@v1 candidate@v1 --format md > gate.md; code=$?
+gh pr comment "$PR" --body-file gate.md
+exit $code
+```
+
 ## In the code
 
-[`cli.py`](../../src/probelauf/cli.py), built with Typer. Every command is a thin wrapper around the Python API, so all of it can be used directly from Python: `validate_project()`, `run()`, `release()`, `resolve_run()` (a run id or `config@benchmark`), `compare()`, `gate()`, and for the output `format_report()`, `format_run()`, `format_run_list()` and `format_attempt()`.
+[`cli.py`](../../src/probelauf/cli.py), built with Typer. Every command is a thin wrapper around the Python API, so all of it can be used directly from Python: `validate_project()`, `run()`, `release()`, `resolve_run()` (a run id or `config@benchmark`), `compare()`, `gate()`, and for the output `format_report()`, `format_report_markdown()`, `format_report_json()`, `format_run()`, `format_run_json()`, `format_run_list()` and `format_attempt()`.

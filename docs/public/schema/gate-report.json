@@ -1,0 +1,295 @@
+{
+  "$defs": {
+    "DecisionReport": {
+      "additionalProperties": false,
+      "description": "The gate's verdict.\n\nAttributes:\n    code (int): ``0`` pass, ``1`` review, ``2`` block, ``3`` invalid; the exit code.\n    name (str): ``pass``, ``review``, ``block`` or ``invalid``.\n    reasons (list[str]): Why the gate chose this code.",
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "reasons": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Reasons",
+          "type": "array"
+        }
+      },
+      "required": [
+        "code",
+        "name",
+        "reasons"
+      ],
+      "title": "DecisionReport",
+      "type": "object"
+    },
+    "FailedAttempt": {
+      "additionalProperties": false,
+      "description": "One repeat that didn't pass.\n\nAttributes:\n    run (str): ``baseline`` or ``candidate``.\n    repeat (int): 1-based repeat number.\n    status (str): ``fail``, ``env_error`` or ``harness_error``.\n    failed_checks (list[str]): Names of the checks that failed.\n    error (str | None): The error message, for errors.",
+      "properties": {
+        "run": {
+          "title": "Run",
+          "type": "string"
+        },
+        "repeat": {
+          "title": "Repeat",
+          "type": "integer"
+        },
+        "status": {
+          "title": "Status",
+          "type": "string"
+        },
+        "failed_checks": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Failed Checks",
+          "type": "array"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        }
+      },
+      "required": [
+        "run",
+        "repeat",
+        "status",
+        "failed_checks"
+      ],
+      "title": "FailedAttempt",
+      "type": "object"
+    },
+    "MetricsReport": {
+      "additionalProperties": false,
+      "description": "Summary numbers of one run, see :class:`~probelauf.comparing.compare.Metrics`.\n\nAttributes:\n    success_rate (float | None): Passed results / valid results.\n    pass_k (float | None): Scenarios that passed every repeat / scenarios.\n    errors (int): ``env_error`` and ``harness_error`` results.\n    results (int): All results.",
+      "properties": {
+        "success_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Success Rate"
+        },
+        "pass_k": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Pass K"
+        },
+        "errors": {
+          "title": "Errors",
+          "type": "integer"
+        },
+        "results": {
+          "title": "Results",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "success_rate",
+        "pass_k",
+        "errors",
+        "results"
+      ],
+      "title": "MetricsReport",
+      "type": "object"
+    },
+    "OutcomeReport": {
+      "additionalProperties": false,
+      "description": "One scenario's results in one run.\n\nAttributes:\n    passed (int): ``pass`` results.\n    failed (int): ``fail`` results.\n    errors (int): ``env_error`` and ``harness_error`` results.",
+      "properties": {
+        "passed": {
+          "title": "Passed",
+          "type": "integer"
+        },
+        "failed": {
+          "title": "Failed",
+          "type": "integer"
+        },
+        "errors": {
+          "title": "Errors",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "passed",
+        "failed",
+        "errors"
+      ],
+      "title": "OutcomeReport",
+      "type": "object"
+    },
+    "RunSummary": {
+      "additionalProperties": false,
+      "description": "One side of a comparison.\n\nAttributes:\n    run_id (str): The run id.\n    config (str): Agent config name.\n    config_sha256 (str): Agent config hash.\n    benchmark (str): Benchmark name, or ``draft``.\n    environment_version (str): Environment version.\n    k (int): Repeats per scenario.\n    metrics (MetricsReport): The run's summary numbers.",
+      "properties": {
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "config": {
+          "title": "Config",
+          "type": "string"
+        },
+        "config_sha256": {
+          "title": "Config Sha256",
+          "type": "string"
+        },
+        "benchmark": {
+          "title": "Benchmark",
+          "type": "string"
+        },
+        "environment_version": {
+          "title": "Environment Version",
+          "type": "string"
+        },
+        "k": {
+          "title": "K",
+          "type": "integer"
+        },
+        "metrics": {
+          "$ref": "#/$defs/MetricsReport"
+        }
+      },
+      "required": [
+        "run_id",
+        "config",
+        "config_sha256",
+        "benchmark",
+        "environment_version",
+        "k",
+        "metrics"
+      ],
+      "title": "RunSummary",
+      "type": "object"
+    },
+    "ScenarioClass": {
+      "enum": [
+        "broke",
+        "fixed",
+        "stable_pass",
+        "stable_fail",
+        "noise",
+        "missing"
+      ],
+      "type": "string"
+    },
+    "ScenarioReport": {
+      "additionalProperties": false,
+      "description": "One scenario, baseline against candidate.\n\nAttributes:\n    id (str): The scenario id.\n    cls (ScenarioClass): ``broke``, ``fixed``, ``stable_pass``, ``stable_fail``,\n        ``noise`` or ``missing``. Serialized as ``class``.\n    baseline (OutcomeReport): Results in the baseline.\n    candidate (OutcomeReport): Results in the candidate.\n    failed_attempts (list[FailedAttempt]): Repeats that didn't pass, on both sides.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "class": {
+          "$ref": "#/$defs/ScenarioClass"
+        },
+        "baseline": {
+          "$ref": "#/$defs/OutcomeReport"
+        },
+        "candidate": {
+          "$ref": "#/$defs/OutcomeReport"
+        },
+        "failed_attempts": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/FailedAttempt"
+          },
+          "title": "Failed Attempts",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "class",
+        "baseline",
+        "candidate"
+      ],
+      "title": "ScenarioReport",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A comparison and its gate decision, as written by ``gate --format json``.\n\nAttributes:\n    version (int): :data:`GATE_REPORT_VERSION`.\n    decision (DecisionReport): The verdict.\n    baseline (RunSummary): The reference run.\n    candidate (RunSummary): The run being judged.\n    config_changed (bool): The agent config differs.\n    environment_changed (bool): The environment version differs.\n    warnings (list[str]): Caveats for reading the result.\n    invalid_reasons (list[str]): Why the runs can't be compared, empty if they can.\n    scenarios (list[ScenarioReport]): One entry per scenario in either run, by id.",
+  "properties": {
+    "version": {
+      "default": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "decision": {
+      "$ref": "#/$defs/DecisionReport"
+    },
+    "baseline": {
+      "$ref": "#/$defs/RunSummary"
+    },
+    "candidate": {
+      "$ref": "#/$defs/RunSummary"
+    },
+    "config_changed": {
+      "title": "Config Changed",
+      "type": "boolean"
+    },
+    "environment_changed": {
+      "title": "Environment Changed",
+      "type": "boolean"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    },
+    "invalid_reasons": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Invalid Reasons",
+      "type": "array"
+    },
+    "scenarios": {
+      "items": {
+        "$ref": "#/$defs/ScenarioReport"
+      },
+      "title": "Scenarios",
+      "type": "array"
+    }
+  },
+  "required": [
+    "decision",
+    "baseline",
+    "candidate",
+    "config_changed",
+    "environment_changed",
+    "warnings",
+    "invalid_reasons",
+    "scenarios"
+  ],
+  "title": "GateReport",
+  "type": "object"
+}

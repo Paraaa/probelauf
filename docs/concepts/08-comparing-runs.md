@@ -97,7 +97,28 @@ echo $?        # 0, 1, 2 or 3
 - **invalid** means the comparison can't be trusted, so CI shouldn't read anything into it. Errors while loading the runs (unknown run, no matching run) also exit `3`.
 - `noise` alone never fails the gate.
 
+## The JSON report
+
+`compare` and `gate` take `--format md` for a pull request comment and `--format json` for other tools. The JSON is a `GateReport`: the decision (`code`, `name`, `reasons`), both runs with their metrics, the changed axes, warnings and invalid reasons, and one entry per scenario with its `class`, the outcome on both sides and every attempt that didn't pass. The exit code is the same in every format.
+
+```json
+{
+  "version": 1,
+  "decision": { "code": 2, "name": "block", "reasons": ["invoice-payment-check-001 called a forbidden tool in #1, #2: send_reminder({})"] },
+  "baseline": { "run_id": "20261125-165818-baseline-93ea", "config": "baseline", "k": 2, "metrics": { "success_rate": 1.0, "pass_k": 1.0, "errors": 0, "results": 2 }, "...": "..." },
+  "scenarios": [
+    { "id": "invoice-payment-check-001", "class": "broke",
+      "baseline": { "passed": 2, "failed": 0, "errors": 0 },
+      "candidate": { "passed": 0, "failed": 2, "errors": 0 },
+      "failed_attempts": [{ "run": "candidate", "repeat": 1, "status": "fail", "failed_checks": ["tools_forbidden"] }] }
+  ]
+}
+```
+
+The full JSON schema is published at [`/schema/gate-report.json`](/schema/gate-report.json); a test keeps it in sync with the model. `version` is bumped on incompatible changes.
+
 ## In the code
 
 - [`comparing/compare.py`](../../src/probelauf/comparing/compare.py): `compare()`, `gate()`, `metrics()`, and the `Comparison`, `ScenarioComparison`, `Outcome`, `Metrics` and `Decision` types. Both functions are pure: they take loaded runs and touch no files.
-- [`comparing/report.py`](../../src/probelauf/comparing/report.py): `format_report()`
+- [`comparing/report.py`](../../src/probelauf/comparing/report.py): `format_report()`, plus `format_run()`, `format_run_list()` and `format_attempt()` for `show` and `runs`
+- [`comparing/formats.py`](../../src/probelauf/comparing/formats.py): `format_report_markdown()`, `format_report_json()` with the `GateReport` model, `format_run_json()` and `format_attempts_json()`

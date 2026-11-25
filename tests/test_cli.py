@@ -1,3 +1,4 @@
+import json
 import re
 from pathlib import Path
 from typing import cast
@@ -5,6 +6,7 @@ from typing import cast
 import pytest
 from typer.testing import CliRunner, Result
 
+from probelauf import GateReport
 from probelauf.cli import app
 from probelauf.project.config import ConfigError
 
@@ -333,3 +335,54 @@ def test_validate_env_reports_history_calls_the_fixtures_contradict(project: Pat
     assert re.search(
         r"a\.yaml: history\[1\]\.tool_calls\[0\] get_invoices\(.*\) recorded \[\]", result.output
     )
+
+
+# --- output formats --------------------------------------------------------------------
+
+
+def test_gate_json_validates_against_the_report_model(project: Path) -> None:
+    _cli("release", "v1")
+    _cli("run", "-c", "baseline", "-b", "v1")
+    _cli("run", "-c", "forbidden", "-b", "v1")
+
+    result = _cli("gate", "baseline@v1", "forbidden@v1", "--format", "json")
+
+    assert result.exit_code == 2, result.output
+    report = GateReport.model_validate_json(result.output)
+    assert (report.decision.code, report.decision.name) == (2, "block")
+    (scenario,) = report.scenarios
+    assert scenario.id == SCENARIO_ID and scenario.cls == "broke"
+    assert {a.run for a in scenario.failed_attempts} == {"candidate"}
+    assert '"class": "broke"' in result.output
+
+
+def test_gate_markdown_is_a_pr_comment(project: Path) -> None:
+    _cli("release", "v1")
+    _cli("run", "-c", "baseline", "-b", "v1")
+    _cli("run", "-c", "forbidden", "-b", "v1")
+
+    result = _cli("compare", "baseline@v1", "forbidden@v1", "-f", "md")
+
+    assert result.exit_code == 0, result.output
+    lines = result.output.splitlines()
+    assert lines[0] == "## Probelauf gate: block (2)"
+    assert "### Broke (1)" in lines
+    assert f"| `{SCENARIO_ID}` | 2/2 pass | 0/2 pass | tools_forbidden |" in lines
+
+
+def test_show_json(project: Path) -> None:
+    run_id = _run_id(_cli("run", "-c", "forbidden").output)
+
+    summary = json.loads(_cli("show", run_id, "--format", "json").output)
+    assert summary["info"]["run_id"] == run_id and len(summary["results"]) == 2
+
+    attempts = json.loads(_cli("show", run_id, SCENARIO_ID, "-r", "1", "-f", "json").output)
+    assert len(attempts) == 1
+    assert attempts[0]["result"]["status"] == "fail"
+    assert attempts[0]["transcript"]["tool_calls"][0]["name"] == "send_reminder"
+
+
+def test_the_published_schema_matches_the_report_model() -> None:
+    published = Path(__file__).parent.parent / "docs" / "public" / "schema" / "gate-report.json"
+    schema = GateReport.model_json_schema(by_alias=True, mode="serialization")
+    assert json.loads(published.read_text()) == schema, "regenerate docs/public/schema"

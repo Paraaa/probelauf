@@ -10,6 +10,7 @@ mistakes a broken setup for a review. ``--debug`` shows the traceback instead.
 
 import functools
 from collections.abc import Callable
+from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -17,7 +18,13 @@ import typer
 from dotenv import find_dotenv, load_dotenv
 
 from probelauf import __version__
-from probelauf.comparing.compare import compare, gate
+from probelauf.comparing.compare import Comparison, Decision, compare, gate
+from probelauf.comparing.formats import (
+    format_attempts_json,
+    format_report_json,
+    format_report_markdown,
+    format_run_json,
+)
 from probelauf.comparing.report import (
     format_attempt,
     format_report,
@@ -38,7 +45,9 @@ from probelauf.project.config import (
     load_project,
 )
 from probelauf.project.store import (
+    Result,
     StoreError,
+    Transcript,
     list_runs,
     load_run,
     load_transcript,
@@ -281,23 +290,63 @@ def runs_command(
 RunRef = Annotated[str, typer.Argument(help="Run id, or config@benchmark for its latest run.")]
 
 
+class ReportFormat(StrEnum):
+    """Output format of ``compare`` and ``gate``."""
+
+    text = "text"
+    md = "md"
+    json = "json"
+
+
+class ShowFormat(StrEnum):
+    """Output format of ``show``."""
+
+    text = "text"
+    json = "json"
+
+
+FormatOption = Annotated[
+    ReportFormat,
+    typer.Option("--format", "-f", help="text for the terminal, md for a PR comment, or json."),
+]
+
+
+def _render(comparison: Comparison, decision: Decision, fmt: ReportFormat) -> str:
+    """The comparison in the requested format."""
+    if fmt is ReportFormat.md:
+        return format_report_markdown(comparison, decision)
+    if fmt is ReportFormat.json:
+        return format_report_json(comparison, decision)
+    return format_report(comparison, decision)
+
+
 @app.command("compare")
 @_handle_errors()
-def compare_command(ctx: typer.Context, baseline: RunRef, candidate: RunRef) -> None:
+def compare_command(
+    ctx: typer.Context,
+    baseline: RunRef,
+    candidate: RunRef,
+    fmt: FormatOption = ReportFormat.text,
+) -> None:
     """Compare two runs of the same benchmark, scenario by scenario."""
     project = _project(ctx)
     comparison = compare(resolve_run(project, baseline), resolve_run(project, candidate))
-    typer.echo(format_report(comparison, gate(comparison)))
+    typer.echo(_render(comparison, gate(comparison), fmt))
 
 
 @app.command("gate")
 @_handle_errors(exit_code=3)
-def gate_command(ctx: typer.Context, baseline: RunRef, candidate: RunRef) -> None:
+def gate_command(
+    ctx: typer.Context,
+    baseline: RunRef,
+    candidate: RunRef,
+    fmt: FormatOption = ReportFormat.text,
+) -> None:
     """Compare two runs and exit with the decision: 0 pass, 1 review, 2 block, 3 invalid."""
     project = _project(ctx)
     comparison = compare(resolve_run(project, baseline), resolve_run(project, candidate))
     decision = gate(comparison)
-    typer.echo(format_report(comparison, decision))
+    typer.echo(_render(comparison, decision, fmt))
     raise typer.Exit(decision.code)
 
 
@@ -313,6 +362,9 @@ def show_command(
     failed: Annotated[
         bool, typer.Option("--failed", help="Only attempts that didn't pass.")
     ] = False,
+    fmt: Annotated[
+        ShowFormat, typer.Option("--format", "-f", help="text, or json for other tools.")
+    ] = ShowFormat.text,
 ) -> None:
     """Show a run's summary, or attempts in detail: checks, tool calls, reply, state diff.
 
@@ -323,7 +375,7 @@ def show_command(
     loaded = resolve_run(project, run_ref)
     info = loaded.info
     if scenario is None and repeat is None and not failed:
-        typer.echo(format_run(loaded))
+        typer.echo(format_run_json(loaded) if fmt is ShowFormat.json else format_run(loaded))
         return
     if scenario is not None and not any(r.scenario_id == scenario for r in loaded.results):
         raise StoreError(f"scenario {scenario!r} isn't in run {info.run_id}")
@@ -334,12 +386,20 @@ def show_command(
         and (repeat is None or r.repeat == repeat)
         and (not failed or r.status != "pass")
     ]
-    if not results:
+    attempts = [(r, _transcript(project, info.run_id, r)) for r in results]
+    if fmt is ShowFormat.json:
+        typer.echo(format_attempts_json(attempts))
+        return
+    if not attempts:
         typer.echo("no matching attempts")
         return
-    for result in results:
-        try:
-            transcript = load_transcript(project, info.run_id, result.scenario_id, result.repeat)
-        except StoreError:
-            transcript = None
+    for result, transcript in attempts:
         typer.echo(format_attempt(result, transcript))
+
+
+def _transcript(project: Project, run_id: str, result: Result) -> Transcript | None:
+    """The attempt's transcript, ``None`` if it has none."""
+    try:
+        return load_transcript(project, run_id, result.scenario_id, result.repeat)
+    except StoreError:
+        return None
