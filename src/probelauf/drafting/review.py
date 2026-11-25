@@ -6,7 +6,6 @@ with the evidence a reviewer needs. ``approve`` moves the scenario to ``scenario
 examples. Both are plain files, so a review can also happen in a pull request.
 """
 
-import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -16,8 +15,16 @@ import yaml
 from pydantic import AwareDatetime, ConfigDict, Field, ValidationError
 
 from probelauf._model import Model
+from probelauf._text import shorten, to_json
 from probelauf.core.adapters import ToolCall
-from probelauf.core.scenario import Fixtures, Scenario, ScenarioError, dump_scenario, load_scenario
+from probelauf.core.scenario import (
+    Fixtures,
+    Scenario,
+    ScenarioError,
+    dump_scenario,
+    load_scenario,
+    read_scenarios,
+)
 from probelauf.drafting.draft import DraftResult, render_trace
 from probelauf.project.config import Project
 from probelauf.project.store import Result, Transcript
@@ -299,7 +306,7 @@ def processed_trace_ids(project: Project) -> set[str]:
     """
     ids: set[str] = set()
     for directory in (project.scenarios_dir, project.draft.drafts_dir):
-        for scenario in _lenient(directory):
+        for scenario in (s for _, s in read_scenarios(directory).loaded):
             if scenario.origin:
                 ids.update(scenario.origin.source_traces)
     for entry in load_rejections(project):
@@ -319,9 +326,9 @@ def taken_ids(project: Project) -> set[str]:
     """
     ids: set[str] = set()
     for directory in (project.scenarios_dir, project.draft.drafts_dir):
-        if directory.is_dir():
-            ids.update(p.stem for p in directory.glob("*.y*ml"))
-        ids.update(s.id for s in _lenient(directory))
+        files = read_scenarios(directory)
+        ids.update(p.stem for p in files.paths)
+        ids.update(s.id for _, s in files.loaded)
     return ids
 
 
@@ -333,20 +340,7 @@ def _draft_path(project: Project, draft_id: str) -> Path:
 
 
 def _scenario_ids(directory: Path) -> set[str]:
-    return {s.id for s in _lenient(directory)}
-
-
-def _lenient(directory: Path) -> list[Scenario]:
-    """Every scenario in ``directory`` that loads; broken files are skipped."""
-    if not directory.is_dir():
-        return []
-    scenarios: list[Scenario] = []
-    for path in sorted([*directory.glob("*.yaml"), *directory.glob("*.yml")]):
-        try:
-            scenarios.append(load_scenario(path))
-        except ScenarioError:
-            continue
-    return scenarios
+    return set(read_scenarios(directory).by_id)
 
 
 def _front_matter(path: Path) -> _ReviewMeta:
@@ -512,5 +506,4 @@ def _validation_lines(validation: Validation) -> list[str]:
 
 
 def _json(value: Any, limit: int) -> str:
-    text = json.dumps(value, ensure_ascii=False, default=str)
-    return text if len(text) <= limit else text[: limit - 1] + "…"
+    return shorten(to_json(value), limit)

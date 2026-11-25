@@ -1,8 +1,8 @@
 """Terminal reports: a comparison and its gate decision, runs and single attempts."""
 
-import json
 from typing import Any
 
+from probelauf._text import shorten, to_json
 from probelauf.comparing.compare import (
     Comparison,
     Decision,
@@ -261,6 +261,5 @@ def _rate(value: float | None) -> str:
     return "–" if value is None else f"{value:.0%}"
 
 
-def _short(value: Any, limit: int = 160) -> str:
-    text = json.dumps(value, ensure_ascii=False, default=str)
-    return text if len(text) <= limit else text[: limit - 1] + "…"
+def _short(value: Any) -> str:
+    return shorten(to_json(value), 160)

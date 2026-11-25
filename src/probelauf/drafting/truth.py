@@ -15,12 +15,12 @@ reference calls run against the freshly seeded environment:
 Anything inconsistent raises :exc:`GroundTruthError`, whose message goes back to the drafter.
 """
 
-import json
 from dataclasses import dataclass, field
 from typing import Any
 
 from pydantic import JsonValue
 
+from probelauf._text import shorten, to_json
 from probelauf.core.adapters import DraftingEnvironment, Snapshot, ToolCall
 from probelauf.core.scenario import Expected, Fact, Row, Scenario, StatePredicate
 from probelauf.running.grade import check_end_state, diff_snapshots, values_equal
@@ -201,8 +201,7 @@ def _contains(actual: JsonValue, recorded: JsonValue) -> bool:
 
 
 def _clip(value: Any, limit: int = 300) -> str:
-    text = _fmt(value)
-    return text if len(text) <= limit else text[: limit - 1] + "…"
+    return shorten(_fmt(value), limit)
 
 
 def _expected_state(
@@ -285,10 +284,7 @@ def state_predicates(before: Snapshot, after: Snapshot) -> list[StatePredicate]:
 
 def _check_facts(facts: dict[str, Fact], calls: list[ToolCall]) -> tuple[list[str], list[str]]:
     """Split facts into checked and unchecked; raise if a string isn't in any result."""
-    haystack = "\n".join(
-        json.dumps(c.result, ensure_ascii=False, default=str) + "\n" + (c.error or "")
-        for c in calls
-    )
+    haystack = "\n".join(to_json(c.result) + "\n" + (c.error or "") for c in calls)
     numbers = [v for c in calls for v in _scalars_in(c.result) if _is_number(v)]
     checked: list[str] = []
     unchecked: list[str] = []
@@ -350,4 +346,4 @@ def _dump(expected: Expected) -> dict[str, Any]:
 
 
 def _fmt(value: Any) -> str:
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
+    return to_json(value, sort_keys=True)

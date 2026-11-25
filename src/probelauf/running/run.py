@@ -14,7 +14,8 @@ Errors are recorded and the run continues with the next repeat.
 import fnmatch
 import functools
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 
 from probelauf.core.adapters import AgentTurn, AgentUnderTest, Environment, Snapshot
 from probelauf.core.scenario import Scenario, load_scenarios
@@ -40,6 +41,37 @@ type Output = Callable[[str], None]
 
 class RunError(RuntimeError):
     """A run couldn't start: no matching scenarios, or the environment failed to set up."""
+
+
+@contextmanager
+def running_environment(env: Environment, out: Output = print) -> Generator[None]:
+    """Set up ``env`` for the ``with`` block and tear it down afterwards.
+
+    ``env.teardown()`` is called once ``env.setup()`` has started, also when setup or the
+    block fails or is interrupted. A failing teardown is reported through ``out`` and not
+    raised, so it never hides the block's own error.
+
+    Args:
+        env (Environment): The environment.
+        out (Output): Receives the warning if teardown fails.
+
+    Yields:
+        None: Inside the block, the environment is set up.
+
+    Raises:
+        RunError: ``env.setup()`` failed.
+    """
+    try:
+        try:
+            env.setup()
+        except Exception as e:
+            raise RunError(f"environment setup failed: {_describe(e)}") from e
+        yield
+    finally:
+        try:
+            env.teardown()
+        except Exception as e:
+            out(f"warning: environment teardown failed: {_describe(e)}")
 
 
 def run(
@@ -151,32 +183,22 @@ def run_scenarios(
         grade = functools.partial(default_grade, extractor=extractor)
     extractor_model = extractor.model if extractor is not None else None
     width = max(len(s.id) for s in scenarios)
-    try:
+    with (
+        running_environment(env, out),
+        RunWriter(project, benchmark, config, env.version(), k, extractor_model) as writer,
+    ):
+        out(f"run {writer.run_id}: {len(scenarios)} scenario(s) × {k}, config {config.name}")
         try:
-            env.setup()
-        except Exception as e:
-            raise RunError(f"environment setup failed: {_describe(e)}") from e
-
-        with RunWriter(project, benchmark, config, env.version(), k, extractor_model) as writer:
-            out(f"run {writer.run_id}: {len(scenarios)} scenario(s) × {k}, config {config.name}")
-            try:
-                for scenario in scenarios:
-                    max_steps = scenario.expected.max_steps or project.max_steps_default
-                    for repeat in range(1, k + 1):
-                        result, transcript = run_attempt(
-                            env, agent, scenario, repeat, max_steps, grade
-                        )
-                        writer.write(result, transcript)
-                        out(_progress_line(result, width))
-            except KeyboardInterrupt:
-                writer.close(interrupted=True)
-                out("interrupted: results so far are saved")
-        return writer.run_id
-    finally:
-        try:
-            env.teardown()
-        except Exception as e:
-            out(f"warning: environment teardown failed: {_describe(e)}")
+            for scenario in scenarios:
+                max_steps = scenario.expected.max_steps or project.max_steps_default
+                for repeat in range(1, k + 1):
+                    result, transcript = run_attempt(env, agent, scenario, repeat, max_steps, grade)
+                    writer.write(result, transcript)
+                    out(_progress_line(result, width))
+        except KeyboardInterrupt:
+            writer.close(interrupted=True)
+            out("interrupted: results so far are saved")
+    return writer.run_id
 
 
 def run_attempt(

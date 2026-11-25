@@ -24,6 +24,7 @@ import yaml
 from pydantic import Field, ValidationError
 
 from probelauf._model import Model
+from probelauf._text import to_json
 from probelauf.core.adapters import DraftingEnvironment, EnvironmentDescription
 from probelauf.core.scenario import Expected, Fact, Fixtures, Scenario, StatePredicate
 from probelauf.drafting.cut import Cut
@@ -553,7 +554,7 @@ def render_trace(trace: Trace) -> str:
         lines.append(f"[{i}] assistant (feedback: {_feedback(turn.feedback)}):")
         for call in turn.tool_calls:
             outcome = f"error: {call.error}" if call.error else _clip(call.result)
-            lines.append(f"      tool {call.name}({_json(call.args)}) -> {outcome}")
+            lines.append(f"      tool {call.name}({to_json(call.args)}) -> {outcome}")
         lines.append(f"      reply: {turn.content}")
     return "\n".join(lines)
 
@@ -593,12 +594,8 @@ def _feedback(feedback: Feedback | None) -> str:
 
 
 def _clip(value: Any) -> str:
-    text = _json(value)
+    text = to_json(value)
     return text if len(text) <= MAX_RESULT_CHARS else text[:MAX_RESULT_CHARS] + " …(cut)"
-
-
-def _json(value: Any) -> str:
-    return json.dumps(value, ensure_ascii=False, default=str)
 
 
 def _short(e: ValidationError) -> str:

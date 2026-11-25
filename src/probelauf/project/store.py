@@ -26,10 +26,9 @@ from probelauf.core.adapters import Snapshot
 from probelauf.core.scenario import (
     HistoryMessage,
     Scenario,
-    ScenarioError,
     content_hash,
-    load_scenario,
     load_scenarios,
+    read_scenarios,
 )
 from probelauf.core.toolcall import ToolCall
 from probelauf.project.config import AgentConfig, Project
@@ -173,7 +172,11 @@ def load_benchmark(project: Project, name: str) -> list[Scenario]:
             without a version bump, or was bumped after the release.
     """
     manifest = load_manifest(project, name)
-    available, broken = _load_scenarios_lenient(project.scenarios_dir)
+    files = read_scenarios(project.scenarios_dir)
+    if files.duplicates:
+        raise StoreError(files.duplicates[0])
+    available = files.by_id
+    broken = [e.splitlines()[0] for e in files.invalid]
     scenarios: list[Scenario] = []
     for ref in manifest.scenarios:
         scenario = available.get(ref.id)
@@ -196,24 +199,6 @@ def load_benchmark(project: Project, name: str) -> list[Scenario]:
 
 def _manifest_path(project: Project, name: str) -> Path:
     return project.benchmarks_dir / f"{name}.json"
-
-
-def _load_scenarios_lenient(directory: Path) -> tuple[dict[str, Scenario], list[str]]:
-    """Valid scenarios by id, plus one error message per unreadable file."""
-    scenarios: dict[str, Scenario] = {}
-    broken: list[str] = []
-    if not directory.is_dir():
-        return scenarios, [f"{directory}: not a directory"]
-    for path in sorted([*directory.glob("*.yaml"), *directory.glob("*.yml")]):
-        try:
-            scenario = load_scenario(path)
-        except ScenarioError as e:
-            broken.append(str(e).splitlines()[0])
-            continue
-        if scenario.id in scenarios:
-            raise StoreError(f"{path}: duplicate scenario id {scenario.id!r}")
-        scenarios[scenario.id] = scenario
-    return scenarios, broken
 
 
 # --- runs ------------------------------------------------------------------------------

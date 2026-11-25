@@ -13,6 +13,7 @@ from probelauf.core.scenario import (
     dump_scenario,
     load_scenario,
     load_scenarios,
+    read_scenarios,
 )
 
 DATA = Path(__file__).parent / "data" / "scenarios"
@@ -287,3 +288,19 @@ def test_tool_calls_on_a_user_message_are_rejected(tmp_path: Path) -> None:
     raw["user"]["history"] = [{**HISTORY[0], "tool_calls": [{"name": "x"}]}, HISTORY[1]]
     with pytest.raises(ScenarioError, match="tool_calls are only allowed on assistant messages"):
         load_scenario(_write(tmp_path, raw))
+
+
+def test_read_scenarios_collects_errors_instead_of_raising(tmp_path: Path) -> None:
+    (tmp_path / "a.yaml").write_text(EXAMPLE.read_text())
+    (tmp_path / "b.yml").write_text(EXAMPLE.read_text())
+    (tmp_path / "c.yaml").write_text("id: broken\nversion: [")
+
+    files = read_scenarios(tmp_path)
+
+    assert [p.name for p in files.paths] == ["a.yaml", "b.yml", "c.yaml"]
+    assert [p.name for p, _ in files.loaded] == ["a.yaml"]
+    assert len(files.invalid) == 1 and "c.yaml" in files.invalid[0]
+    assert len(files.duplicates) == 1 and "b.yml: duplicate scenario id" in files.duplicates[0]
+    assert files.errors == [*files.invalid, *files.duplicates]
+    assert list(files.by_id) == ["invoice-payment-check-001"]
+    assert read_scenarios(tmp_path / "missing").paths == []

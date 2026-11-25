@@ -40,12 +40,14 @@ from probelauf.core.scenario import (
     Scalar,
     Scenario,
     ScenarioError,
+    ScenarioFiles,
     StatePredicate,
     UserSpec,
     content_hash,
     dump_scenario,
     load_scenario,
     load_scenarios,
+    read_scenarios,
 )
 from probelauf.core.toolcall import ToolArgs, ToolCall
 from probelauf.drafting.cut import Cut, select_cut
@@ -128,7 +130,15 @@ from probelauf.project.store import (
 from probelauf.project.validate import ProjectValidation, validate_project
 from probelauf.running.extract import ExtractionError, Extractor, FactExtractor
 from probelauf.running.grade import diff_snapshots, grade
-from probelauf.running.run import Grader, Output, RunError, run, run_attempt, run_scenarios
+from probelauf.running.run import (
+    Grader,
+    Output,
+    RunError,
+    run,
+    run_attempt,
+    run_scenarios,
+    running_environment,
+)
 
 __version__ = _version("probelauf")
 
@@ -194,6 +204,7 @@ __all__ = [
     "ScenarioClass",
     "ScenarioComparison",
     "ScenarioError",
+    "ScenarioFiles",
     "ScenarioRef",
     "Snapshot",
     "StatePredicate",
@@ -247,6 +258,7 @@ __all__ = [
     "load_transcript",
     "parse_trace",
     "processed_trace_ids",
+    "read_scenarios",
     "reject",
     "release",
     "render_trace",
@@ -254,6 +266,7 @@ __all__ = [
     "run",
     "run_attempt",
     "run_scenarios",
+    "running_environment",
     "select_cut",
     "state_predicates",
     "validate_draft",

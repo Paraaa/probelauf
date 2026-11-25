@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from probelauf.core.adapters import DraftingEnvironment
-from probelauf.core.scenario import Scenario, ScenarioError, load_scenario
+from probelauf.core.scenario import Scenario, read_scenarios
 from probelauf.drafting.review import list_drafts
 from probelauf.drafting.truth import check_history_calls
 from probelauf.project.config import (
@@ -15,7 +15,7 @@ from probelauf.project.config import (
     load_agent_config,
 )
 from probelauf.project.store import StoreError, list_benchmarks, load_benchmark
-from probelauf.running.run import RunError
+from probelauf.running.run import running_environment
 
 
 @dataclass(frozen=True)
@@ -65,21 +65,9 @@ def validate_project(project: Project, *, env: bool = False) -> ProjectValidatio
     errors: list[str] = []
     warnings: list[str] = []
 
-    ids: dict[str, Path] = {}
-    loaded: list[tuple[Path, Scenario]] = []
-    files = sorted([*project.scenarios_dir.glob("*.yaml"), *project.scenarios_dir.glob("*.yml")])
-    for path in files:
-        try:
-            scenario = load_scenario(path)
-        except ScenarioError as e:
-            errors.append(str(e))
-            continue
-        if scenario.id in ids:
-            errors.append(
-                f"{path}: duplicate scenario id {scenario.id!r} (also in {ids[scenario.id]})"
-            )
-        ids[scenario.id] = path
-        loaded.append((path, scenario))
+    files = read_scenarios(project.scenarios_dir)
+    errors += files.errors
+    loaded = files.loaded
 
     configs = sorted(
         {p.stem for ext in ("yaml", "yml") for p in project.configs_dir.glob(f"*.{ext}")}
@@ -118,9 +106,9 @@ def validate_project(project: Project, *, env: bool = False) -> ProjectValidatio
             warnings.append(f"{e} (it can no longer be run)")
 
     if env:
-        errors += _check_histories(project, loaded)
+        errors += _check_histories(project, loaded, warnings)
     return ProjectValidation(
-        scenarios=len(ids),
+        scenarios=len(loaded),
         configs=len(configs),
         benchmarks=len(benchmarks),
         errors=errors,
@@ -128,7 +116,9 @@ def validate_project(project: Project, *, env: bool = False) -> ProjectValidatio
     )
 
 
-def _check_histories(project: Project, scenarios: list[tuple[Path, Scenario]]) -> list[str]:
+def _check_histories(
+    project: Project, scenarios: list[tuple[Path, Scenario]], warnings: list[str]
+) -> list[str]:
     """Run :func:`~probelauf.drafting.truth.check_history_calls` where the history has calls."""
     with_calls = [(p, s) for p, s in scenarios if any(m.tool_calls for m in s.user.history)]
     if not with_calls:
@@ -139,18 +129,12 @@ def _check_histories(project: Project, scenarios: list[tuple[Path, Scenario]]) -
             f"--env needs describe() and call_tool() (DraftingEnvironment), but "
             f"{project.environment_factory} returned {type(environment).__name__}"
         ]
-    try:
-        environment.setup()
-    except Exception as e:
-        raise RunError(f"environment setup failed: {type(e).__name__}: {e}") from e
     errors: list[str] = []
-    try:
+    with running_environment(environment, warnings.append):
         for path, scenario in with_calls:
             try:
                 problems = check_history_calls(environment, scenario)
             except Exception as e:
                 problems = [f"history can't be checked: {type(e).__name__}: {e}"]
             errors += [f"{path}: {line}" for line in problems]
-    finally:
-        environment.teardown()
     return errors

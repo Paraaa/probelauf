@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, Self
 
@@ -238,6 +239,68 @@ def load_scenario(path: str | Path) -> Scenario:
         raise ScenarioError(f"{path}: {e}") from e
 
 
+@dataclass(frozen=True)
+class ScenarioFiles:
+    """The scenario files of a directory, read by :func:`read_scenarios`.
+
+    Attributes:
+        paths (list[Path]): Every ``*.yaml`` and ``*.yml`` file, sorted, loadable or not.
+        loaded (list[tuple[Path, Scenario]]): Every file that loads, in file order, with
+            its scenario. If two files share an id, only the first is here.
+        invalid (list[str]): One message per file that doesn't load, in file order.
+        duplicates (list[str]): One message per file that repeats an earlier file's id.
+    """
+
+    paths: list[Path]
+    loaded: list[tuple[Path, Scenario]]
+    invalid: list[str]
+    duplicates: list[str]
+
+    @property
+    def errors(self) -> list[str]:
+        """list[str]: :attr:`invalid`, then :attr:`duplicates`."""
+        return [*self.invalid, *self.duplicates]
+
+    @property
+    def by_id(self) -> dict[str, Scenario]:
+        """dict[str, Scenario]: The loaded scenarios by id."""
+        return {s.id: s for _, s in self.loaded}
+
+
+def read_scenarios(directory: str | Path) -> ScenarioFiles:
+    """Read every scenario file in a directory, not recursively, collecting errors.
+
+    A directory that doesn't exist has no scenario files. Use :func:`load_scenarios` to fail
+    on the first error instead.
+
+    Args:
+        directory (str | Path): The scenarios directory.
+
+    Returns:
+        ScenarioFiles: The files, the scenarios that loaded and the errors.
+    """
+    directory = Path(directory)
+    paths = sorted([*directory.glob("*.yaml"), *directory.glob("*.yml")])
+    seen: dict[str, Path] = {}
+    loaded: list[tuple[Path, Scenario]] = []
+    invalid: list[str] = []
+    duplicates: list[str] = []
+    for path in paths:
+        try:
+            scenario = load_scenario(path)
+        except ScenarioError as e:
+            invalid.append(str(e))
+            continue
+        if scenario.id in seen:
+            duplicates.append(
+                f"{path}: duplicate scenario id {scenario.id!r} (also in {seen[scenario.id]})"
+            )
+            continue
+        seen[scenario.id] = path
+        loaded.append((path, scenario))
+    return ScenarioFiles(paths=paths, loaded=loaded, invalid=invalid, duplicates=duplicates)
+
+
 def load_scenarios(directory: str | Path) -> list[Scenario]:
     """Load all ``*.yaml`` and ``*.yml`` files in a directory, not recursively.
 
@@ -254,17 +317,10 @@ def load_scenarios(directory: str | Path) -> list[Scenario]:
     directory = Path(directory)
     if not directory.is_dir():
         raise ScenarioError(f"{directory}: not a directory")
-    seen: dict[str, Path] = {}
-    scenarios: list[Scenario] = []
-    for path in sorted([*directory.glob("*.yaml"), *directory.glob("*.yml")]):
-        scenario = load_scenario(path)
-        if scenario.id in seen:
-            raise ScenarioError(
-                f"{path}: duplicate scenario id {scenario.id!r} (also in {seen[scenario.id]})"
-            )
-        seen[scenario.id] = path
-        scenarios.append(scenario)
-    return sorted(scenarios, key=lambda s: s.id)
+    files = read_scenarios(directory)
+    if files.errors:
+        raise ScenarioError(files.errors[0])
+    return sorted((s for _, s in files.loaded), key=lambda s: s.id)
 
 
 class _Dumper(yaml.SafeDumper):

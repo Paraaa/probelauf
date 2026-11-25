@@ -19,7 +19,7 @@ from probelauf import (
     load_transcript,
 )
 from probelauf.project.config import AgentConfig, Project, load_project
-from probelauf.running.run import RunError, run, run_scenarios
+from probelauf.running.run import RunError, run, run_scenarios, running_environment
 
 EXAMPLE = Path(__file__).parent / "data" / "scenarios" / "example-001.yaml"
 TOML = '[adapters]\nenvironment = "fakes:make_environment"\nagent = "fakes:make_agent"\n'
@@ -294,3 +294,32 @@ def test_origin_doesnt_change_grading(project: Project) -> None:
     plain, drafted = load_run(project, run_id).results
     assert [c.name for c in plain.checks] == [c.name for c in drafted.checks]
     assert plain.status == drafted.status
+
+
+def test_running_environment_tears_down_and_reports_a_failing_teardown() -> None:
+    class BrokenTeardownEnv(FakeEnvironment):
+        def teardown(self) -> None:
+            super().teardown()
+            raise RuntimeError("port still in use")
+
+    env = BrokenTeardownEnv()
+    lines: list[str] = []
+    with running_environment(env, lines.append):
+        assert env.calls == ["setup"]
+    assert env.calls == ["setup", "teardown"]
+    assert lines == ["warning: environment teardown failed: RuntimeError: port still in use"]
+
+
+def test_running_environment_raises_run_error_when_setup_fails() -> None:
+    class BrokenSetupEnv(FakeEnvironment):
+        def setup(self) -> None:
+            super().setup()
+            raise OSError("no database")
+
+    env = BrokenSetupEnv()
+    with (
+        pytest.raises(RunError, match="environment setup failed: OSError: no database"),
+        running_environment(env),
+    ):
+        pytest.fail("the block must not run")
+    assert env.calls == ["setup", "teardown"]

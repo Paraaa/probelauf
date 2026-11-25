@@ -11,6 +11,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from probelauf._text import shorten
 from probelauf.core.adapters import AgentUnderTest, DraftingEnvironment
 from probelauf.core.scenario import Scenario
 from probelauf.drafting.cut import Cut, select_cut
@@ -28,7 +29,7 @@ from probelauf.drafting.trace import Trace, load_traces
 from probelauf.project.config import ConfigError, Project, load_policy_config
 from probelauf.running.extract import ExtractionError, Extractor, FactExtractor
 from probelauf.running.grade import grade as default_grade
-from probelauf.running.run import RunError, run_attempt
+from probelauf.running.run import run_attempt, running_environment
 
 type Output = Callable[[str], None]
 """Receives one progress line at a time."""
@@ -166,11 +167,7 @@ def draft_traces(
             "used for drafting: implement describe() and call_tool() (DraftingEnvironment)"
         )
     agent = project.make_agent(policy)
-    try:
-        try:
-            env.setup()
-        except Exception as e:
-            raise RunError(f"environment setup failed: {type(e).__name__}: {e}") from e
+    with running_environment(env, out):
         inputs = DraftInputs(
             env.describe(),
             policy,
@@ -229,11 +226,6 @@ def draft_traces(
                 f"validation {validation.status})"
                 + _timing(clock, trace_started, started, n, total)
             )
-    finally:
-        try:
-            env.teardown()
-        except Exception as e:
-            out(f"warning: environment teardown failed: {type(e).__name__}: {e}")
     return summary
 
 
@@ -316,5 +308,4 @@ def _duration(seconds: float) -> str:
 
 
 def _clip(text: str, limit: int = 120) -> str:
-    line = text.splitlines()[0] if text else text
-    return line if len(line) <= limit else line[: limit - 1] + "…"
+    return shorten(text.splitlines()[0] if text else text, limit)

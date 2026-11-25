@@ -11,6 +11,7 @@ from typing import Any
 
 from pydantic import JsonValue
 
+from probelauf._text import to_json
 from probelauf.core.adapters import AgentTurn, Snapshot
 from probelauf.core.scenario import Row, Scenario, StatePredicate
 from probelauf.project.store import Check
@@ -265,7 +266,7 @@ def _fmt(value: Any) -> str:
     """Compact, stable rendering for check details."""
     if isinstance(value, str):
         return repr(value)
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
+    return to_json(value, sort_keys=True)
 
 
 def _question(scenario: Scenario) -> str:
