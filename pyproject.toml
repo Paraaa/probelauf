@@ -5,6 +5,20 @@ description = "Trial runs for your agents before they meet real users."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.13"
+authors = [{ name = "Andrej Schwanke" }]
+keywords = ["llm", "agents", "evaluation", "regression-testing", "benchmark", "mcp", "tool-use"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Testing",
+    "Typing :: Typed",
+]
 dependencies = [
     "openai>=1.0",
     "pydantic>=2.14.3",

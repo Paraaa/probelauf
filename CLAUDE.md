@@ -39,6 +39,7 @@ docs/                   VitePress site (config in docs/.vitepress/, own package.
 uv sync                         # install core, examples and dev tools
 uv run pytest                   # all offline tests (core + examples); e2e is deselected by default
 uv run pytest -m e2e -s         # end-to-end tests against the real model from .env
+uv run --isolated --python 3.14 pytest   # the offline tests on another supported Python
 uv run ruff check . && uv run ruff format --check .
 uv run ty check                 # type check src, examples and tests
 
