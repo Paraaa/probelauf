@@ -1,4 +1,4 @@
-# Expected drafting results for the chat logs in chatlogs/, the pipeline test set (B04).
+# Expected drafting results for the chat logs in chatlogs/, the pipeline test set.
 # Fixtures aren't compared: the drafter designs them. Per trace:
 #   cut_turn            index of the turn under test
 #   state               "unchanged", or end_state predicates the draft must contain

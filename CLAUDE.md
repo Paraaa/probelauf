@@ -10,7 +10,7 @@ Where to read up:
 - [docs/concepts/](docs/concepts/README.md): how the package works. Keep these pages in sync with the code.
 - [docs/architecture.md](docs/architecture.md): modules and data flow.
 - [docs/decisions.md](docs/decisions.md): design decisions and why. Record new decisions there.
-- [TASKS.md](TASKS.md): the current plan. [docs/ideas.md](docs/ideas.md): ideas not yet decided.
+- [TASKS.md](TASKS.md): the current plan, grouped by module with checkboxes for subtasks; tasks have names, no numbers. [docs/ideas.md](docs/ideas.md): ideas not yet decided.
 
 ## Invariants
 
