@@ -6,7 +6,12 @@ from typing import Any, Literal, Self
 
 import openai
 from openai import OpenAI
-from openai.types.chat import ChatCompletionMessageParam
+from openai.types.chat import (
+    ChatCompletionAssistantMessageParam,
+    ChatCompletionMessageParam,
+    ChatCompletionSystemMessageParam,
+    ChatCompletionUserMessageParam,
+)
 from openai.types.chat.completion_create_params import ResponseFormat
 
 from probelauf._model import Model
@@ -28,6 +33,13 @@ class ChatMessage(Model):
     content: str
 
 
+_PARAMS = {
+    "system": ChatCompletionSystemMessageParam,
+    "user": ChatCompletionUserMessageParam,
+    "assistant": ChatCompletionAssistantMessageParam,
+}
+
+
 def as_openai_messages(messages: list[ChatMessage]) -> list[ChatCompletionMessageParam]:
     """Convert messages to the Chat Completions request format.
 
@@ -37,16 +49,7 @@ def as_openai_messages(messages: list[ChatMessage]) -> list[ChatCompletionMessag
     Returns:
         list[ChatCompletionMessageParam]: One entry per message, in order.
     """
-    out: list[ChatCompletionMessageParam] = []
-    for m in messages:
-        match m.role:
-            case "system":
-                out.append({"role": "system", "content": m.content})
-            case "user":
-                out.append({"role": "user", "content": m.content})
-            case "assistant":
-                out.append({"role": "assistant", "content": m.content})
-    return out
+    return [_PARAMS[m.role](role=m.role, content=m.content) for m in messages]
 
 
 class JsonCompleter:
