@@ -16,11 +16,9 @@ from probelauf.comparing.compare import (
     ScenarioClass,
     ScenarioComparison,
 )
+from probelauf.comparing.constants import GATE_REPORT_VERSION
 from probelauf.comparing.report import cost_rows
 from probelauf.project.store import Result, Run, RunInfo, Transcript
-
-GATE_REPORT_VERSION = 1
-"""Version of the :class:`GateReport` shape, bumped on incompatible changes."""
 
 
 class MetricsReport(Model):
@@ -140,7 +138,7 @@ class GateReport(Model):
     """A comparison and its gate decision, as written by ``gate --format json``.
 
     Attributes:
-        version (int): :data:`GATE_REPORT_VERSION`.
+        version (int): :data:`~probelauf.comparing.constants.GATE_REPORT_VERSION`.
         decision (DecisionReport): The verdict.
         baseline (RunSummary): The reference run.
         candidate (RunSummary): The run being judged.

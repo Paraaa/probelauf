@@ -14,13 +14,8 @@ from pydantic import JsonValue
 from probelauf.core.adapters import EnvironmentDescription
 from probelauf.core.scenario import Fixtures, HistoryMessage, Row
 from probelauf.core.toolcall import ToolCall
+from probelauf.drafting.constants import MIN_MATCHING_FIELDS, MIN_MATCHING_SHARE
 from probelauf.drafting.trace import Trace, TraceTurn
-
-MIN_MATCHING_FIELDS = 2
-"""A result object needs at least this many fields that are columns of a table."""
-
-MIN_MATCHING_SHARE = 0.8
-"""Share of a result object's fields that must be columns of the table it's mapped to."""
 
 
 class ScaffoldError(ValueError):

@@ -7,7 +7,6 @@ compares the extracted values with the expected ones (:func:`compare_facts`).
 
 import json
 import math
-import re
 from typing import Any, Protocol, Self, TypeGuard, cast, runtime_checkable
 
 from openai import OpenAI
@@ -16,23 +15,12 @@ from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError, create_m
 from probelauf.core.scenario import Fact
 from probelauf.llm import ChatMessage, JsonCompleter, LlmError
 from probelauf.project.store import Check, CheckData
-
-SYSTEM_PROMPT = (
-    "You extract facts from an assistant's reply to a user's question. "
-    "Report only what the reply states. If the reply doesn't state a field, use null. "
-    "Don't judge whether the reply is correct and don't use outside knowledge. "
-    "Give bare values: a text or list item is just the identifier, name or value itself, "
-    "without labels, amounts, dates or descriptions around it. For example, from "
-    "'Order A-17 (12 items) has shipped' an identifier is 'A-17', not 'Order A-17'. "
-    "Respond with a single JSON object and nothing else."
+from probelauf.running.constants import (
+    ABS_TOLERANCE,
+    CODE_FENCE_PATTERN,
+    EXTRACTOR_SYSTEM_PROMPT,
+    REL_TOLERANCE,
 )
-"""Instruction for the extractor model."""
-
-ABS_TOLERANCE = 0.01
-"""Numbers match if they differ by at most this much, e.g. rounded amounts ..."""
-
-REL_TOLERANCE = 1e-6
-"""... or by at most this fraction of the larger value."""
 
 
 class ExtractionError(RuntimeError):
@@ -138,7 +126,7 @@ class Extractor:
         schema = build_schema(answer_facts)
         validator = _validator(answer_facts)
         messages = [
-            ChatMessage(role="system", content=SYSTEM_PROMPT),
+            ChatMessage(role="system", content=EXTRACTOR_SYSTEM_PROMPT),
             ChatMessage(role="user", content=build_prompt(question, reply, answer_facts)),
         ]
         error = ""
@@ -217,7 +205,8 @@ def compare_facts(expected: dict[str, Fact], extracted: dict[str, Any]) -> Check
     """Compare extracted facts with the expected ones.
 
     ``null`` fails. Lists compare as sets. Strings are stripped and case-folded. Numbers
-    match within :data:`REL_TOLERANCE` or :data:`ABS_TOLERANCE`. Bools compare exactly.
+    match within :data:`~probelauf.running.constants.REL_TOLERANCE` or
+    :data:`~probelauf.running.constants.ABS_TOLERANCE`. Bools compare exactly.
 
     Args:
         expected (dict[str, Fact]): From :attr:`~probelauf.core.scenario.Expected.answer_facts`.
@@ -336,10 +325,7 @@ def _render(value: Fact | JsonValue) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
-_FENCE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.DOTALL)
-
-
 def _strip_code_fence(content: str) -> str:
     """Local models sometimes wrap JSON in a Markdown code fence."""
-    match = _FENCE.match(content)
+    match = CODE_FENCE_PATTERN.match(content)
     return cast(str, match.group(1)) if match else content

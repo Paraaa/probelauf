@@ -4,7 +4,7 @@ How the code in `src/probelauf/` is organised. For what the parts do, read the [
 
 ## Modules
 
-Everything lives in `src/probelauf/`, grouped into one subpackage per stage of the flow. The public API is re-exported from `probelauf`, so code that uses Probelauf never imports a subpackage.
+Everything lives in `src/probelauf/`, grouped into one subpackage per stage of the flow. The public API is re-exported from `probelauf`, so code that uses Probelauf never imports a subpackage. Each subpackage keeps its module-level constants (limits, file names, patterns, prompts) in its own `constants.py`.
 
 | Module | Role |
 |---|---|
@@ -15,24 +15,29 @@ Everything lives in `src/probelauf/`, grouped into one subpackage per stage of t
 | `core/toolcall.py` | `ToolCall`, the one shape of a tool call everywhere |
 | `core/scenario.py` | The scenario model, loading YAML, the content hash |
 | `core/adapters.py` | The two protocols you implement, plus `McpServer`, `AgentTurn`, `Snapshot` |
+| `core/constants.py` | The scenario id pattern |
 | **`project/`** | **The `.probelauf/` folder on disk** |
 | `project/config.py` | Finding and loading `.probelauf/probelauf.toml`, adapter factories, agent configs |
 | `project/store.py` | Benchmarks and runs on disk |
+| `project/constants.py` | Folder and file names, the default step budget, the `draft` benchmark name |
 | **`running/`** | **Running scenarios and grading each attempt** |
 | `running/run.py` | The runner: setup, then reset → send → snapshot → grade per repeat, then teardown |
 | `running/grade.py` | The hard checks and the snapshot diff |
 | `running/extract.py` | Fact extraction for `answer_facts` |
+| `running/constants.py` | The extractor prompt, number tolerances, diff limits |
 | **`comparing/`** | **Comparing two runs** |
 | `comparing/compare.py` | Comparing two runs, metrics, the gate |
 | `comparing/report.py` | The text report for `compare` and `gate` |
+| `comparing/constants.py` | The error share limit, gate names, the gate report version, report limits |
 | **`drafting/`** | **Drafting scenarios from traces**, see [Drafting from traces](concepts/12-drafting.md#in-the-code) |
 | `drafting/trace.py` | Traces and the `TraceSource` protocol |
 | `drafting/cut.py` | Choosing the turn under test |
 | `drafting/scaffold.py` | The mechanical part of a draft, built without the LLM |
-| `drafting/draft.py` | The drafter prompt and the retry loop |
+| `drafting/draft.py` | Building the drafter prompt and the retry loop |
 | `drafting/truth.py` | Ground truth by running the reference calls |
 | `drafting/pipeline.py` | `draft_traces()`, from traces to validated drafts |
 | `drafting/review.py` | Draft and review files, `approve()`, `reject()` |
+| `drafting/constants.py` | The drafter system prompt, prompt and step limits, scaffold thresholds, review file names |
 
 ## Flow
 

@@ -5,9 +5,9 @@ import pytest
 from fakes import FakeDraftingEnvironment, FakeDraftModel
 
 from probelauf import DraftResult, Trace, parse_trace, select_cut
+from probelauf.drafting.constants import RECORDED
 from probelauf.drafting.cut import Cut
 from probelauf.drafting.draft import (
-    RECORDED,
     DraftInputs,
     DraftModel,
     build_messages,

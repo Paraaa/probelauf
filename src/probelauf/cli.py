@@ -39,11 +39,11 @@ from probelauf.drafting.review import ReviewError, approve, list_drafts, reject
 from probelauf.drafting.trace import TraceError
 from probelauf.llm import JsonCompleter, LlmError
 from probelauf.project.config import (
-    PROJECT_DIR,
     ConfigError,
     Project,
     load_project,
 )
+from probelauf.project.constants import PROJECT_DIR
 from probelauf.project.init import init_project
 from probelauf.project.store import (
     Result,

@@ -17,18 +17,12 @@ missing       no valid results on one side
 from dataclasses import dataclass, field
 from typing import Literal
 
-from probelauf.project.store import DRAFT, Result, Run
+from probelauf.comparing.constants import ERROR_SHARE_LIMIT, ERROR_STATUSES, GATE_NAMES
+from probelauf.project.constants import DRAFT
+from probelauf.project.store import Result, Run
 
 type ScenarioClass = Literal["broke", "fixed", "stable_pass", "stable_fail", "noise", "missing"]
 """How a scenario changed from baseline to candidate, see the module docstring."""
-
-ERROR_SHARE_LIMIT = 0.10
-"""The comparison is invalid if more than this share of the candidate's results are errors."""
-
-GATE_NAMES = {0: "pass", 1: "review", 2: "block", 3: "invalid"}
-"""Gate exit code to its name."""
-
-_ERRORS = ("env_error", "harness_error")
 
 
 @dataclass(frozen=True)
@@ -276,7 +270,7 @@ def metrics(results: list[Result]) -> Metrics:
         Metrics: See :class:`Metrics`.
     """
     passed = sum(r.status == "pass" for r in results)
-    errors = sum(r.status in _ERRORS for r in results)
+    errors = sum(r.status in ERROR_STATUSES for r in results)
     valid = len(results) - errors
     by_scenario: dict[str, list[Result]] = {}
     for r in results:
@@ -289,7 +283,7 @@ def metrics(results: list[Result]) -> Metrics:
         errors=errors,
         results=len(results),
         mean_steps=_mean([r.steps for r in results if r.steps is not None]),
-        mean_duration_s=_mean([r.duration_s for r in results if r.status not in _ERRORS]),
+        mean_duration_s=_mean([r.duration_s for r in results if r.status not in ERROR_STATUSES]),
         mean_tokens=_mean([r.usage.tokens for r in results if r.usage]),
         cost=sum(costs) if costs else None,
     )

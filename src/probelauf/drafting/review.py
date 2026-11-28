@@ -25,18 +25,10 @@ from probelauf.core.scenario import (
     load_scenario,
     read_scenarios,
 )
+from probelauf.drafting.constants import MAX_REJECTIONS_IN_PROMPT, REJECTED_FILE, REVIEW_SUFFIX
 from probelauf.drafting.draft import DraftResult, render_trace
 from probelauf.project.config import Project
 from probelauf.project.store import Result, Transcript
-
-REVIEW_SUFFIX = ".review.md"
-"""Suffix of the evidence file next to each draft YAML."""
-
-REJECTED_FILE = "rejected.jsonl"
-"""Rejection log in the drafts directory, one JSON object per line."""
-
-MAX_REJECTIONS_IN_PROMPT = 10
-"""How many recent rejection reasons the drafter sees."""
 
 ValidationStatus = Literal["pass", "fail", "error", "skipped"]
 """Outcome of a draft's validation runs against the policy config."""
@@ -271,7 +263,9 @@ def rejection_reasons(project: Project) -> list[str]:
         project (Project): The project.
 
     Returns:
-        list[str]: At most :data:`MAX_REJECTIONS_IN_PROMPT` reasons, oldest first.
+        list[str]: At most
+            :data:`~probelauf.drafting.constants.MAX_REJECTIONS_IN_PROMPT` reasons, oldest
+            first.
     """
     return [e.reason for e in load_rejections(project)][-MAX_REJECTIONS_IN_PROMPT:]
 

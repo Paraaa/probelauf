@@ -10,7 +10,6 @@ Layout inside ``.probelauf/``::
 
 import json
 import os
-import re
 import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -32,14 +31,10 @@ from probelauf.core.scenario import (
 )
 from probelauf.core.toolcall import ToolCall
 from probelauf.project.config import AgentConfig, Project
-
-DRAFT = "draft"
-"""Benchmark name of a run over the current scenarios instead of a release."""
+from probelauf.project.constants import DRAFT, NAME_PATTERN
 
 Status = Literal["pass", "fail", "env_error", "harness_error"]
 """Outcome of one scenario repeat. Errors never count as agent failures."""
-
-_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
 class StoreError(ValueError):
@@ -221,7 +216,7 @@ class RunInfo(Model):
 
     Attributes:
         run_id (str): ``YYYYMMDD-HHMMSS-<config>-<4 hex>``, UTC.
-        benchmark (str): Benchmark name, or :data:`DRAFT`.
+        benchmark (str): Benchmark name, or :data:`~probelauf.project.constants.DRAFT`.
         config (ConfigRef): The agent config, see :class:`ConfigRef`.
         environment_version (str): From :meth:`~probelauf.core.adapters.Environment.version`.
         k (int): Repeats per scenario.
@@ -370,7 +365,7 @@ class RunWriter:
         Args:
             runs_dir (Path): Parent of the run directory, usually
                 :attr:`~probelauf.project.config.Project.runs_dir`.
-            benchmark (str): Benchmark name, or :data:`DRAFT`.
+            benchmark (str): Benchmark name, or :data:`~probelauf.project.constants.DRAFT`.
             config (AgentConfig): From :func:`~probelauf.project.config.load_agent_config`.
             environment_version (str): From :meth:`~probelauf.core.adapters.Environment.version`.
             k (int): Repeats per scenario.
@@ -565,7 +560,7 @@ def latest_run(project: Project, config: str, benchmark: str) -> RunInfo | None:
     Args:
         project (Project): Provides :attr:`~probelauf.project.config.Project.runs_dir`.
         config (str): Agent config name.
-        benchmark (str): Benchmark name, or :data:`DRAFT`.
+        benchmark (str): Benchmark name, or :data:`~probelauf.project.constants.DRAFT`.
 
     Returns:
         RunInfo | None: The newest matching :class:`RunInfo`, or ``None``.
@@ -592,7 +587,7 @@ def _write_atomic(path: Path, text: str) -> None:
 
 
 def _check_name(name: str, what: str) -> None:
-    if not _NAME.match(name):
+    if not NAME_PATTERN.match(name):
         raise StoreError(f"invalid {what} {name!r}")
 
 

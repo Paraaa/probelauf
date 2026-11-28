@@ -8,12 +8,12 @@ from probelauf.core.scenario import Scenario, read_scenarios
 from probelauf.drafting.review import list_drafts
 from probelauf.drafting.truth import check_history_calls
 from probelauf.project.config import (
-    PROJECT_DIR,
     ConfigError,
     Project,
     import_factory,
     load_agent_config,
 )
+from probelauf.project.constants import PROJECT_DIR
 from probelauf.project.store import StoreError, list_benchmarks, load_benchmark
 from probelauf.running.run import running_environment
 

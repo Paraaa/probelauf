@@ -13,7 +13,6 @@ under test, separate from the system's own code::
 import hashlib
 import importlib
 import json
-import re
 import sys
 import tomllib
 from collections.abc import Callable
@@ -27,17 +26,12 @@ from pydantic import Field, ValidationError
 from probelauf._model import Model
 from probelauf.core.adapters import AgentUnderTest, Environment, Usage
 from probelauf.drafting.trace import TraceSource
-
-PROJECT_DIR = ".probelauf"
-"""Folder that holds everything Probelauf owns in a project."""
-
-PROJECT_FILE = "probelauf.toml"
-"""Project file inside :data:`PROJECT_DIR`."""
-
-DEFAULT_MAX_STEPS = 10
-"""Step budget for scenarios that don't set ``max_steps``, unless ``probelauf.toml`` changes it."""
-
-_CONFIG_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+from probelauf.project.constants import (
+    DEFAULT_MAX_STEPS,
+    NAME_PATTERN,
+    PROJECT_DIR,
+    PROJECT_FILE,
+)
 
 
 class ConfigError(ValueError):
@@ -334,7 +328,7 @@ def load_agent_config(project: Project, name: str) -> AgentConfig:
     Raises:
         ConfigError: The name is invalid, the file is missing or isn't a YAML mapping.
     """
-    if not _CONFIG_NAME.match(name):
+    if not NAME_PATTERN.match(name):
         raise ConfigError(f"invalid config name {name!r}")
     candidates = [project.configs_dir / f"{name}.yaml", project.configs_dir / f"{name}.yml"]
     file = next((c for c in candidates if c.is_file()), None)

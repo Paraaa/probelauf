@@ -15,13 +15,8 @@ from probelauf._text import to_json
 from probelauf.core.adapters import AgentTurn, Snapshot
 from probelauf.core.scenario import Row, Scenario, StatePredicate
 from probelauf.project.store import Check
+from probelauf.running.constants import MAX_DIFF_LINES, MISSING
 from probelauf.running.extract import ExtractionError, FactExtractor, compare_facts
-
-MISSING = "<missing>"
-"""Shown in check details for a column the row doesn't have."""
-
-MAX_DIFF_LINES = 20
-"""Diff lines shown in a failed ``state_unchanged`` check before the rest is summarized."""
 
 
 def grade(

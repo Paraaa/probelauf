@@ -3,16 +3,8 @@
 from importlib.resources import files
 from pathlib import Path
 
-from probelauf.project.config import PROJECT_DIR, ConfigError, Project, load_project
-
-_FILES = {
-    "probelauf.toml": "probelauf.toml",
-    "probelauf_adapters.py": "probelauf_adapters.py",
-    ".gitignore": "gitignore",
-    "configs/baseline.yaml": "baseline.yaml",
-    "scenarios/example-read-only-001.yaml": "example-read-only-001.yaml",
-}
-"""Path inside ``.probelauf/`` to its template in ``probelauf/project/templates/``."""
+from probelauf.project.config import ConfigError, Project, load_project
+from probelauf.project.constants import PROJECT_DIR, TEMPLATE_FILES
 
 
 def init_project(path: str | Path = ".") -> Project:
@@ -39,7 +31,7 @@ def init_project(path: str | Path = ".") -> Project:
     if root.exists() and not root.is_dir():
         raise ConfigError(f"{root} is not a directory")
     templates = files("probelauf.project") / "templates"
-    for dest, source in _FILES.items():
+    for dest, source in TEMPLATE_FILES.items():
         out = target / dest
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text((templates / source).read_text(encoding="utf-8"), encoding="utf-8")

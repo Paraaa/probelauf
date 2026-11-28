@@ -282,7 +282,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "A comparison and its gate decision, as written by ``gate --format json``.\n\nAttributes:\n    version (int): :data:`GATE_REPORT_VERSION`.\n    decision (DecisionReport): The verdict.\n    baseline (RunSummary): The reference run.\n    candidate (RunSummary): The run being judged.\n    config_changed (bool): The agent config differs.\n    environment_changed (bool): The environment version differs.\n    warnings (list[str]): Caveats for reading the result.\n    invalid_reasons (list[str]): Why the runs can't be compared, empty if they can.\n    scenarios (list[ScenarioReport]): One entry per scenario in either run, by id.",
+  "description": "A comparison and its gate decision, as written by ``gate --format json``.\n\nAttributes:\n    version (int): :data:`~probelauf.comparing.constants.GATE_REPORT_VERSION`.\n    decision (DecisionReport): The verdict.\n    baseline (RunSummary): The reference run.\n    candidate (RunSummary): The run being judged.\n    config_changed (bool): The agent config differs.\n    environment_changed (bool): The environment version differs.\n    warnings (list[str]): Caveats for reading the result.\n    invalid_reasons (list[str]): Why the runs can't be compared, empty if they can.\n    scenarios (list[ScenarioReport]): One entry per scenario in either run, by id.",
   "properties": {
     "version": {
       "default": 1,

@@ -8,9 +8,9 @@ from typer.testing import CliRunner
 
 import probelauf.cli as cli
 from probelauf import load_scenario
+from probelauf.drafting.constants import REJECTED_FILE
 from probelauf.drafting.pipeline import DraftRunSummary, draft_traces
 from probelauf.drafting.review import (
-    REJECTED_FILE,
     ReviewError,
     approve,
     list_drafts,

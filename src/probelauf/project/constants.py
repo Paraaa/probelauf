@@ -1,0 +1,27 @@
+"""Constants of the project stage: folder layout, defaults and names."""
+
+import re
+
+PROJECT_DIR = ".probelauf"
+"""Folder that holds everything Probelauf owns in a project."""
+
+PROJECT_FILE = "probelauf.toml"
+"""Project file inside :data:`PROJECT_DIR`."""
+
+DEFAULT_MAX_STEPS = 10
+"""Step budget for scenarios that don't set ``max_steps``, unless ``probelauf.toml`` changes it."""
+
+DRAFT = "draft"
+"""Benchmark name of a run over the current scenarios instead of a release."""
+
+NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+"""Allowed names of agent configs, benchmarks and runs."""
+
+TEMPLATE_FILES = {
+    "probelauf.toml": "probelauf.toml",
+    "probelauf_adapters.py": "probelauf_adapters.py",
+    ".gitignore": "gitignore",
+    "configs/baseline.yaml": "baseline.yaml",
+    "scenarios/example-read-only-001.yaml": "example-read-only-001.yaml",
+}
+"""Path inside ``.probelauf/`` to its template in ``probelauf/project/templates/``."""

@@ -10,6 +10,7 @@ import yaml
 from pydantic import AwareDatetime, Field, ValidationError, field_validator, model_validator
 
 from probelauf._model import Model
+from probelauf.core.constants import SCENARIO_ID_PATTERN
 from probelauf.core.toolcall import ToolArgs, ToolCall
 
 Scalar = str | int | float | bool | None
@@ -23,8 +24,6 @@ Row = dict[str, Any]
 
 Fixtures = dict[str, list[Row]]
 """Table name to rows, as in :attr:`Scenario.fixtures`."""
-
-_ID_PATTERN = r"^[a-z0-9]+(-[a-z0-9]+)*$"
 
 
 class ScenarioError(ValueError):
@@ -191,7 +190,7 @@ class Scenario(Model):
             of the content hash, but not of grading.
     """
 
-    id: str = Field(pattern=_ID_PATTERN)
+    id: str = Field(pattern=SCENARIO_ID_PATTERN)
     version: int = Field(ge=1)
     clock: AwareDatetime
     user: UserSpec

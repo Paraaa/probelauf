@@ -21,14 +21,13 @@ from pathlib import Path
 from probelauf.core.adapters import AgentTurn, AgentUnderTest, Environment, Snapshot, Usage
 from probelauf.core.scenario import Scenario, load_scenarios
 from probelauf.project.config import (
-    DEFAULT_MAX_STEPS,
     AgentConfig,
     Price,
     Project,
     load_agent_config,
 )
+from probelauf.project.constants import DEFAULT_MAX_STEPS, DRAFT
 from probelauf.project.store import (
-    DRAFT,
     Check,
     Result,
     RunWriter,
@@ -98,7 +97,7 @@ def run(
         project (Project): From :func:`~probelauf.project.config.load_project`.
         config_name (str): Agent config in :attr:`~probelauf.project.config.Project.configs_dir`.
         benchmark (str | None): Released benchmark name. ``None`` runs the current
-            scenarios as a :data:`~probelauf.project.store.DRAFT` run.
+            scenarios as a :data:`~probelauf.project.constants.DRAFT` run.
         k (int | None): Repeats per scenario, defaults to
             :attr:`~probelauf.project.config.Project.k`.
         scenario_filter (str | None): Glob on the scenario id, e.g. ``"invoice-*"``.
@@ -178,7 +177,7 @@ def run_scenarios(
         scenarios (list[Scenario]): What to run, in order.
         runs_dir (Path): Where the run directory is created, e.g.
             :attr:`~probelauf.project.config.Project.runs_dir`.
-        benchmark (str): Benchmark name, or :data:`~probelauf.project.store.DRAFT`.
+        benchmark (str): Benchmark name, or :data:`~probelauf.project.constants.DRAFT`.
         k (int): Repeats per scenario.
         max_steps_default (int): Step budget for scenarios that don't set ``max_steps``.
         pricing (dict[str, Price] | None): Model prices for the cost of each attempt, see

@@ -12,8 +12,8 @@ from probelauf.comparing.compare import (
     compare,
     gate,
 )
+from probelauf.comparing.constants import GATE_REPORT_VERSION
 from probelauf.comparing.formats import (
-    GATE_REPORT_VERSION,
     DecisionReport,
     FailedAttempt,
     GateReport,
@@ -121,9 +121,9 @@ from probelauf.project.config import (
     load_policy_config,
     load_project,
 )
+from probelauf.project.constants import DRAFT
 from probelauf.project.init import init_project
 from probelauf.project.store import (
-    DRAFT,
     Check,
     CheckData,
     ConfigRef,

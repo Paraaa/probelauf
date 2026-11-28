@@ -11,14 +11,9 @@ from probelauf.comparing.compare import (
     ScenarioComparison,
     metrics,
 )
+from probelauf.comparing.constants import DETAIL_LINES, MAX_REPEAT_LINES
 from probelauf.project.store import Result, Run, RunInfo, Transcript
 from probelauf.running.grade import diff_snapshots
-
-DETAIL_LINES = 3
-"""Lines of a failing check's detail shown per check."""
-
-MAX_REPEAT_LINES = 10
-"""Failing repeats listed per run and scenario before the rest is summarized."""
 
 
 def format_report(comparison: Comparison, decision: Decision) -> str:
@@ -153,7 +148,7 @@ def _failed_repeats(side: str, results: list[Result], run_id: str, scenario_id: 
 
 
 def _check_details(result: Result) -> list[str]:
-    """The failed checks of one result, with their details cut to :data:`DETAIL_LINES`."""
+    """The failed checks of one result, details cut to :data:`~.constants.DETAIL_LINES`."""
     lines: list[str] = []
     for check in result.checks:
         if check.passed:
