@@ -38,8 +38,8 @@ Design decisions behind Probelauf core v0.1, and why. How things work is describ
 
 ## Comparing
 
-- **Only consistent flips count.** A scenario is `broke` or `fixed` only if it passed or failed every repeat on both sides. Anything mixed is `noise` and never fails the gate.
-- **Gate exit codes:** `0` pass, `1` review, `2` block (a forbidden tool was called), `3` invalid. CLI errors in `gate` also exit `3`, so CI never reads a broken setup as "review".
+- **Only consistent flips count.** A scenario is `broke` or `fixed` only if it passed or failed every repeat on both sides. Anything mixed is `noise`.
+- **Gate exit codes:** `0` pass, `1` review, `2` block (a forbidden tool was called), `3` invalid. CLI errors in `gate` also exit `3`, so CI never reads a broken setup as "review". Replaced: the gate is removed before v1, see [Scope of v1](#scope-of-v1).
 - **Only complete runs are baselines.** `config@benchmark` resolves to the newest run that finished without being interrupted.
 - **Every failing attempt is findable.** The report lists each repeat that didn't pass, with its failed checks and the `probelauf show` command for its transcript.
 
@@ -66,10 +66,10 @@ Decided on 2026-11-09 while planning drafting scenarios from traces; the tasks a
 - **File-based review.** Drafts and their evidence are files in `.probelauf/drafts/`, approved with `probelauf approve`, rejected with a reason in `rejected.jsonl`. Processed traces are derived from `origin.source_traces` and `rejected.jsonl`, with no extra state.
 - **No splits yet.** Held-out sets only matter once something optimizes against the benchmark.
 - **Code first, the LLM only for judgment.** Clock, history, message under test and the fixtures visible in the trace are built mechanically (the scaffold); the model proposes only reference calls, answer facts, extra fixtures and guards. `tools_forbidden` and `max_steps` are derived. A first version let the model write the whole scenario; with a 4B local model nearly every draft failed on parts that never needed judgment (history shape, invented fields, renamed ids, missing `tools_forbidden`).
-- **Fixtures from recorded results.** Rows come from objects in tool results that match a table's columns, last version wins. This keeps real ids and earlier changes, but puts production data into scenarios: with real traces, the anonymizer is required before scenarios are committed.
+- **Fixtures from recorded results.** Rows come from objects in tool results that match a table's columns, last version wins. This keeps real ids and earlier changes, but puts production data into scenarios: with real traces, they must be anonymized before scenarios are committed (by the export, see [Scope of v1](#scope-of-v1)).
 - **Positive changes need no model.** A positively rated turn that changed state uses its recorded calls as the reference solution; the model is asked only if they don't run on the scaffold.
 - **Dates are given, not computed.** The prompt lists the usual relative dates from the clock; the 4B model repeatedly computed "three months ago" wrong.
-- **Ids and names stay as in the trace.** The drafter doesn't invent pseudonyms; that's the anonymizer's job (open in `TASKS.md`). It keeps ground-truth checks meaningful: expected facts must appear in the results of calls on the same ids.
+- **Ids and names stay as in the trace.** The drafter doesn't invent pseudonyms; that's the export's job. It keeps ground-truth checks meaningful: expected facts must appear in the results of calls on the same ids.
 - **Execution decides the state.** The expected state comes only from the diff of the reference calls (`derive_state`); predicates the drafter gives are guards that must hold.
 - **Expected failures are explicit.** A reference call can carry `expect_error: true` (unknown id in an error-handling scenario); an unexpected failure, or an expected one that succeeds, sends the draft back. A draft may also have no reference calls at all, when the agent should call nothing.
 - **Validation doesn't write runs.** Drafts are checked against the policy config with `run_attempt()`, so `baseline@draft` keeps meaning the newest real draft run.
@@ -78,8 +78,26 @@ Decided on 2026-11-09 while planning drafting scenarios from traces; the tasks a
 ## Documentation
 
 - **VitePress for the site.** `docs/` is the VitePress source folder, with `docs/package.json` as its own small npm project so the Python root stays free of Node files. The Markdown files stay readable on GitHub: `concepts/README.md` is rewritten to `/concepts/`, and links to files outside `docs/` (source, examples) point to the repository if `DOCS_REPO_URL` is set, otherwise they render as plain text. The paper is excluded.
-- **API reference still open.** VitePress doesn't understand the Sphinx roles in the docstrings. Generating API pages separately (Sphinx or mkdocstrings) is decided when the reference is written.
+- **No API reference in v1.** VitePress doesn't understand the Sphinx roles in the docstrings, and a second tool (Sphinx or mkdocstrings) would have to be maintained for a package nobody uses as a library yet. The concept pages, an errors page and the published JSON schemas cover what users need. Idea kept in [ideas.md](ideas.md#api-reference).
+- **Hosted on GitHub Pages**, deployed by a workflow on every push to `main`.
+
+## Scope of v1
+
+Decided on 2026-11-28 while planning what is left before the first release. The steps are in [TASKS.md](../TASKS.md); what was cut is in [ideas.md](ideas.md).
+
+- **Goal.** A real release on GitHub, PyPI and a documentation site, built so it can later be used on a production agent. Development keeps working with example systems; no production system is modelled in the repository.
+- **The core first.** v1 is done when the whole loop has run with a real model on the invoicing example: draft from traces, review, release, run two configs, compare. Variant generator, sampler, validation classification, splits, the user simulator and drafting at scale are out of v1.
+- **No anonymizer in the core.** Traces are anonymized by the export that produces them. An optional module stays an idea, as does a pipeline object that chains the stages.
+- **No gate.** An agent is developed and tested locally (`run`, `compare`, read the report) before it is pushed, so an exit code for CI would only repeat what the developer has already seen. `probelauf gate`, its exit codes, the Markdown format for PR comments and the decision in the JSON report are removed. `compare` instead shows the change in pass rate, forbidden tool calls and the `noise` scenarios that got worse, so partial regressions (3/3 → 1/3) are visible. Kept as an idea with its CI strategy.
+- **Inaction never passes.** `state_unchanged` alone is rejected: a scenario that expects nothing to change also needs `answer_facts` (e.g. `declined: true`), so an agent that does nothing fails. Otherwise a "do nothing" agent passes every refusal scenario, as on τ-bench.
+- **Errors per module.** Every error derives from `ProbelaufError`; each subpackage defines its errors in `exceptions.py`, with finer classes where a cause can be told apart (reset, snapshot, agent, grading). A result records the error class next to the message. A crash of the agent stays a `harness_error`: an adapter can't reliably tell a bug in the agent from a failing model server.
+- **A built-in trace format.** `[draft] traces_dir` reads Probelauf's own trace JSON, so a project whose export writes that format needs no Python. A custom `TraceSource` stays possible; setting both is an error. The format is published as a JSON schema.
+- **Property-based tests with Hypothesis** for the rules the rest of Probelauf relies on (content hash, YAML round trip, store round trip, snapshot diff, fact comparison, classification, cut selection), next to the example tests.
+- **Settings through pydantic-settings.** Model endpoints are read into one settings model per endpoint (prefix, `.env`, validation, the API key as a secret) instead of by hand from `os.environ` with `python-dotenv`. A missing or invalid setting is a `ConfigError` naming the variable.
+- **A local model is enough for development.** `google/gemma-4-e4b` in LM Studio serves agent, extractor and drafter during development; whether a larger model is needed is decided later.
+- **A second example, integrated by the skill.** A small ticketing system is built without adapters, and the integration skill writes them. This tests the skill and shows the adapters aren't shaped around invoicing.
+- **No pytest integration.** A `pytest-probelauf` plugin was considered and rejected: `--only` already selects scenarios like `pytest -k`; a comparison against a baseline isn't a pass/fail test (a scenario that already failed in the baseline isn't a regression); runs against a real model are slow and cost money, so they must not run on every `pytest` call, and pytest-xdist conflicts with the sequential core; and it would be a second interface to maintain. Revisit if users ask to write scenarios in code.
 
 ## Deferred
 
-Not in core v0.1: CI integration beyond the gate's exit code, a multi-turn user simulator, parallel runs, mock and replay environments, environment version pinning, a noise band for aggregate gating, rubrics and soft scores, categories, prompt optimization, and further example systems. Drafting scenarios from traces is planned, see above.
+Not in core v0.1: CI integration, a multi-turn user simulator, parallel runs, mock and replay environments, environment version pinning, rubrics and soft scores, categories, and prompt optimization. More ideas are in [ideas.md](ideas.md).

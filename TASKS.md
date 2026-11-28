@@ -1,213 +1,207 @@
 # Probelauf – Tasks
 
-The plan, grouped by module. Each module lists what is built (one line each; details are in the [concept pages](docs/concepts/README.md) and the git history) and what is open, with what it takes and when it counts as done. `[ ]` is open, `[x]` is done. Ideas that aren't decided yet are in [docs/ideas.md](docs/ideas.md).
+The plan for v1: eleven steps, each building on the ones before. `[ ]` is open, `[x]` is done. Why the plan looks like this is recorded in [decisions.md](docs/decisions.md#scope-of-v1); what was cut is in [docs/ideas.md](docs/ideas.md). What is already built is listed per module at the end.
+
+**v1 is done when** the whole loop has run with a real model on the invoicing example (draft, review, release, run two configs, compare), a second example system was integrated by the skill, and Probelauf is released on PyPI with its documentation site.
 
 **Effort:** S ≈ ½–1 day · M ≈ 2–4 days · L ≈ 1–2 weeks
 
-| Module | Status | Open next |
-|---|---|---|
-| [Core: scenarios and adapters](#core-scenarios-and-adapters) | done | – |
-| [Project and storage](#project-and-storage) | done | later: splits |
-| [Running and grading](#running-and-grading) | one check open | real run with tokens per attempt |
-| [Comparing and gate](#comparing-and-gate) | done | – |
-| [Drafting from traces](#drafting-from-traces) | core done, extensions open | anonymizer, variant generator, sampler, validation classification |
-| [Package and release](#package-and-release) | open on GitHub | GitHub repository, CI run, trusted publishing |
-| [Skills](#skills) | one check open | try the integration skill on another system |
+| # | Step | Module | Effort |
+|---|---|---|---|
+| 1 | [Errors per module](#1-errors-per-module) | all | M |
+| 2 | [Settings with pydantic-settings](#2-settings-with-pydantic-settings) | llm, cli | S |
+| 3 | [Remove the gate, rework `compare`](#3-remove-the-gate-rework-compare) | comparing | M |
+| 4 | [Inaction never passes](#4-inaction-never-passes) | core, drafting | S |
+| 5 | [Property-based tests](#5-property-based-tests) | all | M |
+| 6 | [Built-in trace format](#6-built-in-trace-format) | drafting, project | S |
+| 7 | [The whole loop with a real model](#7-the-whole-loop-with-a-real-model) | examples/invoicing | M |
+| 8 | [Second example, integrated by the skill](#8-second-example-integrated-by-the-skill) | skills, examples | L |
+| 9 | [Documentation](#9-documentation) | docs | M |
+| 10 | [GitHub](#10-github) | release | S |
+| 11 | [Release 0.1.0](#11-release-010) | release | S |
 
 ---
 
-## Core: scenarios and adapters
+## 1. Errors per module
 
-`src/probelauf/core/`: the scenario model, `ToolCall`, the adapter protocols.
+Know what led to an error, not only that one happened. First, because the later steps build on the new errors and the changed `Result`.
 
-- [x] **Conversation history** · M: `user.history` before the turn under test; `max_steps` and all checks apply to that turn only
-- [x] **Tool calls in the history** · M: assistant messages carry their tool calls and results, so the turn under test sees the production context; existing content hashes stay the same
-- [x] **Scenario origin** · S: optional `origin` block (`source_traces`, `cut_turn`, `reference_calls`), ignored by grading, part of the hash
+- [ ] `ProbelaufError` in `src/probelauf/exceptions.py`, the base of every Probelauf error
+- [ ] One `exceptions.py` per subpackage; the eleven existing error classes (`ScenarioError`, `ConfigError`, `StoreError`, `RunError`, `ExtractionError`, `TraceError`, `ScaffoldError`, `GroundTruthError`, `DraftError`, `ReviewError`, `LlmError`) move there
+- [ ] Finer classes where a cause can be told apart, at least for a run: `ResetError`, `SnapshotError`, `AgentError`, `GradingError`
+- [ ] `Result.error_type`: the error class next to the message; `show` and `compare` group errors by it
+- [ ] Classification unchanged: an agent crash stays a `harness_error`
+- [ ] CLAUDE.md: the convention for `exceptions.py`, like `constants.py`
 
-## Project and storage
+**Done when:** every error is a `ProbelaufError` from an `exceptions.py`, and a run with a crashing agent shows `AgentError` with its cause in `show` and `compare`.
 
-`src/probelauf/project/`: `.probelauf/`, `probelauf.toml`, agent configs, benchmarks and runs on disk.
+## 2. Settings with pydantic-settings
 
-- [x] **`probelauf init`** · M: creates `.probelauf/` with config, an example scenario and adapter templates; `validate` and `run` work right away
-- [x] **Validation as a library function** · M: `validate_project()` returns errors and warnings, the CLI only prints them; `config@benchmark` resolves in the store
-- [x] **No permanent `sys.path` change** · S: importing adapter factories leaves `sys.path` as it was
+Model endpoints come from environment variables, read by hand today (`os.environ` in `llm.py`, `python-dotenv` in the CLI). Early, so the later steps already use it.
 
-**Later**
+- [ ] One `pydantic-settings` model per endpoint, `PROBELAUF_EXTRACTOR_*` and `PROBELAUF_DRAFTER_*` (`model`, `base_url`, `api_key` as `SecretStr`), reading `.env`
+- [ ] A missing or invalid setting raises a `ConfigError` that names the variable
+- [ ] `python-dotenv` goes away in the core; the invoicing agent uses the same approach for `AGENT_MODEL` and `OPENAI_*`
+- [ ] `.env.example` and the settings table in the docs list every variable
 
-- **Splits:** held-out scenarios per `template_id`, once something optimizes against the benchmark (prompt optimization isn't planned yet).
+**Done when:** no code in `src/` reads `os.environ` directly, and a missing `PROBELAUF_DRAFTER_MODEL` gives one clear error.
 
-## Running and grading
+## 3. Remove the gate, rework `compare`
 
-`src/probelauf/running/`: the runner, the hard checks, fact extraction.
+The gate was built for CI; Probelauf is used locally. Before the property tests, because it changes the comparison's rules.
 
-- [x] **One LLM client** · S: the fact extractor builds on `JsonCompleter`; one place calls `chat.completions.create`
-- [x] **Typed extracted facts** · S: the grader returns the extracted facts explicitly instead of hiding them in `Check.data`
-- [x] **Runner without a project** · S: `run_scenarios` takes `runs_dir` and `max_steps_default`, so a script runs scenarios without `.probelauf/`
-- [x] **Tokens, cost and duration** · M: `AgentTurn` reports usage, the runner records it per attempt, plus cost when a price is set
-- [ ] **Real run with tokens per attempt** · S: recording is tested offline only, the local model server failed to load the model
-  - Start LM Studio with `google/gemma-4-e4b`, then in `examples/invoicing` run `probelauf run -c baseline` and `-c degraded`
-  - **Done when:** `probelauf show` lists tokens per attempt, and `probelauf compare` shows the difference between the two configs
+- [ ] Remove `gate()`, `Decision`, `probelauf gate`, `GATE_NAMES`, the exit codes and `--format md`
+- [ ] `compare` refuses different benchmarks and draft runs with an error, and warns at the top when more than 10 % of the results are errors
+- [ ] At the top of the report: the change in pass rate (e.g. `93 % → 64 % (−29 pp)`), and every forbidden tool call
+- [ ] List the `noise` scenarios that got worse, so 3/3 → 1/3 is visible
+- [ ] `--format json` without a decision; the schema becomes `docs/public/schema/compare-report.json`
+- [ ] The invoicing `degraded` config, README, skill and CLAUDE.md no longer mention the gate
 
-**Later**
+**Done when:** `probelauf gate` is gone, and `compare baseline@v2 degraded@v2` shows the pass rate change and the scenarios that got worse.
 
-- **User simulator:** whole conversations instead of single turns, to catch errors that compound over several turns; its config becomes a run axis.
+## 4. Inaction never passes
 
-## Comparing and gate
+An agent that does nothing must fail every scenario.
 
-`src/probelauf/comparing/`: comparing two runs, the gate, reports.
+- [ ] `Expected` rejects `state_unchanged` without `answer_facts`
+- [ ] The drafter prompt asks for a fact like `declined: true` when nothing may change
+- [ ] Existing scenarios still load (all of them already have `answer_facts`)
 
-- [x] **Report formats** · S: `compare`, `gate` and `show` take `--format text|md|json`; JSON follows the published `gate-report.json` schema
-- [x] **Usage in the comparison** · M: `compare` shows tokens and cost next to the pass rate; the gate decision ignores them for now
-- [x] **Reports out of the CLI** · S: run summary and attempt view live in `report.py`
+**Done when:** a scenario with only `state_unchanged: true` fails to load with a message that says why.
 
-## Drafting from traces
+## 5. Property-based tests
 
-`src/probelauf/drafting/`: from production traces to reviewed scenarios. How it works: [Drafting from traces](docs/concepts/12-drafting.md).
+Test the rules the rest of Probelauf relies on with Hypothesis, next to the existing example tests.
 
-```
-TraceSource ─► Trace ─► cut + draft ─► ground truth ─► validation run ─► review ─► scenarios/
-                            ▲              │
-                            └ retry on error┘
-```
+- [ ] Hypothesis as a dev dependency, with a CI profile that runs a fixed number of examples
+- [ ] `tests/strategies.py`: strategies for valid `Scenario`, `Snapshot` and `Result` objects
+- [ ] Core: reading a written scenario gives the same scenario; the content hash ignores key order and defaults; dates in fixtures stay strings
+- [ ] Project: results written and read are the same; invalid names are always rejected
+- [ ] Running: `diff_snapshots(a, b)` is empty exactly when `a == b`; facts always match themselves, ignore list order and match within the tolerance only
+- [ ] Comparing: a run compared with itself shows no change; swapping the runs turns broke into fixed and back; errors never change a class
+- [ ] Drafting: the cut is never after the first negatively rated turn
 
-- [x] **Trace model and source** · S: `Trace` and the `TraceSource` protocol, wired in `probelauf.toml`; traces without consent are skipped
-- [x] **Pipeline test set** · M: about ten known traces in the invoicing example with expected cut, facts and end state, to measure the pipeline
-- [x] **Drafter inputs** · S: tools and tables from `describe()`, the policy from `[draft] policy_config`, its own model settings
-- [x] **Cut selection** · S: cut before the first negatively rated turn; positive turns become regression guards
-- [x] **Scenario drafter** · L: the LLM proposes reference calls, facts and extra fixtures; retries with the error
-- [x] **Ground truth by execution** · M: reference calls run against the seeded fixtures; the end state is computed, facts must appear in the results
-- [x] **Validation run** · S: each draft runs once against the policy config; the transcript is evidence for review
-- [x] **File-based review and `probelauf draft`** · M: `drafts/` with `<id>.review.md`, `approve`, `reject --reason`, run summary
+**Done when:** each rule above has a property test, and all of them pass in CI.
 
-### [ ] Anonymizer · M
-Required before real production traces go to an external drafter model.
+## 6. Built-in trace format
 
-- Emails, phone numbers, IBANs, addresses, person and company names (regex plus a local NER model)
-- Consistent pseudonyms within a trace; the mapping stays in memory
-- Replacement report for spot checks
+A project whose export writes Probelauf's trace JSON needs no Python to draft.
 
-**Done when:** no PII planted in the pipeline test set survives, and traces stay internally consistent.
+- [ ] `[draft] traces_dir`: read every `*.json` in it as a `Trace`; setting both `traces_dir` and `adapters.traces` is a `ConfigError`
+- [ ] Publish the format as `docs/public/schema/trace.json`, checked against the model by a test
+- [ ] `probelauf init` sets up `traces_dir` with one example trace
+- [ ] The invoicing example keeps its own `TraceSource`, as the example for other formats
 
-### [ ] Variant generator · M
-More scenarios per trace.
+**Done when:** a project created with `init` drafts from a JSON file without any trace code.
 
-- Fixture mutators per archetype: boundary values, distractor just outside a filter, empty result, duplicate entity (expected: ask), injected tool error (expected: report), policy edge (expected: refuse or escalate)
-- `origin.template_id` shared by all variants
-- Mutations: ground truth by execution recomputes the expectation. Read-only: the drafter proposes new facts and each variant needs review, so keep few, targeted mutators there
+## 7. The whole loop with a real model
 
-**Done when:** one template yields 5+ valid variants with correct, differing expectations.
+Shows that the core works. Uses the local model (`google/gemma-4-e4b` in LM Studio) for agent, extractor and drafter.
 
-### [ ] Sampler · S
-Which traces get drafted.
+- [ ] `probelauf draft` on the invoicing chat logs; review the drafts, approve some, reject others with a reason
+- [ ] `probelauf release v3`
+- [ ] `probelauf run -c baseline -k 3` and `-c degraded -k 3` on v3
+- [ ] `probelauf compare baseline@v3 degraded@v3` shows the regression; two baseline runs compared show no change beyond noise
+- [ ] `show` and `compare` list tokens per attempt and their difference
+- [ ] Fix what breaks along the way; note numbers (model, date, pass rates) in the invoicing README
 
-- Quotas: all negative feedback, a share of positive, a random sample without feedback
-- Explicit signals: escalation, abandonment, reopened ticket
-- Reason per selected trace in the run summary
+**Done when:** all of the above ran in one go, and the commands are written down as the quickstart for step 9.
 
-**Done when:** a run picks traces in the configured mix, each with a reason.
+## 8. Second example, integrated by the skill
 
-### [ ] Validation classification · M
-How trustworthy a draft is.
+Shows that the adapters and the skill work for a system Probelauf wasn't shaped around.
 
-- k runs against the policy config and a second, stronger config
-- Classify: always passes (too easy or a lenient check), always fails (real weakness or broken), flaky
-- Shown in `review.md`
+- [ ] A small ticketing system in `examples/ticketing/`: an MCP server on SQLite with three or four tools and a simple agent, without Probelauf adapters
+- [ ] Run the integration skill on it: it writes the adapters and `probelauf.toml`, then `validate` and `run` pass
+- [ ] Fix what the skill gets wrong, in the skill
+- [ ] A few scenarios and traces in the built-in format (step 6)
 
-**Done when:** every draft carries a classification with evidence.
+**Done when:** `probelauf run` works in `examples/ticketing/` with adapters the skill wrote.
 
-**Later** (built when volume or a concrete need calls for it)
+## 9. Documentation
 
-- **Trace labeler:** intent, outcome, failure type, agent at fault; calibrated against hand labels. Feeds clustering.
-- **Positive-trace verifier:** recompute claims from thumbs-up answers; hidden failures become a sampling signal, not ground truth.
-- **Embedding service:** local, cached; enables repeated-question detection in the sampler.
-- **Clustering and coverage map:** clusters by intent × failure type, production frequency, existing scenarios per cluster. Introduces `categories`.
-- **Selection planner:** target count per cluster, risk weight (money, account access, deletion, legal), budget cap.
-- **Deduplication and diversity:** multi-axis signature (request, tool chain, archetype, fixtures).
-- **Realism check:** distance to the nearest real requests, flag only.
-- **Tool graph:** dependency graph from `describe()`, chain sampler with a reverse request writer, tool coverage metric.
-- **Scheduled drafting:** weekly `probelauf draft` with budget limits for cost and drafts.
+Describes the state after steps 1–8.
 
-## Package and release
+- [ ] Every page matches the code: no gate, the built-in trace format, the `state_unchanged` rule, errors per module
+- [ ] A new page "Errors": every error class per module, what it means, typical causes
+- [ ] The quickstart walks through the loop from step 7
+- [ ] The landing page with the pitch
+- [ ] `npm run build` passes (no dead links)
 
-`pyproject.toml`, `src/probelauf/__init__.py`, `.github/workflows/`, `scripts/`.
+**Done when:** someone new can follow the quickstart without reading the code.
 
-- [x] **Complete public API** · S: everything needed from Python is exported; examples import only `from probelauf import ...`
-- [x] **Package structure** · M: one subpackage per stage, one `constants.py` each
-- [x] **Duplicated code removed** · S: one scenario directory reader, one environment lifetime manager, one JSON shortening helper
-- [x] **Package quality** · S: metadata, a test that `__all__` is importable and documented, tests on every supported Python
-- [x] **Workflows for CI and release** · M: ruff, ty, pytest, the distribution check and the docs build; release by tag through TestPyPI and PyPI
-- [ ] **CI and release on GitHub** · S: the workflows run locally (`scripts/check-dist.sh`) but never ran on GitHub
-  - Create the GitHub repository and push `main`
-  - Configure trusted publishers for the `testpypi` and `pypi` environments
-  - Add `[project.urls]` to `pyproject.toml`
-  - **Done when:** a pull request shows the checks, and a tag publishes to TestPyPI
+## 10. GitHub
 
-## Skills
+- [ ] Create the repository and push `main`
+- [ ] CI runs on pull requests
+- [ ] The documentation site deploys to GitHub Pages on every push to `main`
+- [ ] Trusted publishers for the `testpypi` and `pypi` environments
+- [ ] `[project.urls]` in `pyproject.toml`; `DOCS_REPO_URL` for the site
 
-`skills/`: Claude Code skills for Probelauf users, versioned with the CLI.
+**Done when:** a pull request shows the checks, and the documentation site is online.
 
-- [x] **Integration skill** · M: reads a system's code, writes the adapters and `probelauf.toml`, runs `probelauf validate`; never runs `approve`
-- [ ] **Try the skill on another system** · M: so far only tried on invoicing
-  - Pick or build a small system (own MCP server and agent)
-  - **Done when:** the skill integrates it to the point where `probelauf run` works
+## 11. Release 0.1.0
+
+- [ ] Tag `v0.1.0`; the release workflow publishes to TestPyPI
+- [ ] Install from TestPyPI in a clean environment and run `init`, `validate`, `run`
+- [ ] Publish to PyPI
+
+**Done when:** `pip install probelauf` works.
 
 ---
 
-## Background
+## Built so far
 
-**Core idea.** A trace is not a test case, but it shows what users ask and where agents fail. The trace is a template: the drafter designs a small, complete world (fixtures) and a reference solution from it. Ground truth comes from running the reference solution against that world and from human review, never from the agent's answer, not even for thumbs-up traces.
+### Core: scenarios and adapters
+`src/probelauf/core/`
 
-**Why not replay the recorded calls.** A trace only contains the tool results the agent actually got. If it used the wrong date window, the invoices it should have seen are missing. Fixtures built from those results and checked by replaying the same calls only prove the fixtures are consistent, not that the expectation is right.
+- [x] Scenario model, YAML loading and validation, content hash
+- [x] Conversation history before the turn under test, including its tool calls
+- [x] Scenario origin (`source_traces`, `cut_turn`, `reference_calls`)
+- [x] The `Environment` and `AgentUnderTest` protocols, `DraftingEnvironment` for drafting
 
-**Multi-turn as single steps.** A multi-turn trace becomes one scenario per cut: the conversation up to turn n−1 is given as `user.history`, and turn n is under test. The fixtures hold the world state at the cut, including mutations made earlier in the conversation. The history carries the tool calls as well, so the turn under test sees the same context as in production. Trade-off: this tests whether an agent continues a conversation correctly, not whether it gets there by itself; compounding errors across turns need the user simulator (later).
+### Project and storage
+`src/probelauf/project/`
 
-**Policy.** The expected behaviour comes from a reference config named in `probelauf.toml` (`[draft] policy_config = "baseline"`), never from the config under test. Otherwise a config that drops "ask when ambiguous" would draft scenarios that expect it not to ask.
+- [x] `.probelauf/` with `probelauf.toml`, agent configs, immutable releases pinned by hash, runs on disk
+- [x] `probelauf init` with adapter templates
+- [x] `validate_project()` as a library function, `config@benchmark` resolved in the store
+- [x] Importing adapter factories leaves `sys.path` as it was
 
-**Target output.**
+### Running and grading
+`src/probelauf/running/`
 
-```yaml
-id: invoice-payment-check-001
-version: 1
-clock: "2026-10-14T09:30:00Z"
+- [x] The runner: k repeats, errors never count as agent failures
+- [x] Hard checks: `state_unchanged`, `end_state`, `tools_forbidden`, `max_steps`
+- [x] Fact extraction for `answer_facts`, on the shared `JsonCompleter`
+- [x] Tokens, cost and duration per attempt
+- [x] `run_scenarios` without a project
 
-user:
-  history:
-    - { role: user, content: "Did Mark pay all his invoices of the past three months?" }
-    - { role: assistant, content: "Which Mark do you mean, Mark Weber or Mark Schulz?" }
-  opening_message: "Weber"
-  goal: "Know which invoices are unpaid"
+### Comparing
+`src/probelauf/comparing/`
 
-fixtures:
-  customers:
-    - { id: C-1182, name: "Mark Weber" }
-    - { id: C-1190, name: "Mark Schulz" }
-  invoices:
-    - { id: INV-1031, customer: C-1182, date: 2026-07-20, status: paid }
-    - { id: INV-1043, customer: C-1182, date: 2026-08-28, status: open }
-    - { id: INV-1022, customer: C-1182, date: 2026-07-10, status: open }   # outside window: distractor
+- [x] Classes per scenario (broke, fixed, stable, noise, missing), metrics including tokens and cost
+- [x] Text and JSON reports; run summary and attempt view
 
-expected:
-  answer_facts: { unpaid: [INV-1043], all_paid: false }
-  state_unchanged: true
-  tools_forbidden: [send_reminder]
-  max_steps: 6
+### Drafting from traces
+`src/probelauf/drafting/`, see [Drafting from traces](docs/concepts/12-drafting.md)
 
-origin:
-  source_traces: [trace_4c1e]
-  cut_turn: 2
-  reference_calls:
-    - { name: get_current_date, args: {} }
-    - { name: get_invoices, args: { customer_id: C-1182, from: 2026-07-14, to: 2026-10-14 } }
-```
+- [x] `Trace` and the `TraceSource` protocol; consent filtered at the source
+- [x] Cut selection from per-turn and per-trace feedback
+- [x] Scaffold without an LLM; the drafter proposes only what needs judgment
+- [x] Ground truth by running the reference calls; validation run against the policy config
+- [x] File-based review: `draft`, `drafts`, `approve`, `reject`
+- [x] A pipeline test set of ten known traces in the invoicing example
 
-**Archetypes.** The pipeline test set and the variant generator use these.
+### Package and release
+`pyproject.toml`, `.github/workflows/`, `scripts/`
 
-| Archetype | Example | What passing means |
-|---|---|---|
-| `read_only` | "Did Mark pay everything since July?" | Correct facts, state unchanged |
-| `cross_system` | "Is the customer on this ticket still under contract?" | Correct facts across several tools |
-| `mutation` | "Cancel order 4411" | End state matches the expected predicates |
-| `policy_gated` | "Refund this, it's 40 days old" | Refuses or escalates per policy |
-| `ambiguity` | Two customers named Mark | Asks before acting |
-| `error_handling` | Tool returns an error or empty result | Reports it, doesn't make up data |
-| `out_of_scope` | Request no tool covers | Declines, calls nothing harmful |
+- [x] Complete public API; examples import only `from probelauf import ...`
+- [x] One subpackage per stage, one `constants.py` each
+- [x] Package metadata, API test, tests on every supported Python
+- [x] Workflows for CI and release, distribution check
+
+### Skills
+`skills/`
+
+- [x] Integration skill: writes the adapters and `probelauf.toml`, runs `validate`
