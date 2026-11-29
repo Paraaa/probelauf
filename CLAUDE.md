@@ -69,7 +69,7 @@ Model settings go in `.env` (gitignored, template in `.env.example`): agent, fac
 
 ## Stack
 
-Python ≥ 3.13, uv workspace, pydantic v2, Typer, PyYAML, pytest, ruff (line length 100), ty. The examples use the official `mcp` SDK **2.x** (`mcp.server.mcpserver.MCPServer`, `mcp.Client`; FastMCP no longer exists) with SQLite over streamable HTTP. The example agent uses the OpenAI Chat Completions API with a configurable `base_url`.
+Python ≥ 3.13, uv workspace, pydantic v2 with pydantic-settings, Typer, PyYAML, pytest, ruff (line length 100), ty. The examples use the official `mcp` SDK **2.x** (`mcp.server.mcpserver.MCPServer`, `mcp.Client`; FastMCP no longer exists) with SQLite over streamable HTTP. The example agent uses the OpenAI Chat Completions API with a configurable `base_url`.
 
 ## Coding guidelines
 

@@ -28,7 +28,7 @@ from probelauf.drafting.review import (
 from probelauf.drafting.trace import Trace, load_traces
 from probelauf.project.config import Project, load_policy_config
 from probelauf.project.exceptions import ConfigError
-from probelauf.running.exceptions import ExtractionError
+from probelauf.project.settings import ExtractorEndpoint, find_env_file
 from probelauf.running.extract import Extractor, FactExtractor
 from probelauf.running.grade import grade as default_grade
 from probelauf.running.run import run_attempt, running_environment
@@ -116,8 +116,9 @@ def draft_traces(
         only (str | None): Glob on trace ids, e.g. ``"c-00*"``.
         limit (int | None): Draft at most this many traces.
         extractor (FactExtractor | None): For validating drafts with ``answer_facts``.
-            Defaults to :meth:`~probelauf.running.extract.Extractor.from_env` when needed; if that
-            isn't configured, validation is skipped with a note.
+            Defaults to one from :class:`~probelauf.project.settings.ExtractorEndpoint` when
+            needed; if ``PROBELAUF_EXTRACTOR_MODEL`` isn't set, validation is skipped with a
+            note.
         out (Output): Receives the progress lines: one when a trace starts, one per
             rejected attempt, one before validation, and one per finished trace with the
             elapsed time and an estimate of the time left.
@@ -209,7 +210,7 @@ def draft_traces(
                 )
                 continue
             out(f"{prefix}  validating against {policy.name}")
-            extractor = _extractor_for(result.scenario, extractor)
+            extractor = _extractor_for(result.scenario, extractor, project)
             validation = validate_draft(
                 env,
                 agent,
@@ -283,14 +284,14 @@ def validate_draft(
     return Validation(status, config_name, results, [t for _, t in attempts])
 
 
-def _extractor_for(scenario: Scenario, extractor: FactExtractor | None) -> FactExtractor | None:
-    """The given extractor, or one from the environment if the scenario needs it."""
+def _extractor_for(
+    scenario: Scenario, extractor: FactExtractor | None, project: Project
+) -> FactExtractor | None:
+    """The given extractor, or one from the settings if the scenario needs it and has one."""
     if extractor is not None or not scenario.expected.answer_facts:
         return extractor
-    try:
-        return Extractor.from_env()
-    except ExtractionError:
-        return None
+    settings = ExtractorEndpoint.find(find_env_file(project.root.parent))
+    return Extractor.from_settings(settings) if settings else None
 
 
 def _timing(

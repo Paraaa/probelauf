@@ -8,6 +8,9 @@ PROJECT_DIR = ".probelauf"
 PROJECT_FILE = "probelauf.toml"
 """Project file inside :data:`PROJECT_DIR`."""
 
+ENV_FILE = ".env"
+"""File with model endpoint settings, searched from the project folder upwards."""
+
 DEFAULT_MAX_STEPS = 10
 """Step budget for scenarios that don't set ``max_steps``, unless ``probelauf.toml`` changes it."""
 

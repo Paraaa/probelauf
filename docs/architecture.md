@@ -19,6 +19,7 @@ Everything lives in `src/probelauf/`, grouped into one subpackage per stage of t
 | **`project/`** | **The `.probelauf/` folder on disk** |
 | `project/config.py` | Finding and loading `.probelauf/probelauf.toml`, adapter factories, agent configs |
 | `project/store.py` | Benchmarks and runs on disk |
+| `project/settings.py` | Model endpoint settings from the environment and `.env` (pydantic-settings) |
 | `project/constants.py` | Folder and file names, the default step budget, the `draft` benchmark name |
 | **`running/`** | **Running scenarios and grading each attempt** |
 | `running/run.py` | The runner: setup, then reset → send → snapshot → grade per repeat, then teardown |

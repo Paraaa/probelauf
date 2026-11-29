@@ -22,12 +22,15 @@ uv run pytest           # optional: all offline tests, no model needed
 cp .env.example .env
 ```
 
-`.env` holds two endpoints. Both may point to the same server:
+`.env` holds three endpoints. All may point to the same server:
 
 | Variables | Used for |
 |---|---|
 | `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `AGENT_MODEL` | the example agent, the thing being tested |
 | `PROBELAUF_EXTRACTOR_*` | the fact extractor, which reads facts out of the agent's replies (see [Checks](05-checks.md#answer-facts)) |
+| `PROBELAUF_DRAFTER_*` | the drafter, only for `probelauf draft` (see [Drafting](12-drafting.md)) |
+
+Every variable is listed in [Project setup](09-project-setup.md#environment-variables-and-env).
 
 The defaults point to LM Studio on `http://127.0.0.1:1234/v1`.
 

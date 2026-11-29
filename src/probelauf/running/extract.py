@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError, create_m
 from probelauf.core.scenario import Fact
 from probelauf.exceptions import LlmError
 from probelauf.llm import ChatMessage, JsonCompleter
+from probelauf.project.settings import ExtractorEndpoint
 from probelauf.project.store import Check, CheckData
 from probelauf.running.constants import (
     ABS_TOLERANCE,
@@ -79,23 +80,17 @@ class Extractor:
         return self._completer.client
 
     @classmethod
-    def from_env(cls) -> Self:
-        """Configure from ``PROBELAUF_EXTRACTOR_BASE_URL``, ``_API_KEY`` and ``_MODEL``.
+    def from_settings(cls, settings: ExtractorEndpoint) -> Self:
+        """Configure from the ``PROBELAUF_EXTRACTOR_*`` settings.
+
+        Args:
+            settings (ExtractorEndpoint): From
+                :meth:`~probelauf.project.settings.ModelEndpoint.load`.
 
         Returns:
             Extractor: The configured extractor.
-
-        Raises:
-            ExtractionError: ``PROBELAUF_EXTRACTOR_MODEL`` isn't set.
         """
-        try:
-            completer = JsonCompleter.from_env("PROBELAUF_EXTRACTOR", "fact extraction")
-        except LlmError:
-            raise ExtractionError(
-                "scenarios with answer_facts need a fact extractor: set "
-                "PROBELAUF_EXTRACTOR_MODEL (and _BASE_URL, _API_KEY), e.g. in .env"
-            ) from None
-        return cls(completer.model, completer.client)
+        return cls(settings.model, settings.client())
 
     @property
     def model(self) -> str:

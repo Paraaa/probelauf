@@ -67,16 +67,19 @@ Each file in `configs/` is one agent variant, named after the file: `configs/bas
 
 ## Environment variables and `.env`
 
-`.env` is loaded from the project root (the folder that contains `.probelauf/`), then by searching upwards from the current directory. Variables that are already set are not overwritten.
+Probelauf reads its model endpoints from environment variables and from the nearest `.env` file, searched from the project root (the folder that contains `.probelauf/`) upwards. A variable set in the environment wins over the same one in `.env`, and an empty value counts as unset. Each endpoint is validated when it's needed: a missing model or an invalid URL stops the command with one line that names the variable.
 
 | Variable | Used by |
 |---|---|
-| `PROBELAUF_EXTRACTOR_BASE_URL` | fact extraction: OpenAI-compatible endpoint |
-| `PROBELAUF_EXTRACTOR_API_KEY` | fact extraction: API key (any value for local servers) |
 | `PROBELAUF_EXTRACTOR_MODEL` | fact extraction: model name. Required for scenarios with `answer_facts`. |
+| `PROBELAUF_EXTRACTOR_BASE_URL` | fact extraction: OpenAI-compatible endpoint, e.g. `http://127.0.0.1:1234/v1` |
+| `PROBELAUF_EXTRACTOR_API_KEY` | fact extraction: API key (any value for local servers) |
+| `PROBELAUF_DRAFTER_MODEL` | drafting: model name. Required for `probelauf draft`. |
+| `PROBELAUF_DRAFTER_BASE_URL` | drafting: OpenAI-compatible endpoint |
+| `PROBELAUF_DRAFTER_API_KEY` | drafting: API key |
 | anything your agent or system needs | your adapters, not Probelauf itself; e.g. the agent's model endpoint and key |
 
-Keeping your agent's endpoint and key in the same `.env` is convenient: one file configures a whole run. Settings that change the agent's behaviour, such as the model, belong in the agent config instead, because only the config is hashed (see [Agent](04-agent.md#agent-configs)). Any OpenAI-compatible server works for the extractor, including local ones such as LM Studio or Ollama.
+Probelauf only reads `.env`; it doesn't load it into the process environment. Your adapters read their own settings, for example with pydantic-settings from the same `.env`, as the invoicing example's agent does with `AGENT_MODEL`, `OPENAI_BASE_URL` and `OPENAI_API_KEY`. Keeping them in one file is convenient: one file configures a whole run. Settings that change the agent's behaviour, such as the model, belong in the agent config instead, because only the config is hashed (see [Agent](04-agent.md#agent-configs)). Any OpenAI-compatible server works for the extractor, including local ones such as LM Studio or Ollama.
 
 ## Checking a project
 
@@ -88,4 +91,4 @@ This loads every scenario and config, imports both factories and loads every rel
 
 ## In the code
 
-[`project/config.py`](../../src/probelauf/project/config.py): `load_project()`, `Project` (with `scenarios_dir`, `configs_dir`, `benchmarks_dir`, `runs_dir`, `make_environment()`, `make_agent()` and `make_trace_source()`), `import_factory()`, `load_agent_config()`
+[`project/settings.py`](../../src/probelauf/project/settings.py): `ExtractorEndpoint`, `DrafterEndpoint` and `find_env_file()`. [`project/config.py`](../../src/probelauf/project/config.py): `load_project()`, `Project` (with `scenarios_dir`, `configs_dir`, `benchmarks_dir`, `runs_dir`, `make_environment()`, `make_agent()` and `make_trace_source()`), `import_factory()`, `load_agent_config()`

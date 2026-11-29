@@ -12,6 +12,7 @@ from invoicing_example.agent import (
     MAX_STEPS_REACHED,
     AgentConfig,
     AgentConfigError,
+    AgentSettings,
     Step,
     load_config,
     run_agent,
@@ -221,10 +222,32 @@ def test_baseline_config_takes_model_from_env(monkeypatch: pytest.MonkeyPatch) -
     assert "get_current_date" in config.system_prompt
 
 
+def test_settings_come_from_the_nearest_env_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    for var in ("AGENT_MODEL", "OPENAI_BASE_URL", "OPENAI_API_KEY"):
+        monkeypatch.delenv(var, raising=False)
+    (tmp_path / ".env").write_text(
+        "AGENT_MODEL=from-file\nOPENAI_BASE_URL=http://127.0.0.1:1234/v1\nOPENAI_API_KEY=k\n"
+    )
+    nested = tmp_path / "project"
+    nested.mkdir()
+    settings = AgentSettings.load(nested)
+    assert settings.agent_model == "from-file"
+    assert AgentConfig.from_dict({"system_prompt": "x"}, settings).model == "from-file"
+    assert str(settings.client().base_url).startswith("http://127.0.0.1:1234/v1")
+
+    monkeypatch.setenv("AGENT_MODEL", "from-env")
+    assert AgentSettings.load(nested).agent_model == "from-env"
+    (tmp_path / ".env").write_text("OPENAI_BASE_URL=nope\n")
+    with pytest.raises(AgentConfigError, match="OPENAI_BASE_URL"):
+        AgentSettings.load(nested)
+
+
 def test_config_errors(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.delenv("AGENT_MODEL", raising=False)
     with pytest.raises(AgentConfigError, match="no model"):
-        AgentConfig.from_dict({"system_prompt": "x"})
+        AgentConfig.from_dict({"system_prompt": "x"}, AgentSettings())
     with pytest.raises(AgentConfigError, match=r"unknown config key.*promt"):
         AgentConfig.from_dict({"model": "m", "system_prompt": "x", "promt": "y"})
     with pytest.raises(AgentConfigError, match="temperature"):

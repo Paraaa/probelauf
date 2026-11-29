@@ -27,6 +27,7 @@ from probelauf.project.config import (
     load_agent_config,
 )
 from probelauf.project.constants import DEFAULT_MAX_STEPS, DRAFT
+from probelauf.project.settings import ExtractorEndpoint, find_env_file
 from probelauf.project.store import (
     Check,
     Result,
@@ -107,7 +108,7 @@ def run(
             :attr:`~probelauf.project.config.Project.k`.
         scenario_filter (str | None): Glob on the scenario id, e.g. ``"invoice-*"``.
         extractor (FactExtractor | None): Fact extractor for ``answer_facts``. Defaults to
-            :meth:`~probelauf.running.extract.Extractor.from_env` if a scenario needs one.
+            one from :class:`~probelauf.project.settings.ExtractorEndpoint` if a scenario needs one.
         grade (Grader | None): Grades each repeat, see :data:`Grader`. Defaults to
             :func:`~probelauf.running.grade.grade` with ``extractor``.
         out (Output): Receives the progress lines.
@@ -116,12 +117,12 @@ def run(
         str: The run id, see :class:`~probelauf.project.store.RunWriter`.
 
     Raises:
-        ConfigError: The config or an adapter factory is invalid.
+        ConfigError: The config or an adapter factory is invalid, or a scenario needs a fact
+            extractor and ``PROBELAUF_EXTRACTOR_*`` isn't set or is invalid.
         ScenarioError: A scenario file is invalid (draft runs).
         StoreError: The benchmark doesn't exist or doesn't match its scenarios.
         RunError: No scenario matches ``scenario_filter``.
         SetupError: The environment setup failed.
-        ExtractionError: A scenario needs a fact extractor and none is configured.
     """
     config = load_agent_config(project, config_name)
     if benchmark is None:
@@ -135,7 +136,8 @@ def run(
             f"no scenarios match {scenario_filter!r}" if scenario_filter else "no scenarios"
         )
     if extractor is None and grade is None and any(s.expected.answer_facts for s in scenarios):
-        extractor = Extractor.from_env()
+        settings = ExtractorEndpoint.load(find_env_file(project.root.parent))
+        extractor = Extractor.from_settings(settings)
 
     return run_scenarios(
         project.make_environment(),

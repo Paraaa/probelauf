@@ -5,7 +5,6 @@ from typing import Any, cast
 
 import pytest
 from conftest import StubOpenAI, completion
-from dotenv import find_dotenv, load_dotenv
 from mcp import Client
 from openai import AsyncOpenAI
 
@@ -308,7 +307,6 @@ def test_project_wiring(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.e2e
 def test_e2e_scenario_with_real_model() -> None:
-    load_dotenv(find_dotenv(usecwd=True))
     project = load_project(EXAMPLE_DIR)
     scenario = load_scenario(SCENARIO_FILE)
     environment = project.make_environment()

@@ -130,7 +130,7 @@ The extracted facts are stored in the check's `data` and in the transcript, so y
 
 ### Configuring the extractor
 
-The extractor reads three environment variables, typically from `.env`:
+The extractor reads three environment variables, from the environment or `.env` (see [Project setup](09-project-setup.md#environment-variables-and-env)):
 
 ```bash
 PROBELAUF_EXTRACTOR_BASE_URL=http://127.0.0.1:1234/v1   # any OpenAI-compatible endpoint

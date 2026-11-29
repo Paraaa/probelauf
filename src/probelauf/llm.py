@@ -1,7 +1,6 @@
 """JSON completions from an OpenAI-compatible Chat Completions endpoint."""
 
 import json
-import os
 from typing import Any, Literal, Self
 
 import openai
@@ -16,6 +15,7 @@ from openai.types.chat.completion_create_params import ResponseFormat
 
 from probelauf._model import Model
 from probelauf.exceptions import LlmError
+from probelauf.project.settings import ModelEndpoint
 
 
 class ChatMessage(Model):
@@ -87,30 +87,16 @@ class JsonCompleter:
         self._json_schema_supported = True
 
     @classmethod
-    def from_env(cls, prefix: str, purpose: str) -> Self:
-        """Configure from ``<prefix>_BASE_URL``, ``<prefix>_API_KEY`` and ``<prefix>_MODEL``.
+    def from_settings(cls, settings: ModelEndpoint) -> Self:
+        """Configure from an endpoint's settings.
 
         Args:
-            prefix (str): Environment variable prefix, e.g. ``"PROBELAUF_DRAFTER"``.
-            purpose (str): Named in the error, e.g. ``"drafting"``.
+            settings (ModelEndpoint): E.g. :class:`~probelauf.project.settings.DrafterEndpoint`.
 
         Returns:
             JsonCompleter: The configured completer.
-
-        Raises:
-            LlmError: ``<prefix>_MODEL`` isn't set.
         """
-        model = os.environ.get(f"{prefix}_MODEL")
-        if not model:
-            raise LlmError(
-                f"{purpose} needs a model: set {prefix}_MODEL (and _BASE_URL, _API_KEY), "
-                "e.g. in .env"
-            )
-        client = OpenAI(
-            base_url=os.environ.get(f"{prefix}_BASE_URL"),
-            api_key=os.environ.get(f"{prefix}_API_KEY") or "unused",
-        )
-        return cls(model, client)
+        return cls(settings.model, settings.client())
 
     @property
     def model(self) -> str:

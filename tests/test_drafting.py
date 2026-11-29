@@ -244,7 +244,7 @@ def test_drafting_needs_policy_and_drafting_environment(project: Project) -> Non
 
 
 def test_cli_draft_review_cycle(project: Project, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(cli, "_draft_model", lambda: FakeDraftModel([PROPOSAL]))
+    monkeypatch.setattr(cli, "_draft_model", lambda _: FakeDraftModel([PROPOSAL]))
     monkeypatch.setenv("PROBELAUF_EXTRACTOR_MODEL", "")
     runner = CliRunner()
 
@@ -268,7 +268,6 @@ def test_cli_draft_review_cycle(project: Project, monkeypatch: pytest.MonkeyPatc
 
 def test_cli_draft_without_drafter_model(project: Project, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("PROBELAUF_DRAFTER_MODEL", raising=False)
-    monkeypatch.setattr(cli, "load_dotenv", lambda *a, **k: None)
     result = CliRunner().invoke(cli.app, ["draft"])
     assert result.exit_code == 1
     assert "drafting needs a model: set PROBELAUF_DRAFTER_MODEL" in result.output

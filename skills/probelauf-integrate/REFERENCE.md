@@ -48,7 +48,7 @@ class Agent:
 - **Return everything.** `AgentTurn(reply=..., tool_calls=[ToolCall(name=..., args=..., result=..., error=...)], usage=...)`, every call in order, failed ones with `error`. An exception becomes an `error` (`AgentError`), never a `fail`.
 - **Usage, optional.** `Usage(input_tokens=..., output_tokens=..., model_calls=..., model="...")` summed over the turn; `compare` then shows tokens per attempt.
 
-`make_agent(config)` gets the parsed YAML of `.probelauf/configs/<name>.yaml`.
+`make_agent(config)` gets the parsed YAML of `.probelauf/configs/<name>.yaml`. Probelauf doesn't load `.env` into the environment: the agent reads its own endpoint and key, e.g. with pydantic-settings from `.env`.
 
 ## `probelauf.toml`
 

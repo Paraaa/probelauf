@@ -39,10 +39,10 @@ Know what led to an error, not only that one happened. First, because the later 
 
 Model endpoints come from environment variables, read by hand today (`os.environ` in `llm.py`, `python-dotenv` in the CLI). Early, so the later steps already use it.
 
-- [ ] One `pydantic-settings` model per endpoint, `PROBELAUF_EXTRACTOR_*` and `PROBELAUF_DRAFTER_*` (`model`, `base_url`, `api_key` as `SecretStr`), reading `.env`
-- [ ] A missing or invalid setting raises a `ConfigError` that names the variable
-- [ ] `python-dotenv` goes away in the core; the invoicing agent uses the same approach for `AGENT_MODEL` and `OPENAI_*`
-- [ ] `.env.example` and the settings table in the docs list every variable
+- [x] One `pydantic-settings` model per endpoint, `PROBELAUF_EXTRACTOR_*` and `PROBELAUF_DRAFTER_*` (`model`, `base_url`, `api_key` as `SecretStr`), reading `.env`
+- [x] A missing or invalid setting raises a `ConfigError` that names the variable
+- [x] `python-dotenv` goes away in the core; the invoicing agent uses the same approach for `AGENT_MODEL` and `OPENAI_*`
+- [x] `.env.example` and the settings table in the docs list every variable
 
 **Done when:** no code in `src/` reads `os.environ` directly, and a missing `PROBELAUF_DRAFTER_MODEL` gives one clear error.
 

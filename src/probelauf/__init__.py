@@ -127,6 +127,12 @@ from probelauf.project.config import (
 from probelauf.project.constants import DRAFT
 from probelauf.project.exceptions import ConfigError, StoreError
 from probelauf.project.init import init_project
+from probelauf.project.settings import (
+    DrafterEndpoint,
+    ExtractorEndpoint,
+    ModelEndpoint,
+    find_env_file,
+)
 from probelauf.project.store import (
     Check,
     CheckData,
@@ -199,12 +205,14 @@ __all__ = [
     "DraftResult",
     "DraftRunSummary",
     "DraftSettings",
+    "DrafterEndpoint",
     "DraftingEnvironment",
     "Environment",
     "EnvironmentDescription",
     "Expected",
     "ExtractionError",
     "Extractor",
+    "ExtractorEndpoint",
     "Fact",
     "FactExtractor",
     "FailedAttempt",
@@ -222,6 +230,7 @@ __all__ = [
     "McpServer",
     "Metrics",
     "MetricsReport",
+    "ModelEndpoint",
     "Origin",
     "Outcome",
     "OutcomeReport",
@@ -283,6 +292,7 @@ __all__ = [
     "draft_scenario",
     "draft_traces",
     "dump_scenario",
+    "find_env_file",
     "format_attempt",
     "format_attempts_json",
     "format_report",

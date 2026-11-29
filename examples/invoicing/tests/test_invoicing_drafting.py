@@ -1,19 +1,19 @@
 """The drafting pipeline on the invoicing trace test set (``traces/expected.yaml``)."""
 
-import os
 import shutil
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
 import yaml
-from dotenv import find_dotenv, load_dotenv
 
 from probelauf import (
+    DrafterEndpoint,
     JsonCompleter,
     Scenario,
     Trace,
     draft_traces,
+    find_env_file,
     load_project,
     load_scenario,
     load_traces,
@@ -83,14 +83,14 @@ def _fact_values(facts: dict[str, Any]) -> set[Any]:
 
 @pytest.mark.e2e
 def test_e2e_draft_the_test_set(tmp_path: Path) -> None:
-    load_dotenv(find_dotenv(usecwd=True))
-    if not os.environ.get("PROBELAUF_DRAFTER_MODEL"):
+    settings = DrafterEndpoint.find(find_env_file(EXAMPLE_DIR))
+    if settings is None:
         pytest.skip("set PROBELAUF_DRAFTER_MODEL to run the drafting pipeline")
     shutil.copytree(
         EXAMPLE_DIR / ".probelauf", tmp_path / ".probelauf", ignore=shutil.ignore_patterns("runs")
     )
     project = load_project(tmp_path)
-    model = JsonCompleter.from_env("PROBELAUF_DRAFTER", "drafting")
+    model = JsonCompleter.from_settings(settings)
 
     summary = draft_traces(project, model)
 

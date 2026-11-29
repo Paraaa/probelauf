@@ -15,7 +15,6 @@ from pathlib import Path
 from typing import Annotated, Any
 
 import typer
-from dotenv import find_dotenv, load_dotenv
 
 from probelauf import __version__
 from probelauf.comparing.compare import Comparison, Decision, compare, gate
@@ -41,6 +40,7 @@ from probelauf.project.config import Project, load_project
 from probelauf.project.constants import PROJECT_DIR
 from probelauf.project.exceptions import StoreError
 from probelauf.project.init import init_project
+from probelauf.project.settings import DrafterEndpoint, find_env_file
 from probelauf.project.store import (
     Result,
     Transcript,
@@ -102,11 +102,8 @@ def _handle_errors(exit_code: int = 1) -> Callable[[Callable[..., Any]], Callabl
 
 
 def _project(ctx: typer.Context) -> Project:
-    """Load the project and its ``.env`` files."""
-    project = load_project(ctx.obj["project"] or Path.cwd())
-    load_dotenv(project.root.parent / ".env")
-    load_dotenv(find_dotenv(usecwd=True))
-    return project
+    """Load the project from ``--project`` or the current directory."""
+    return load_project(ctx.obj["project"] or Path.cwd())
 
 
 # --- commands --------------------------------------------------------------------------
@@ -193,9 +190,9 @@ def run_command(
     typer.echo("\n" + format_run_line(load_run(project, run_id)))
 
 
-def _draft_model() -> DraftModel:
+def _draft_model(project: Project) -> DraftModel:
     """The drafter model from ``PROBELAUF_DRAFTER_*``. Tests replace this function."""
-    return JsonCompleter.from_env("PROBELAUF_DRAFTER", "drafting")
+    return JsonCompleter.from_settings(DrafterEndpoint.load(find_env_file(project.root.parent)))
 
 
 @app.command("draft")
@@ -213,7 +210,7 @@ def draft_command(
     command can be run repeatedly.
     """
     project = _project(ctx)
-    summary = draft_traces(project, _draft_model(), only=only, limit=limit, out=typer.echo)
+    summary = draft_traces(project, _draft_model(project), only=only, limit=limit, out=typer.echo)
     typer.echo("")
     for line in summary.lines():
         typer.echo(line)

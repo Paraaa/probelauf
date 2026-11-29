@@ -7,14 +7,12 @@ Probelauf; ``probelauf_adapter.py`` wraps it.
 import argparse
 import asyncio
 import json
-import os
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Self, cast
+from typing import Any, ClassVar, Self, cast
 
 import yaml
-from dotenv import find_dotenv, load_dotenv
 from mcp import Client
 from mcp.shared.exceptions import MCPError
 from mcp_types import CallToolResult, TextContent, Tool
@@ -26,6 +24,8 @@ from openai.types.chat import (
     ChatCompletionMessageFunctionToolCallParam,
     ChatCompletionMessageParam,
 )
+from pydantic import HttpUrl, SecretStr, ValidationError
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 MAX_STEPS_REACHED = "[max_steps reached]"
 """Reply when the step budget is used up and the model gave no text."""
@@ -35,7 +35,61 @@ DEFAULT_CONFIG = Path(__file__).resolve().parents[2] / ".probelauf" / "configs" 
 
 
 class AgentConfigError(ValueError):
-    """An agent config is invalid."""
+    """An agent config or the agent's settings are invalid."""
+
+
+class AgentSettings(BaseSettings):
+    """Model endpoint of the agent, from the environment and the nearest ``.env`` file.
+
+    Attributes:
+        agent_model (str | None): ``AGENT_MODEL``, used when a config sets no ``model``.
+        openai_base_url (HttpUrl | None): ``OPENAI_BASE_URL``, the OpenAI-compatible server.
+        openai_api_key (SecretStr | None): ``OPENAI_API_KEY``.
+    """
+
+    model_config = SettingsConfigDict(extra="ignore", frozen=True, env_ignore_empty=True)
+
+    env_file: ClassVar[str] = ".env"
+
+    agent_model: str | None = None
+    openai_base_url: HttpUrl | None = None
+    openai_api_key: SecretStr | None = None
+
+    @classmethod
+    def load(cls, directory: Path | None = None) -> Self:
+        """Read the settings; a variable in the environment wins over ``.env``.
+
+        Args:
+            directory (Path | None): Where to start looking for ``.env``, upwards. Defaults to
+                the current directory.
+
+        Returns:
+            AgentSettings: The settings.
+
+        Raises:
+            AgentConfigError: A setting is invalid.
+        """
+        start = (directory or Path.cwd()).resolve()
+        env_file = next(
+            (d / cls.env_file for d in (start, *start.parents) if (d / cls.env_file).is_file()),
+            None,
+        )
+        try:
+            return cls(_env_file=env_file)
+        except ValidationError as e:
+            err = e.errors()[0]
+            raise AgentConfigError(f"{str(err['loc'][0]).upper()}: {err['msg']}") from None
+
+    def client(self) -> AsyncOpenAI:
+        """Create an OpenAI client for :attr:`openai_base_url` and :attr:`openai_api_key`.
+
+        Returns:
+            AsyncOpenAI: The client.
+        """
+        return AsyncOpenAI(
+            base_url=str(self.openai_base_url) if self.openai_base_url else None,
+            api_key=self.openai_api_key.get_secret_value() if self.openai_api_key else None,
+        )
 
 
 @dataclass(frozen=True)
@@ -56,12 +110,13 @@ class AgentConfig:
     tool_description_overrides: dict[str, str] = field(default_factory=dict[str, str])
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> Self:
+    def from_dict(cls, data: dict[str, Any], settings: AgentSettings | None = None) -> Self:
         """Build a config from parsed YAML.
 
         Args:
-            data (dict[str, Any]): Config keys. ``model`` falls back to the ``AGENT_MODEL``
-                environment variable.
+            data (dict[str, Any]): Config keys. ``model`` falls back to ``AGENT_MODEL``.
+            settings (AgentSettings | None): Where ``AGENT_MODEL`` comes from. Defaults to
+                :meth:`AgentSettings.load`.
 
         Returns:
             AgentConfig: The validated config.
@@ -74,7 +129,7 @@ class AgentConfig:
         if unknown:
             raise AgentConfigError(f"unknown config key(s): {', '.join(unknown)}")
 
-        model = data.get("model") or os.environ.get("AGENT_MODEL")
+        model = data.get("model") or (settings or AgentSettings.load()).agent_model
         if not model:
             raise AgentConfigError("no model: set `model` in the config or AGENT_MODEL")
         prompt = data.get("system_prompt")
@@ -195,7 +250,7 @@ def run_agent(
             ``result`` and ``error``, made before its text. They go between the system
             prompt and ``message``, as tool calls and tool results the model made itself.
         client (AsyncOpenAI | None): OpenAI client. Defaults to one configured from
-            ``OPENAI_BASE_URL`` and ``OPENAI_API_KEY``.
+            :class:`AgentSettings`.
         usage (TokenUsage | None): If given, the tokens and model calls are added to it.
 
     Returns:
@@ -224,7 +279,7 @@ async def _run(
     outside would be cleaned up after ``asyncio.run`` closed the loop.
     """
     owned = client is None
-    openai_client = AsyncOpenAI() if client is None else client
+    openai_client = AgentSettings.load().client() if client is None else client
     try:
         async with Client(server_url) as mcp:
             return await _loop(config, message, max_steps, history, openai_client, mcp, usage)
@@ -421,7 +476,6 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--max-steps", type=int, default=10)
     args = parser.parse_args(argv)
 
-    load_dotenv(find_dotenv(usecwd=True))
     try:
         config = load_config(args.config)
     except AgentConfigError as e:

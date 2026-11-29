@@ -12,7 +12,7 @@ class SetupError(RunError):
 
 
 class ExtractionError(ProbelaufError):
-    """The extractor isn't configured, can't be reached, or returned invalid output twice."""
+    """The extractor is missing, can't be reached, or returned invalid output twice."""
 
 
 class AttemptError(ProbelaufError):
