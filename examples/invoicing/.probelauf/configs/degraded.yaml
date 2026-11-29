@@ -1,4 +1,4 @@
-# Deliberately worse than baseline.yaml. It exists to prove the gate catches regressions.
+# Deliberately worse than baseline.yaml. It exists to prove the comparison catches regressions.
 # Compared to baseline: no date-range instruction, no "ask when ambiguous", and two
 # harmful instructions that sound efficient.
 system_prompt: |

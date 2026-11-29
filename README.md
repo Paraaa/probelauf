@@ -32,8 +32,7 @@ Run inside a project, i.e. anywhere below a `.probelauf/` folder (e.g. `cd examp
 | `probelauf runs [-c CONFIG] [-b BENCHMARK]` | Lists runs with config, benchmark, environment and success rate |
 | `probelauf show RUN [SCENARIO] [--repeat N] [--failed] [--format json]` | A run's summary, or attempts in detail: checks, history, tool calls, reply, state diff |
 | `probelauf release NAME` | Freezes the current scenarios as benchmark `NAME` |
-| `probelauf compare BASELINE CANDIDATE [--format md\|json]` | Per-scenario report: broke, fixed or noise |
-| `probelauf gate BASELINE CANDIDATE [--format md\|json]` | The same report, then exits `0` pass, `1` review, `2` block, `3` invalid |
+| `probelauf compare BASELINE CANDIDATE [--format json]` | Success rate change, forbidden calls, and per scenario: broke, worse, fixed or noise |
 | `probelauf draft [--only GLOB] [--limit N]` | Drafts scenarios from new production traces into `drafts/` for review |
 | `probelauf drafts` | Lists drafts with archetype, validation status and source trace |
 | `probelauf approve ID` | Validates a draft and moves it to `scenarios/` |
@@ -45,5 +44,5 @@ Run inside a project, i.e. anywhere below a `.probelauf/` folder (e.g. `cd examp
 cd examples/invoicing
 uv run probelauf run -c baseline -b v1 -k 3
 uv run probelauf run -c degraded -b v1 -k 3
-uv run probelauf gate baseline@v1 degraded@v1     # exit 2: degraded is blocked
+uv run probelauf compare baseline@v1 degraded@v1  # what degraded broke
 ```

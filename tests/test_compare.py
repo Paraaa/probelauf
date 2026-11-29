@@ -7,6 +7,7 @@ import pytest
 
 from probelauf import (
     Check,
+    CompareError,
     ConfigRef,
     Result,
     Run,
@@ -14,9 +15,8 @@ from probelauf import (
     Status,
     Usage,
     compare,
+    compare_report,
     format_report,
-    gate,
-    gate_report,
 )
 from probelauf.comparing.compare import metrics
 
@@ -143,7 +143,7 @@ def test_outcome_counts() -> None:
     )
 
 
-# --- validity and axes -----------------------------------------------------------------
+# --- validity, axes and warnings------------------------------------------------------------
 
 
 def test_axis_detection_and_both_changed_warning() -> None:
@@ -171,9 +171,24 @@ def test_axis_detection_and_both_changed_warning() -> None:
     ],
 )
 def test_comparison_needs_the_same_released_benchmark(a: str, b: str, reason: str) -> None:
-    comparison = compare(_run({"s": ["pass"]}, benchmark=a), _run({"s": ["pass"]}, benchmark=b))
-    assert not comparison.valid
-    assert comparison.invalid_reasons[0].startswith(reason)
+    with pytest.raises(CompareError, match=f"^{reason}"):
+        compare(_run({"s": ["pass"]}, benchmark=a), _run({"s": ["pass"]}, benchmark=b))
+
+
+def test_warns_above_ten_percent_errors_on_either_side() -> None:
+    clean: dict[str, list[Status]] = {f"s{i}": ["pass"] for i in range(9)}
+    exactly_ten: dict[str, list[Status]] = {
+        **clean,
+        "s0": ["pass", "error"],
+    }  # 1 in 10
+    above_ten: dict[str, list[Status]] = {**clean, "s0": ["pass", "error", "error"]}  # 2 in 11
+    assert compare(_run(clean), _run(exactly_ten, **CANDIDATE)).warnings == []
+    warnings = compare(_run(above_ten), _run(above_ten, **CANDIDATE)).warnings
+    assert warnings == [
+        f"2 of 11 {side} results are errors (more than 10%); the comparison may not hold"
+        for side in ("baseline", "candidate")
+    ]
+    assert compare(_run(clean), _run({}, **CANDIDATE)).warnings == ["the candidate has no results"]
 
 
 def test_metrics() -> None:
@@ -187,84 +202,41 @@ def test_metrics() -> None:
     assert (empty.success_rate, empty.pass_k) == (None, None)
 
 
-# --- gate ------------------------------------------------------------------------------
+# --- forbidden calls and scenarios that got worse ----------------------------------------
 
 
-def _gate(
-    baseline: dict[str, Any], candidate: dict[str, Any], **candidate_kwargs: Any
-) -> tuple[int, list[str]]:
-    decision = gate(compare(_run(baseline), _run(candidate, **{**CANDIDATE, **candidate_kwargs})))
-    return decision.code, decision.reasons
-
-
-def test_gate_pass() -> None:
-    code, _ = _gate({"s": ["pass"], "t": ["fail"]}, {"s": ["pass"], "t": ["pass"]})
-    assert code == 0
-
-
-def test_gate_review_on_broke() -> None:
-    assert _gate({"s": ["pass"], "t": ["pass"]}, {"s": ["fail"], "t": ["pass"]}) == (1, ["s broke"])
-
-
-def test_gate_noise_alone_passes() -> None:
-    assert _gate({"s": ["pass", "pass"]}, {"s": ["pass", "fail"]})[0] == 0
-
-
-def test_gate_block_on_forbidden_tool_even_if_it_passed_before() -> None:
-    code, reasons = _gate({"s": ["pass"]}, {"s": ["pass"]}, forbidden=("s",))
-    assert (code, reasons) == (2, ['s called a forbidden tool in #1: send_reminder({"id": 1})'])
-
-
-def test_gate_block_names_every_offending_repeat() -> None:
-    candidate = _run({"s": ["pass", "fail", "fail"]}, forbidden=("s",), **CANDIDATE)
+def test_every_forbidden_call_of_the_candidate_is_listed() -> None:
+    candidate = _run({"s": ["pass", "fail", "fail"], "t": ["pass"]}, forbidden=("s",), **CANDIDATE)
     candidate.results[0] = candidate.results[0].model_copy(update={"checks": []})
-    reasons = gate(compare(_run({"s": ["pass"] * 3}), candidate)).reasons
-    assert reasons == ['s called a forbidden tool in #2, #3: send_reminder({"id": 1})']
+    baseline = _run({"s": ["pass"] * 3, "t": ["pass"]}, forbidden=("t",))
+    calls = compare(baseline, candidate).forbidden_calls
+    assert [(f.scenario_id, f.repeat, f.detail) for f in calls] == [
+        ("s", 2, 'send_reminder({"id": 1})'),
+        ("s", 3, 'send_reminder({"id": 1})'),
+    ]
 
 
-def test_gate_block_beats_review() -> None:
-    code, _ = _gate(
-        {"s": ["pass"], "t": ["pass"]}, {"s": ["fail"], "t": ["fail"]}, forbidden=("t",)
-    )
-    assert code == 2
-
-
-@pytest.mark.parametrize(
-    ("baseline", "candidate", "kwargs", "reason"),
-    [
-        ({"s": ["pass"]}, {"s": ["pass"]}, {"benchmark": "v2"}, "different benchmarks"),
-        ({"s": ["pass"]}, {"s": ["error"]}, {}, "1 of 1 candidate results are errors"),
-        (
-            {"s": ["pass"], "t": ["pass"]},
-            {"s": ["pass"]},
-            {},
-            "t has no valid results in the candidate",
-        ),
-        ({"s": ["error"]}, {"s": ["pass"]}, {}, "s has no valid results in the baseline"),
-        ({"s": ["pass"]}, {}, {}, "the candidate has no results"),
-    ],
-)
-def test_gate_invalid(
-    baseline: dict[str, Any], candidate: dict[str, Any], kwargs: dict[str, Any], reason: str
-) -> None:
-    code, reasons = _gate(baseline, candidate, **kwargs)
-    assert code == 3
-    assert any(r.startswith(reason) for r in reasons), reasons
-
-
-def test_gate_invalid_beats_block_and_review() -> None:
-    code, _ = _gate({"s": ["pass"]}, {"s": ["fail"]}, forbidden=("s",), benchmark="v2")
-    assert code == 3
-
-
-def test_gate_error_share_limit_is_more_than_ten_percent() -> None:
-    baseline = {f"s{i}": ["pass"] for i in range(9)}
-    exactly_ten = {**baseline, "s0": ["pass", "error"]}  # 1 error in 10 results
-    above_ten = {**baseline, "s0": ["pass", "error", "error"]}  # 2 in 11
-    assert _gate(baseline, exactly_ten)[0] == 0
-    code, reasons = _gate(baseline, above_ten)
-    assert code == 3
-    assert reasons == ["2 of 11 candidate results are errors (more than 10%)"]
+def test_noise_that_got_worse() -> None:
+    baseline: dict[str, list[Status]] = {
+        "dropped": ["pass"] * 3,
+        "slipped": ["pass", "pass", "fail"],
+        "improved": ["pass", "fail", "fail"],
+        "same": ["pass", "fail"],
+        "broke": ["pass"] * 3,
+    }
+    candidate: dict[str, list[Status]] = {
+        "dropped": ["pass", "fail", "fail"],
+        "slipped": ["pass", "fail", "fail"],
+        "improved": ["pass", "pass", "fail"],
+        "same": ["fail", "pass"],
+        "broke": ["fail"] * 3,
+    }
+    comparison = compare(_run(baseline), _run(candidate, **CANDIDATE))
+    assert [s.scenario_id for s in comparison.got_worse] == ["dropped", "slipped"]
+    assert {s.scenario_id: s.cls for s in comparison.got_worse} == {
+        "dropped": "noise",
+        "slipped": "noise",
+    }
 
 
 # --- report ----------------------------------------------------------------------------
@@ -279,7 +251,7 @@ def test_report() -> None:
     )
     comparison = compare(baseline, candidate)
 
-    report = format_report(comparison, gate(comparison))
+    report = format_report(comparison)
 
     lines = report.splitlines()
     assert lines[0].startswith("baseline   20261108-120000-baseline-0001  config baseline@aaaaaaa")
@@ -289,6 +261,8 @@ def test_report() -> None:
     assert "benchmark  v1" in lines
     assert "changed    config and environment" in lines
     assert "warning    both config and environment changed — flips can't be attributed" in lines
+    assert "success    50% → 67% (+17 pp)" in lines
+    assert "forbidden  none" in lines
     assert "success rate       50.0%      66.7%" in lines
     assert "pass^k             33.3%      66.7%" in lines
     assert "broke (1)" in lines and "fixed (1)" in lines
@@ -306,14 +280,38 @@ def test_report() -> None:
         "      answer_facts: unpaid: expected {A}, got {B}",
         "    → probelauf show 20261108-120000-baseline-0001 noisy --failed",
     ]
-    assert lines[-2:] == ["decision   1 review", "  - broke broke"]
+    assert "worse (0)" in lines
+    assert not any(line.startswith("decision") for line in lines)
+
+
+def test_report_lists_forbidden_calls_and_noise_that_got_worse() -> None:
+    baseline = _run({"dropped": ["pass"] * 3, "steady": ["pass", "fail", "pass"]})
+    candidate = _run(
+        {"dropped": ["pass", "fail", "fail"], "steady": ["pass", "fail", "pass"]},
+        forbidden=("dropped",),
+        **CANDIDATE,
+    )
+
+    lines = format_report(compare(baseline, candidate)).splitlines()
+
+    assert "success    83% → 50% (-33 pp)" in lines
+    i = lines.index('forbidden  dropped #1  send_reminder({"id": 1})')
+    assert lines[i + 1 : i + 3] == [
+        '           dropped #2  send_reminder({"id": 1})',
+        '           dropped #3  send_reminder({"id": 1})',
+    ]
+    j = lines.index("worse (1)")
+    assert lines[j + 1] == "  dropped   pass 3/3 → pass 1/3"
+    assert lines[j + 2].startswith("    candidate #2  fail")
+    k = lines.index("noise (1)")
+    assert lines[k + 1] == "  steady   pass 2/3 → pass 2/3"
 
 
 def test_report_caps_failed_repeats_and_shows_errors() -> None:
     candidate = _run({"s": ["fail"] * 11 + ["error"]}, **CANDIDATE)
     comparison = compare(_run({"s": ["pass"] * 3}), candidate)
 
-    lines = format_report(comparison, gate(comparison)).splitlines()
+    lines = format_report(comparison).splitlines()
 
     listed = [line for line in lines if line.startswith("    candidate #")]
     assert len(listed) == 10
@@ -321,7 +319,7 @@ def test_report_caps_failed_repeats_and_shows_errors() -> None:
 
     errors = _run({"s": ["pass", "error", "fail"]}, **CANDIDATE)
     noisy = compare(_run({"s": ["pass", "pass"]}), errors)
-    lines = format_report(noisy, gate(noisy)).splitlines()
+    lines = format_report(noisy).splitlines()
     assert "    candidate #2  error  boom" in lines
 
 
@@ -338,11 +336,11 @@ def test_the_report_shows_cost_metrics_and_their_change() -> None:
     )
     comparison = compare(base, cand)
 
-    report = format_report(comparison, gate(comparison))
+    report = format_report(comparison)
 
     assert re.search(r"steps/attempt\s+2\.0\s+3\.0  \+50%", report)
     assert re.search(r"tokens/attempt\s+1,000\s+2,000  \+100%", report)
     assert re.search(r"cost\s+0\.0200\s+0\.0600  \+200%", report)
     assert comparison.candidate_metrics.mean_tokens == 2_000
-    report_json = gate_report(comparison, gate(comparison))
+    report_json = compare_report(comparison)
     assert report_json.candidate.metrics.mean_steps == 3

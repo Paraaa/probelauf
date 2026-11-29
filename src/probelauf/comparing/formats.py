@@ -1,23 +1,20 @@
-"""Machine-readable and Markdown output: gate reports for CI and PR comments, runs as JSON.
+"""Machine-readable output: comparisons, runs and attempts as JSON.
 
-The JSON shape of a comparison is :class:`GateReport`; its JSON schema is published as
-``docs/public/schema/gate-report.json`` and checked against the model by a test.
+The JSON shape of a comparison is :class:`CompareReport`; its JSON schema is published as
+``docs/public/schema/compare-report.json`` and checked against the model by a test.
 """
 
 from pydantic import ConfigDict, Field
 
 from probelauf._model import Model
-from probelauf._text import change, number
 from probelauf.comparing.compare import (
     Comparison,
-    Decision,
     Metrics,
     Outcome,
     ScenarioClass,
     ScenarioComparison,
 )
-from probelauf.comparing.constants import GATE_REPORT_VERSION
-from probelauf.comparing.report import cost_rows
+from probelauf.comparing.constants import COMPARE_REPORT_VERSION
 from probelauf.project.store import Result, Run, RunInfo, Transcript
 
 
@@ -110,6 +107,7 @@ class ScenarioReport(Model):
             ``noise`` or ``missing``. Serialized as ``class``.
         baseline (OutcomeReport): Results in the baseline.
         candidate (OutcomeReport): Results in the candidate.
+        got_worse (bool): A ``noise`` scenario that passes a smaller share than before.
         failed_attempts (list[FailedAttempt]): Repeats that didn't pass, on both sides.
     """
 
@@ -119,136 +117,83 @@ class ScenarioReport(Model):
     cls: ScenarioClass = Field(alias="class")
     baseline: OutcomeReport
     candidate: OutcomeReport
+    got_worse: bool = False
     failed_attempts: list[FailedAttempt] = []
 
 
-class DecisionReport(Model):
-    """The gate's verdict.
+class ForbiddenCallReport(Model):
+    """A candidate repeat that called a forbidden tool.
 
     Attributes:
-        code (int): ``0`` pass, ``1`` review, ``2`` block, ``3`` invalid; the exit code.
-        name (str): ``pass``, ``review``, ``block`` or ``invalid``.
-        reasons (list[str]): Why the gate chose this code.
+        scenario_id (str): The scenario id.
+        repeat (int): 1-based repeat number.
+        detail (str): The forbidden calls.
     """
 
-    code: int
-    name: str
-    reasons: list[str]
+    scenario_id: str
+    repeat: int
+    detail: str
 
 
-class GateReport(Model):
-    """A comparison and its gate decision, as written by ``gate --format json``.
+class CompareReport(Model):
+    """A comparison, as written by ``compare --format json``.
 
     Attributes:
-        version (int): :data:`~probelauf.comparing.constants.GATE_REPORT_VERSION`.
-        decision (DecisionReport): The verdict.
+        version (int): :data:`~probelauf.comparing.constants.COMPARE_REPORT_VERSION`.
         baseline (RunSummary): The reference run.
         candidate (RunSummary): The run being judged.
         config_changed (bool): The agent config differs.
         environment_changed (bool): The environment version differs.
         warnings (list[str]): Caveats for reading the result.
-        invalid_reasons (list[str]): Why the runs can't be compared, empty if they can.
+        forbidden_calls (list[ForbiddenCallReport]): Every forbidden tool call of the
+            candidate.
         scenarios (list[ScenarioReport]): One entry per scenario in either run, by id.
     """
 
-    version: int = GATE_REPORT_VERSION
-    decision: DecisionReport
+    version: int = COMPARE_REPORT_VERSION
     baseline: RunSummary
     candidate: RunSummary
     config_changed: bool
     environment_changed: bool
     warnings: list[str]
-    invalid_reasons: list[str]
+    forbidden_calls: list[ForbiddenCallReport]
     scenarios: list[ScenarioReport]
 
 
-def gate_report(comparison: Comparison, decision: Decision) -> GateReport:
+def compare_report(comparison: Comparison) -> CompareReport:
     """Build the machine-readable report of a comparison.
 
     Args:
         comparison (Comparison): From :func:`~probelauf.comparing.compare.compare`.
-        decision (Decision): From :func:`~probelauf.comparing.compare.gate`.
 
     Returns:
-        GateReport: The report; ``model_dump_json(by_alias=True)`` gives the JSON.
+        CompareReport: The report; ``model_dump_json(by_alias=True)`` gives the JSON.
     """
     c = comparison
-    return GateReport(
-        decision=DecisionReport(code=decision.code, name=decision.name, reasons=decision.reasons),
+    return CompareReport(
         baseline=_run_summary(c.baseline.info, c.baseline_metrics),
         candidate=_run_summary(c.candidate.info, c.candidate_metrics),
         config_changed=c.config_changed,
         environment_changed=c.environment_changed,
         warnings=c.warnings,
-        invalid_reasons=c.invalid_reasons,
+        forbidden_calls=[
+            ForbiddenCallReport(scenario_id=f.scenario_id, repeat=f.repeat, detail=f.detail)
+            for f in c.forbidden_calls
+        ],
         scenarios=[_scenario_report(c, s) for s in c.scenarios],
     )
 
 
-def format_report_json(comparison: Comparison, decision: Decision) -> str:
-    """Render a comparison and its decision as JSON, see :class:`GateReport`.
+def format_report_json(comparison: Comparison) -> str:
+    """Render a comparison as JSON, see :class:`CompareReport`.
 
     Args:
         comparison (Comparison): From :func:`~probelauf.comparing.compare.compare`.
-        decision (Decision): From :func:`~probelauf.comparing.compare.gate`.
 
     Returns:
         str: Indented JSON.
     """
-    return gate_report(comparison, decision).model_dump_json(indent=2, by_alias=True)
-
-
-def format_report_markdown(comparison: Comparison, decision: Decision) -> str:
-    """Render a comparison and its decision as Markdown, e.g. for a pull request comment.
-
-    Args:
-        comparison (Comparison): From :func:`~probelauf.comparing.compare.compare`.
-        decision (Decision): From :func:`~probelauf.comparing.compare.gate`.
-
-    Returns:
-        str: The Markdown, without a trailing newline.
-    """
-    c = comparison
-    b, k = c.baseline.info, c.candidate.info
-    changed = [
-        n for n, f in (("config", c.config_changed), ("environment", c.environment_changed)) if f
-    ]
-    benchmark = b.benchmark if b.benchmark == k.benchmark else f"{b.benchmark} vs {k.benchmark}"
-    lines = [
-        f"## Probelauf gate: {decision.name} ({decision.code})",
-        "",
-        f"Benchmark `{benchmark}`, changed: {' and '.join(changed) or 'nothing'}.",
-        "",
-        "| | baseline | candidate |",
-        "|---|---|---|",
-        f"| run | `{b.run_id}` | `{k.run_id}` |",
-        f"| config | `{b.config.name}@{b.config.sha256[:7]}` | "
-        f"`{k.config.name}@{k.config.sha256[:7]}` |",
-        f"| environment | `{b.environment_version[:12]}` | `{k.environment_version[:12]}` |",
-        f"| k | {b.k} | {k.k} |",
-        *_metric_rows(c.baseline_metrics, c.candidate_metrics),
-    ]
-    for title, items in (("Invalid", c.invalid_reasons), ("Warnings", c.warnings)):
-        if items:
-            lines += ["", f"**{title}**", "", *(f"- {item}" for item in items)]
-    for cls in ("broke", "fixed", "noise", "missing"):
-        group = c.of_class(cls)
-        if not group:
-            continue
-        lines += [
-            "",
-            f"### {cls.capitalize()} ({len(group)})",
-            "",
-            "| scenario | baseline | candidate | failed checks |",
-            "|---|---|---|---|",
-        ]
-        for s in group:
-            checks = ", ".join(_failed_checks(c.candidate.results, s.scenario_id)) or "–"
-            lines.append(
-                f"| `{s.scenario_id}` | {_counts(s.baseline)} | {_counts(s.candidate)} | {checks} |"
-            )
-    lines += ["", "**Decision**", "", *(f"- {r}" for r in decision.reasons)]
-    return "\n".join(lines)
+    return compare_report(comparison).model_dump_json(indent=2, by_alias=True)
 
 
 def format_run_json(run: Run) -> str:
@@ -326,36 +271,10 @@ def _scenario_report(c: Comparison, s: ScenarioComparison) -> ScenarioReport:
         cls=s.cls,
         baseline=_outcome(s.baseline),
         candidate=_outcome(s.candidate),
+        got_worse=s.got_worse,
         failed_attempts=failed,
     )
 
 
 def _outcome(o: Outcome) -> OutcomeReport:
     return OutcomeReport(passed=o.passed, failed=o.failed, errors=o.errors)
-
-
-def _metric_rows(a: Metrics, b: Metrics) -> list[str]:
-    def pct(value: float | None) -> str:
-        return "–" if value is None else f"{value:.1%}"
-
-    return [
-        f"| success rate | {pct(a.success_rate)} | {pct(b.success_rate)} |",
-        f"| pass^k | {pct(a.pass_k)} | {pct(b.pass_k)} |",
-        f"| errors | {a.errors} | {b.errors} |",
-        *(
-            f"| {label} | {number(x, fmt)} | {number(y, fmt)}{change(x, y)} |"
-            for label, x, y, fmt in cost_rows(a, b)
-        ),
-    ]
-
-
-def _counts(o: Outcome) -> str:
-    text = f"{o.passed}/{o.valid} pass"
-    return text + (f", {o.errors} error(s)" if o.errors else "")
-
-
-def _failed_checks(results: list[Result], scenario_id: str) -> list[str]:
-    """Names of the checks that failed in any repeat, sorted."""
-    return sorted(
-        {c.name for r in results if r.scenario_id == scenario_id for c in r.checks if not c.passed}
-    )

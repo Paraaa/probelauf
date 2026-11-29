@@ -44,7 +44,7 @@ Copy this checklist and tick it off:
    ```
 
    `error` results are adapter or setup bugs, the error type says where (`ResetError`, `SnapshotError`, `AgentError`, `GradingError`): fix them. `fail` is the agent's behaviour: read the transcript, and change the scenario only if it's wrong about the system. Then run with the default k.
-8. **Hand over.** Summarize what you built, which hooks you added, every remaining `TODO`, and each scenario's result. Suggest the next steps without running them: review the scenarios, `probelauf release v1`, record a baseline run, and compare changes with `probelauf gate baseline@v1 candidate@v1`.
+8. **Hand over.** Summarize what you built, which hooks you added, every remaining `TODO`, and each scenario's result. Suggest the next steps without running them: review the scenarios, `probelauf release v1`, record a baseline run, and compare changes with `probelauf compare baseline@v1 candidate@v1`.
 
 ## When something doesn't fit
 

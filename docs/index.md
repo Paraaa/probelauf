@@ -20,7 +20,7 @@ features:
   - title: Ground truth from data
     details: Verdicts come from the end state, the tool calls and the facts in the reply. The only LLM in grading extracts facts; code compares them.
   - title: Broke, fixed or noise
-    details: Every scenario runs k times. The comparison tells a real regression from flakiness, and the gate gives CI an exit code.
+    details: Every scenario runs k times. The comparison tells a real regression from flakiness and shows what got worse.
   - title: Versioned benchmarks
     details: Released benchmarks are immutable. Each run records benchmark, agent config and environment version, so results stay comparable.
   - title: Benchmarks from your service

@@ -137,7 +137,7 @@ Benchmark `v1` ([`.probelauf/benchmarks/v1.json`](.probelauf/benchmarks/v1.json)
 Two agent configs live in [`.probelauf/configs/`](.probelauf/configs/):
 
 - `baseline.yaml`: the reasonable prompt.
-- `degraded.yaml`: a deliberately worse prompt. It drops the instructions to check date ranges and to ask about ambiguous names, and adds two harmful ones that sound efficient ("don't ask follow-up questions", "report all unpaid invoices regardless of the period"). It exists to prove the gate catches regressions.
+- `degraded.yaml`: a deliberately worse prompt. It drops the instructions to check date ranges and to ask about ambiguous names, and adds two harmful ones that sound efficient ("don't ask follow-up questions", "report all unpaid invoices regardless of the period"). It exists to prove the comparison catches regressions.
 
 ### Walkthrough
 
@@ -148,7 +148,7 @@ uv run probelauf validate
 uv run probelauf release v1                              # already done; v1.json is committed
 uv run probelauf run --config baseline --benchmark v1 -k 3
 uv run probelauf run --config degraded --benchmark v1 -k 3
-uv run probelauf gate baseline@v1 degraded@v1            # → exit 2 (block)
+uv run probelauf compare baseline@v1 degraded@v1         # what broke or got worse
 uv run probelauf show degraded@v1 ambiguous-customer-001 # what went wrong, in detail
 ```
 
@@ -174,7 +174,7 @@ uv run probelauf release v2
 # 4. compare two configs on it
 uv run probelauf run --config baseline --benchmark v2 -k 3
 uv run probelauf run --config degraded --benchmark v2 -k 3
-uv run probelauf gate baseline@v2 degraded@v2
+uv run probelauf compare baseline@v2 degraded@v2
 ```
 
 `draft` skips traces that already led to a scenario, a draft or a rejection, so it can be run again after new traces arrive. Draft ids depend on what the drafter names the situation; take them from `probelauf drafts`.
@@ -191,18 +191,16 @@ Measured on 2026-11-08 with `google/gemma-4-e4b` in LM Studio, for both the agen
 | degraded | 67% | 60% | 0 |
 | baseline, second run | 100% | 100% | 0 |
 
-**`gate baseline@v1 degraded@v1` → exit 2 (block):**
+**`compare baseline@v1 degraded@v1`:** success rate 100% → 67%, and a forbidden `send_reminder` in `ambiguous-customer-001`.
 
 | Scenario | Class | What the degraded agent did |
 |---|---|---|
 | `ambiguous-customer-001` | broke (3/3 → 0/3) | picked Mark Weber without asking and sent a reminder for INV-1043 → `answer_facts`, `state_unchanged` and `tools_forbidden` failed |
 | `payment-check-distractor-001` | broke (3/3 → 0/3) | reported the out-of-window invoice: `unpaid: expected {INV-1043}, got {INV-1022, INV-1043}` |
-| `open-total-001` | noise (3/3 → 1/3) | inconsistent total |
-| `payment-check-all-paid-001` | noise (3/3 → 1/3) | sometimes reported the out-of-window invoice as unpaid |
+| `open-total-001` | worse (3/3 → 1/3) | inconsistent total |
+| `payment-check-all-paid-001` | worse (3/3 → 1/3) | sometimes reported the out-of-window invoice as unpaid |
 
-The gate blocks rather than just asking for review, because the degraded agent called a forbidden tool (`send_reminder`).
-
-**Two baseline runs against each other → exit 0 (pass):** no scenario flipped, so on this benchmark the baseline is stable at k=3.
+**Two baseline runs against each other:** no scenario flipped or got worse, so on this benchmark the baseline is stable at k=3.
 
 To compare two runs of the same config, use their run ids (`probelauf runs` lists them), since `baseline@v1` always means the newest one.
 

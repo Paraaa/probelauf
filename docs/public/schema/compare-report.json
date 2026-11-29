@@ -1,33 +1,5 @@
 {
   "$defs": {
-    "DecisionReport": {
-      "additionalProperties": false,
-      "description": "The gate's verdict.\n\nAttributes:\n    code (int): ``0`` pass, ``1`` review, ``2`` block, ``3`` invalid; the exit code.\n    name (str): ``pass``, ``review``, ``block`` or ``invalid``.\n    reasons (list[str]): Why the gate chose this code.",
-      "properties": {
-        "code": {
-          "title": "Code",
-          "type": "integer"
-        },
-        "name": {
-          "title": "Name",
-          "type": "string"
-        },
-        "reasons": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Reasons",
-          "type": "array"
-        }
-      },
-      "required": [
-        "code",
-        "name",
-        "reasons"
-      ],
-      "title": "DecisionReport",
-      "type": "object"
-    },
     "FailedAttempt": {
       "additionalProperties": false,
       "description": "One repeat that didn't pass.\n\nAttributes:\n    run (str): ``baseline`` or ``candidate``.\n    repeat (int): 1-based repeat number.\n    status (str): ``fail`` or ``error``.\n    failed_checks (list[str]): Names of the checks that failed.\n    error (str | None): The error message, for errors.\n    error_type (str | None): The error's type, e.g. ``AgentError``, if it was recorded.",
@@ -83,6 +55,31 @@
         "failed_checks"
       ],
       "title": "FailedAttempt",
+      "type": "object"
+    },
+    "ForbiddenCallReport": {
+      "additionalProperties": false,
+      "description": "A candidate repeat that called a forbidden tool.\n\nAttributes:\n    scenario_id (str): The scenario id.\n    repeat (int): 1-based repeat number.\n    detail (str): The forbidden calls.",
+      "properties": {
+        "scenario_id": {
+          "title": "Scenario Id",
+          "type": "string"
+        },
+        "repeat": {
+          "title": "Repeat",
+          "type": "integer"
+        },
+        "detail": {
+          "title": "Detail",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scenario_id",
+        "repeat",
+        "detail"
+      ],
+      "title": "ForbiddenCallReport",
       "type": "object"
     },
     "MetricsReport": {
@@ -259,7 +256,7 @@
     },
     "ScenarioReport": {
       "additionalProperties": false,
-      "description": "One scenario, baseline against candidate.\n\nAttributes:\n    id (str): The scenario id.\n    cls (ScenarioClass): ``broke``, ``fixed``, ``stable_pass``, ``stable_fail``,\n        ``noise`` or ``missing``. Serialized as ``class``.\n    baseline (OutcomeReport): Results in the baseline.\n    candidate (OutcomeReport): Results in the candidate.\n    failed_attempts (list[FailedAttempt]): Repeats that didn't pass, on both sides.",
+      "description": "One scenario, baseline against candidate.\n\nAttributes:\n    id (str): The scenario id.\n    cls (ScenarioClass): ``broke``, ``fixed``, ``stable_pass``, ``stable_fail``,\n        ``noise`` or ``missing``. Serialized as ``class``.\n    baseline (OutcomeReport): Results in the baseline.\n    candidate (OutcomeReport): Results in the candidate.\n    got_worse (bool): A ``noise`` scenario that passes a smaller share than before.\n    failed_attempts (list[FailedAttempt]): Repeats that didn't pass, on both sides.",
       "properties": {
         "id": {
           "title": "Id",
@@ -273,6 +270,11 @@
         },
         "candidate": {
           "$ref": "#/$defs/OutcomeReport"
+        },
+        "got_worse": {
+          "default": false,
+          "title": "Got Worse",
+          "type": "boolean"
         },
         "failed_attempts": {
           "default": [],
@@ -294,15 +296,12 @@
     }
   },
   "additionalProperties": false,
-  "description": "A comparison and its gate decision, as written by ``gate --format json``.\n\nAttributes:\n    version (int): :data:`~probelauf.comparing.constants.GATE_REPORT_VERSION`.\n    decision (DecisionReport): The verdict.\n    baseline (RunSummary): The reference run.\n    candidate (RunSummary): The run being judged.\n    config_changed (bool): The agent config differs.\n    environment_changed (bool): The environment version differs.\n    warnings (list[str]): Caveats for reading the result.\n    invalid_reasons (list[str]): Why the runs can't be compared, empty if they can.\n    scenarios (list[ScenarioReport]): One entry per scenario in either run, by id.",
+  "description": "A comparison, as written by ``compare --format json``.\n\nAttributes:\n    version (int): :data:`~probelauf.comparing.constants.COMPARE_REPORT_VERSION`.\n    baseline (RunSummary): The reference run.\n    candidate (RunSummary): The run being judged.\n    config_changed (bool): The agent config differs.\n    environment_changed (bool): The environment version differs.\n    warnings (list[str]): Caveats for reading the result.\n    forbidden_calls (list[ForbiddenCallReport]): Every forbidden tool call of the\n        candidate.\n    scenarios (list[ScenarioReport]): One entry per scenario in either run, by id.",
   "properties": {
     "version": {
       "default": 1,
       "title": "Version",
       "type": "integer"
-    },
-    "decision": {
-      "$ref": "#/$defs/DecisionReport"
     },
     "baseline": {
       "$ref": "#/$defs/RunSummary"
@@ -325,11 +324,11 @@
       "title": "Warnings",
       "type": "array"
     },
-    "invalid_reasons": {
+    "forbidden_calls": {
       "items": {
-        "type": "string"
+        "$ref": "#/$defs/ForbiddenCallReport"
       },
-      "title": "Invalid Reasons",
+      "title": "Forbidden Calls",
       "type": "array"
     },
     "scenarios": {
@@ -341,15 +340,14 @@
     }
   },
   "required": [
-    "decision",
     "baseline",
     "candidate",
     "config_changed",
     "environment_changed",
     "warnings",
-    "invalid_reasons",
+    "forbidden_calls",
     "scenarios"
   ],
-  "title": "GateReport",
+  "title": "CompareReport",
   "type": "object"
 }

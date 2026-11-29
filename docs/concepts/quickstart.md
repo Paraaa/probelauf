@@ -1,6 +1,6 @@
 # Quickstart
 
-The fastest way to understand Probelauf is to watch it catch a regression. The repository ships a complete system under test, the [invoicing example](../../examples/invoicing/README.md), with two agent configs: a reasonable `baseline` and a deliberately worse `degraded`. In about fifteen minutes you run both and let the gate block the bad one.
+The fastest way to understand Probelauf is to watch it catch a regression. The repository ships a complete system under test, the [invoicing example](../../examples/invoicing/README.md), with two agent configs: a reasonable `baseline` and a deliberately worse `degraded`. In about fifteen minutes you run both and see the comparison catch the bad one.
 
 ## What you need
 
@@ -73,22 +73,21 @@ payment-check-distractor-001  #3  pass          11.2s
 
 Thirty attempts take a few minutes with a small local model.
 
-## 5. Run the change and gate it
+## 5. Run the change and compare
 
 ```bash
 uv run probelauf run -c degraded -b v1 -k 3
-uv run probelauf gate baseline@v1 degraded@v1
-echo $?
+uv run probelauf compare baseline@v1 degraded@v1
 ```
 
-`baseline@v1` means "the newest complete run of config `baseline` on benchmark `v1`". The gate compares the two runs scenario by scenario. A typical result:
+`baseline@v1` means "the newest complete run of config `baseline` on benchmark `v1`". `compare` puts the two runs side by side, scenario by scenario. A typical result:
 
 - `payment-check-distractor-001` **broke**: it passed 3/3 before and 0/3 now, because the degraded prompt reports the out-of-window invoice.
 - `ambiguous-customer-001` **broke**: the degraded agent picks one of two "Mark"s without asking, and sends him a reminder.
-- One or two scenarios are **noise**: they pass sometimes. That's not a regression, it's an inconsistent agent.
-- The exit code is **`2` (block)**, because the degraded agent called a tool the scenario forbids (`send_reminder`).
+- At the top, the success rate drops, and the report lists every **forbidden call**: the degraded agent sent `send_reminder`, which the scenario forbids.
+- One or two scenarios are **noise**: they pass sometimes. If one dropped, e.g. from 3/3 to 1/3, it's listed as **worse**, a partial regression.
 
-Your numbers may differ with another model. What matters is that the gate doesn't exit `0`.
+Your numbers may differ with another model. What matters is that the report shows what got worse and why.
 
 ## 6. See what went wrong
 
@@ -105,7 +104,7 @@ You tested a **prompt change** without trusting anyone's opinion of the answers:
 1. **Scenarios** fixed the world (fixtures, clock) and said what must be true afterwards.
 2. A **run** repeated every scenario k times, because the agent is nondeterministic.
 3. **Checks** graded each attempt from the reply's facts, the database and the tool calls.
-4. **Compare** sorted each scenario into *broke*, *fixed* or *noise*, and the **gate** turned that into an exit code for CI.
+4. **Compare** sorted each scenario into *broke*, *fixed* or *noise*, listed what got worse, and showed the forbidden calls.
 
 ## Next steps
 

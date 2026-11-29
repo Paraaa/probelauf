@@ -8,8 +8,9 @@ uv run probelauf compare baseline@v1 candidate@v1
 
 ## Requirements
 
-- Both runs must be on the **same released benchmark**. Draft runs, or runs on different benchmarks, make the comparison invalid.
+- Both runs must be on the **same released benchmark**. `compare` refuses draft runs and runs on different benchmarks with an error.
 - `k` may differ between the two runs.
+- If more than 10 % of a run's attempts are errors, or a run has no results, the report starts with a warning: the comparison may not hold.
 
 ## Classifying each scenario
 
@@ -25,6 +26,8 @@ Errors (status `error`) are left out. Then each scenario gets one class:
 | `missing` | no valid results on one side | | can't be judged |
 
 Only consistent flips count as `broke` or `fixed`. A scenario that passed 3/3 and now passes 2/3 is `noise`, not a regression. That's the point of running k times: a single bad roll doesn't raise an alarm.
+
+A partial regression still shows: a `noise` scenario whose pass share dropped, e.g. 3/3 → 1/3, is listed as **worse**. Many worse scenarios at once, together with a falling success rate, are a regression even if nothing broke outright.
 
 ## Metrics
 
@@ -42,7 +45,7 @@ Per run:
 
 pass^k is the stricter number: it measures how *reliably* the agent solves a scenario, not just whether it can.
 
-The last four show the relative change next to the candidate's value, e.g. `+40%`. They don't affect the gate yet: a candidate that passes as often but needs twice the tokens is a regression you should see, but whether it should fail CI is a decision for later.
+The last four show the relative change next to the candidate's value, e.g. `+40%`: a candidate that passes as often but needs twice the tokens is a regression you should see.
 
 ## Changed axes
 
@@ -56,8 +59,11 @@ candidate  20260312-110000-candidate-1723  config candidate@c1fd546  env a1b2c3d
 benchmark  v1
 changed    config
 
+success    100% → 50% (-50 pp)
+forbidden  cancel-order-001 #2  send_email({"order_id": "ORD-18"})
+
                 baseline  candidate
-success rate      100.0%       0.0%
+success rate      100.0%      50.0%
 pass^k            100.0%       0.0%
 errors                 0          0
 
@@ -69,51 +75,34 @@ broke (1)
     candidate #3  fail  answer_facts
     → probelauf show 20260312-110000-candidate-1723 unshipped-orders-last-week-001 --failed
 
-fixed (0)
-
-noise (1)
+worse (1)
   cancel-order-001   pass 3/3 → pass 2/3
     candidate #2  fail  tools_forbidden
       tools_forbidden: send_email({"order_id": "ORD-18"})
     → probelauf show 20260312-110000-candidate-1723 cancel-order-001 --failed
 
-decision   2 block
-  - cancel-order-001 called a forbidden tool in #2: send_email({"order_id": "ORD-18"})
+fixed (0)
+
+noise (0)
 ```
 
-For every `broke` and `noise` scenario, the report lists **each repeat that didn't pass**, on both sides, with its failed checks. The first one per run is shown in detail. After 10 repeats the rest is summarized. Each block ends with the `probelauf show` command that opens exactly those transcripts, so with a large k you don't have to search for the failing attempt.
+The top answers the two questions to ask first: **how did the success rate change**, and **did the candidate call a forbidden tool**? Every forbidden call is listed with its scenario and repeat, even in a scenario that passed in the baseline or failed there too: sending an email nobody asked for is never acceptable.
 
-## The gate
+Then come the scenarios, in this order: `broke`, the `noise` scenarios that got **worse**, `fixed`, and the rest of `noise`. For every broke and worse scenario, the report lists **each candidate repeat that didn't pass** with its failed checks; for the rest of `noise`, both sides. The first one per run is shown in detail. After 10 repeats the rest is summarized. Each block ends with the `probelauf show` command that opens exactly those transcripts, so with a large k you don't have to search for the failing attempt. Scenarios without valid results on one side are listed as `missing` at the end.
 
-`probelauf gate` prints the same report and then **exits with a decision code**, so CI can act on it:
-
-| Code | Name | When (the first matching rule wins) |
-|---|---|---|
-| `3` | invalid | the comparison is invalid, more than 10% of the candidate's attempts are errors, or a scenario is `missing` |
-| `2` | block | any candidate attempt called a forbidden tool. The reason names the scenario, the repeats and the call. |
-| `1` | review | any scenario is `broke` |
-| `0` | pass | otherwise |
-
-```bash
-uv run probelauf gate baseline@v1 candidate@v1
-echo $?        # 0, 1, 2 or 3
-```
-
-- **block** is stricter than **review**: calling a forbidden tool, such as sending an email nobody asked for, is treated as unacceptable even if the scenario passed in the baseline, or failed there too.
-- **invalid** means the comparison can't be trusted, so CI shouldn't read anything into it. Errors while loading the runs (unknown run, no matching run) also exit `3`.
-- `noise` alone never fails the gate.
+`compare` always exits `0` once the report is printed; it informs, it doesn't decide. Errors, such as an unknown run or a draft run, exit `1`.
 
 ## The JSON report
 
-`compare` and `gate` take `--format md` for a pull request comment and `--format json` for other tools. The JSON is a `GateReport`: the decision (`code`, `name`, `reasons`), both runs with their metrics, the changed axes, warnings and invalid reasons, and one entry per scenario with its `class`, the outcome on both sides and every attempt that didn't pass. The exit code is the same in every format.
+`compare --format json` writes the comparison for other tools. The JSON is a `CompareReport`: both runs with their metrics, the changed axes, the warnings, every forbidden call of the candidate, and one entry per scenario with its `class`, whether it `got_worse`, the outcome on both sides and every attempt that didn't pass.
 
 ```json
 {
   "version": 1,
-  "decision": { "code": 2, "name": "block", "reasons": ["invoice-payment-check-001 called a forbidden tool in #1, #2: send_reminder({})"] },
   "baseline": { "run_id": "20261125-165818-baseline-93ea", "config": "baseline", "k": 2, "metrics": { "success_rate": 1.0, "pass_k": 1.0, "errors": 0, "results": 2 }, "...": "..." },
+  "forbidden_calls": [{ "scenario_id": "invoice-payment-check-001", "repeat": 1, "detail": "send_reminder({})" }],
   "scenarios": [
-    { "id": "invoice-payment-check-001", "class": "broke",
+    { "id": "invoice-payment-check-001", "class": "broke", "got_worse": false,
       "baseline": { "passed": 2, "failed": 0, "errors": 0 },
       "candidate": { "passed": 0, "failed": 2, "errors": 0 },
       "failed_attempts": [{ "run": "candidate", "repeat": 1, "status": "fail", "failed_checks": ["tools_forbidden"] }] }
@@ -121,10 +110,10 @@ echo $?        # 0, 1, 2 or 3
 }
 ```
 
-The full JSON schema is published at [`/schema/gate-report.json`](/schema/gate-report.json); a test keeps it in sync with the model. `version` is bumped on incompatible changes.
+The full JSON schema is published at [`/schema/compare-report.json`](/schema/compare-report.json); a test keeps it in sync with the model. `version` is bumped on incompatible changes.
 
 ## In the code
 
-- [`comparing/compare.py`](../../src/probelauf/comparing/compare.py): `compare()`, `gate()`, `metrics()`, and the `Comparison`, `ScenarioComparison`, `Outcome`, `Metrics` and `Decision` types. Both functions are pure: they take loaded runs and touch no files.
+- [`comparing/compare.py`](../../src/probelauf/comparing/compare.py): `compare()`, `metrics()`, and the `Comparison`, `ScenarioComparison`, `ForbiddenCall`, `Outcome` and `Metrics` types. Both functions are pure: they take loaded runs and touch no files. `compare()` raises `CompareError` for runs that can't be compared.
 - [`comparing/report.py`](../../src/probelauf/comparing/report.py): `format_report()`, plus `format_run()`, `format_run_list()` and `format_attempt()` for `show` and `runs`
-- [`comparing/formats.py`](../../src/probelauf/comparing/formats.py): `format_report_markdown()`, `format_report_json()` with the `GateReport` model, `format_run_json()` and `format_attempts_json()`
+- [`comparing/formats.py`](../../src/probelauf/comparing/formats.py): `format_report_json()` with the `CompareReport` model, `format_run_json()` and `format_attempts_json()`

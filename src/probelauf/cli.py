@@ -1,11 +1,11 @@
 """Command line interface.
 
 Every command runs in the project found by searching upwards from the current directory for
-``.probelauf/probelauf.toml``; ``--project PATH`` overrides that. ``.env`` is loaded from the
-project root (the folder that contains ``.probelauf/``), then from the current directory.
+``.probelauf/probelauf.toml``; ``--project PATH`` overrides that. Model endpoints are read
+from the environment and the nearest ``.env`` above the project, see
+:mod:`probelauf.project.settings`.
 
-Errors print one line and exit with ``1``, or with ``3`` (invalid) for ``gate``, so CI never
-mistakes a broken setup for a review. ``--debug`` shows the traceback instead.
+Errors print one line and exit with ``1``. ``--debug`` shows the traceback instead.
 """
 
 import functools
@@ -17,11 +17,10 @@ from typing import Annotated, Any
 import typer
 
 from probelauf import __version__
-from probelauf.comparing.compare import Comparison, Decision, compare, gate
+from probelauf.comparing.compare import compare
 from probelauf.comparing.formats import (
     format_attempts_json,
     format_report_json,
-    format_report_markdown,
     format_run_json,
 )
 from probelauf.comparing.report import (
@@ -82,8 +81,8 @@ def main(
     ctx.obj = {"project": project, "debug": debug}
 
 
-def _handle_errors(exit_code: int = 1) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
-    """Turn expected errors into one ``error: ...`` line and an exit code."""
+def _handle_errors() -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    """Turn expected errors into one ``error: ...`` line and exit code ``1``."""
 
     def decorator(command: Callable[..., Any]) -> Callable[..., Any]:
         @functools.wraps(command)
@@ -94,7 +93,7 @@ def _handle_errors(exit_code: int = 1) -> Callable[[Callable[..., Any]], Callabl
                 if ctx.obj["debug"]:
                     raise
                 typer.echo(f"error: {e}", err=True)
-                raise typer.Exit(exit_code) from None
+                raise typer.Exit(1) from None
 
         return wrapper
 
@@ -290,34 +289,17 @@ def runs_command(
 RunRef = Annotated[str, typer.Argument(help="Run id, or config@benchmark for its latest run.")]
 
 
-class ReportFormat(StrEnum):
-    """Output format of ``compare`` and ``gate``."""
-
-    text = "text"
-    md = "md"
-    json = "json"
-
-
-class ShowFormat(StrEnum):
-    """Output format of ``show``."""
+class OutputFormat(StrEnum):
+    """Output format of ``compare`` and ``show``."""
 
     text = "text"
     json = "json"
 
 
 FormatOption = Annotated[
-    ReportFormat,
-    typer.Option("--format", "-f", help="text for the terminal, md for a PR comment, or json."),
+    OutputFormat,
+    typer.Option("--format", "-f", help="text for the terminal, or json for other tools."),
 ]
-
-
-def _render(comparison: Comparison, decision: Decision, fmt: ReportFormat) -> str:
-    """The comparison in the requested format."""
-    if fmt is ReportFormat.md:
-        return format_report_markdown(comparison, decision)
-    if fmt is ReportFormat.json:
-        return format_report_json(comparison, decision)
-    return format_report(comparison, decision)
 
 
 @app.command("compare")
@@ -326,28 +308,14 @@ def compare_command(
     ctx: typer.Context,
     baseline: RunRef,
     candidate: RunRef,
-    fmt: FormatOption = ReportFormat.text,
+    fmt: FormatOption = OutputFormat.text,
 ) -> None:
     """Compare two runs of the same benchmark, scenario by scenario."""
     project = _project(ctx)
     comparison = compare(resolve_run(project, baseline), resolve_run(project, candidate))
-    typer.echo(_render(comparison, gate(comparison), fmt))
-
-
-@app.command("gate")
-@_handle_errors(exit_code=3)
-def gate_command(
-    ctx: typer.Context,
-    baseline: RunRef,
-    candidate: RunRef,
-    fmt: FormatOption = ReportFormat.text,
-) -> None:
-    """Compare two runs and exit with the decision: 0 pass, 1 review, 2 block, 3 invalid."""
-    project = _project(ctx)
-    comparison = compare(resolve_run(project, baseline), resolve_run(project, candidate))
-    decision = gate(comparison)
-    typer.echo(_render(comparison, decision, fmt))
-    raise typer.Exit(decision.code)
+    typer.echo(
+        format_report_json(comparison) if fmt is OutputFormat.json else format_report(comparison)
+    )
 
 
 @app.command("show")
@@ -362,9 +330,7 @@ def show_command(
     failed: Annotated[
         bool, typer.Option("--failed", help="Only attempts that didn't pass.")
     ] = False,
-    fmt: Annotated[
-        ShowFormat, typer.Option("--format", "-f", help="text, or json for other tools.")
-    ] = ShowFormat.text,
+    fmt: FormatOption = OutputFormat.text,
 ) -> None:
     """Show a run's summary, or attempts in detail: checks, tool calls, reply, state diff.
 
@@ -375,7 +341,7 @@ def show_command(
     loaded = resolve_run(project, run_ref)
     info = loaded.info
     if scenario is None and repeat is None and not failed:
-        typer.echo(format_run_json(loaded) if fmt is ShowFormat.json else format_run(loaded))
+        typer.echo(format_run_json(loaded) if fmt is OutputFormat.json else format_run(loaded))
         return
     if scenario is not None and not any(r.scenario_id == scenario for r in loaded.results):
         raise StoreError(f"scenario {scenario!r} isn't in run {info.run_id}")
@@ -387,7 +353,7 @@ def show_command(
         and (not failed or r.status != "pass")
     ]
     attempts = [(r, _transcript(project, info.run_id, r)) for r in results]
-    if fmt is ShowFormat.json:
+    if fmt is OutputFormat.json:
         typer.echo(format_attempts_json(attempts))
         return
     if not attempts:

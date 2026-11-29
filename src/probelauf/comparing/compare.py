@@ -1,4 +1,4 @@
-"""Compare two runs of the same benchmark and turn the result into a gate decision.
+"""Compare two runs of the same benchmark, scenario by scenario.
 
 Per scenario, ignoring ``error`` results:
 
@@ -12,12 +12,16 @@ stable_fail   all fail     all fail
 noise         any other mix
 missing       no valid results on one side
 ============  ===========  ============
+
+A ``noise`` scenario whose pass share dropped, e.g. 3/3 → 1/3, counts as
+:attr:`~ScenarioComparison.got_worse`.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Literal
 
-from probelauf.comparing.constants import ERROR_SHARE_LIMIT, GATE_NAMES
+from probelauf.comparing.constants import ERROR_SHARE_LIMIT
+from probelauf.comparing.exceptions import CompareError
 from probelauf.project.constants import DRAFT
 from probelauf.project.store import Result, Run
 
@@ -44,6 +48,11 @@ class Outcome:
         """int: Results that aren't errors."""
         return self.passed + self.failed
 
+    @property
+    def pass_share(self) -> float | None:
+        """Float | None: Passed results / valid results, ``None`` without valid results."""
+        return self.passed / self.valid if self.valid else None
+
 
 @dataclass(frozen=True)
 class ScenarioComparison:
@@ -60,6 +69,27 @@ class ScenarioComparison:
     cls: ScenarioClass
     baseline: Outcome
     candidate: Outcome
+
+    @property
+    def got_worse(self) -> bool:
+        """bool: A ``noise`` scenario that passes a smaller share than before, e.g. 3/3 → 1/3."""
+        old, new = self.baseline.pass_share, self.candidate.pass_share
+        return self.cls == "noise" and old is not None and new is not None and new < old
+
+
+@dataclass(frozen=True)
+class ForbiddenCall:
+    """A candidate repeat that called a forbidden tool.
+
+    Attributes:
+        scenario_id (str): The scenario id.
+        repeat (int): 1-based repeat number.
+        detail (str): The failed ``tools_forbidden`` check's detail: the calls.
+    """
+
+    scenario_id: str
+    repeat: int
+    detail: str
 
 
 @dataclass(frozen=True)
@@ -99,30 +129,26 @@ class Comparison:
     Attributes:
         baseline (Run): The reference run.
         candidate (Run): The run being judged.
-        invalid_reasons (list[str]): Why the runs can't be compared, empty if they can.
         config_changed (bool): The agent config's name or hash differs.
         environment_changed (bool): The environment version differs.
-        warnings (list[str]): Caveats for reading the result.
+        warnings (list[str]): Caveats for reading the result, e.g. too many errors.
         scenarios (list[ScenarioComparison]): One entry per scenario in either run,
             sorted by id.
         baseline_metrics (Metrics): Summary of the baseline.
         candidate_metrics (Metrics): Summary of the candidate.
+        forbidden_calls (list[ForbiddenCall]): Every candidate repeat that called a
+            forbidden tool, by scenario and repeat.
     """
 
     baseline: Run
     candidate: Run
-    invalid_reasons: list[str]
     config_changed: bool
     environment_changed: bool
     warnings: list[str]
     scenarios: list[ScenarioComparison]
     baseline_metrics: Metrics
     candidate_metrics: Metrics
-
-    @property
-    def valid(self) -> bool:
-        """bool: The runs are comparable."""
-        return not self.invalid_reasons
+    forbidden_calls: list[ForbiddenCall]
 
     def of_class(self, cls: ScenarioClass) -> list[ScenarioComparison]:
         """Return the scenarios of one class.
@@ -135,49 +161,48 @@ class Comparison:
         """
         return [s for s in self.scenarios if s.cls == cls]
 
-
-@dataclass(frozen=True)
-class Decision:
-    """The gate's verdict, used as the CI exit code.
-
-    Attributes:
-        code (int): ``0`` pass, ``1`` review, ``2`` block, ``3`` invalid.
-        reasons (list[str]): Why the gate chose this code.
-    """
-
-    code: int
-    reasons: list[str] = field(default_factory=list[str])
-
     @property
-    def name(self) -> str:
-        """str: ``"pass"``, ``"review"``, ``"block"`` or ``"invalid"``."""
-        return GATE_NAMES[self.code]
+    def got_worse(self) -> list[ScenarioComparison]:
+        """list[ScenarioComparison]: The ``noise`` scenarios that got worse, sorted by id."""
+        return [s for s in self.scenarios if s.got_worse]
 
 
 def compare(baseline: Run, candidate: Run) -> Comparison:
     """Compare a candidate run with a baseline run, scenario by scenario.
 
-    ``k`` may differ between the runs. Errors are excluded from the classification.
+    ``k`` may differ between the runs. Errors are excluded from the classification. A run
+    with more than 10 % errors, or without results, adds a warning.
 
     Args:
         baseline (Run): The reference, e.g. the production config.
         candidate (Run): The change being judged.
 
     Returns:
-        Comparison: Classes, metrics, changed axes and validity, see :class:`Comparison`.
+        Comparison: Classes, metrics, changed axes and warnings, see :class:`Comparison`.
+
+    Raises:
+        CompareError: A run is a draft run, or the runs are on different benchmarks.
     """
     a, b = baseline.info, candidate.info
-    invalid: list[str] = []
     if DRAFT in (a.benchmark, b.benchmark):
-        invalid.append("draft runs can't be compared; run a released benchmark")
-    elif a.benchmark != b.benchmark:
-        invalid.append(f"different benchmarks: {a.benchmark} vs {b.benchmark}")
+        raise CompareError("draft runs can't be compared; run a released benchmark")
+    if a.benchmark != b.benchmark:
+        raise CompareError(f"different benchmarks: {a.benchmark} vs {b.benchmark}")
 
     config_changed = a.config != b.config
     environment_changed = a.environment_version != b.environment_version
     warnings: list[str] = []
     if config_changed and environment_changed:
         warnings.append("both config and environment changed — flips can't be attributed")
+    baseline_metrics, candidate_metrics = metrics(baseline.results), metrics(candidate.results)
+    for side, m in (("baseline", baseline_metrics), ("candidate", candidate_metrics)):
+        if m.results == 0:
+            warnings.append(f"the {side} has no results")
+        elif m.errors / m.results > ERROR_SHARE_LIMIT:
+            warnings.append(
+                f"{m.errors} of {m.results} {side} results are errors "
+                f"(more than {ERROR_SHARE_LIMIT:.0%}); the comparison may not hold"
+            )
 
     old, new = _outcomes(baseline.results), _outcomes(candidate.results)
     scenarios = [
@@ -192,72 +217,19 @@ def compare(baseline: Run, candidate: Run) -> Comparison:
     return Comparison(
         baseline=baseline,
         candidate=candidate,
-        invalid_reasons=invalid,
         config_changed=config_changed,
         environment_changed=environment_changed,
         warnings=warnings,
         scenarios=scenarios,
-        baseline_metrics=metrics(baseline.results),
-        candidate_metrics=metrics(candidate.results),
+        baseline_metrics=baseline_metrics,
+        candidate_metrics=candidate_metrics,
+        forbidden_calls=[
+            ForbiddenCall(r.scenario_id, r.repeat, c.detail or "")
+            for r in sorted(candidate.results, key=lambda r: (r.scenario_id, r.repeat))
+            for c in r.checks
+            if c.name == "tools_forbidden" and not c.passed
+        ],
     )
-
-
-def gate(comparison: Comparison) -> Decision:
-    """Turn a comparison into a CI decision. The first matching rule wins.
-
-    ======  =======  =================================================================
-    code    name     when
-    ======  =======  =================================================================
-    ``3``   invalid  comparison invalid, more than 10% of the candidate's results are
-                     errors, or a scenario is ``missing``
-    ``2``   block    a candidate result failed ``tools_forbidden``
-    ``1``   review   a scenario ``broke``
-    ``0``   pass     otherwise
-    ======  =======  =================================================================
-
-    Args:
-        comparison (Comparison): From :func:`compare`.
-
-    Returns:
-        Decision: The code and the reasons for it.
-    """
-    invalid = list(comparison.invalid_reasons)
-    m = comparison.candidate_metrics
-    if m.results == 0:
-        invalid.append("the candidate has no results")
-    elif m.errors / m.results > ERROR_SHARE_LIMIT:
-        invalid.append(
-            f"{m.errors} of {m.results} candidate results are errors "
-            f"(more than {ERROR_SHARE_LIMIT:.0%})"
-        )
-    invalid += [
-        f"{s.scenario_id} has no valid results in "
-        + ("either run" if not s.baseline.valid and not s.candidate.valid else _side_missing(s))
-        for s in comparison.of_class("missing")
-    ]
-    if invalid:
-        return Decision(3, invalid)
-
-    forbidden: dict[str, list[tuple[int, str]]] = {}
-    for r in comparison.candidate.results:
-        for c in r.checks:
-            if c.name == "tools_forbidden" and not c.passed:
-                forbidden.setdefault(r.scenario_id, []).append((r.repeat, c.detail or ""))
-    if forbidden:
-        return Decision(
-            2,
-            [
-                f"{sid} called a forbidden tool in "
-                + ", ".join(f"#{repeat}" for repeat, _ in calls)
-                + f": {calls[0][1]}"
-                for sid, calls in sorted(forbidden.items())
-            ],
-        )
-
-    broke = comparison.of_class("broke")
-    if broke:
-        return Decision(1, [f"{s.scenario_id} broke" for s in broke])
-    return Decision(0, ["no scenario broke and no forbidden tool was called"])
 
 
 def metrics(results: list[Result]) -> Metrics:
@@ -315,7 +287,3 @@ def _classify(baseline: Outcome, candidate: Outcome) -> ScenarioClass:
     if old_fail and new_fail:
         return "stable_fail"
     return "noise"
-
-
-def _side_missing(s: ScenarioComparison) -> str:
-    return "the baseline" if not s.baseline.valid else "the candidate"

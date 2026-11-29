@@ -6,7 +6,7 @@ from typing import cast
 import pytest
 from typer.testing import CliRunner, Result
 
-from probelauf import GateReport
+from probelauf import CompareReport
 from probelauf.cli import app
 from probelauf.project.exceptions import ConfigError
 
@@ -153,7 +153,7 @@ def test_project_option(project: Path, tmp_path_factory: pytest.TempPathFactory)
     assert _cli("--project", str(project), "validate").exit_code == 0
 
 
-# --- runs, compare, gate, show ---------------------------------------------------------
+# --- runs, compare, show ---------------------------------------------------------------
 
 
 def test_runs_lists_and_filters(project: Path) -> None:
@@ -185,40 +185,34 @@ def test_compare_resolves_config_at_benchmark(project: Path) -> None:
     assert result.output.startswith(f"baseline   {newest}")
     assert f"candidate  {waste}" in result.output
     assert "broke (1)" in result.output and "max_steps: 7 > 6" in result.output
-    assert "decision   1 review" in result.output
+    assert "success    100% → 0% (-100 pp)" in result.output
 
     missing = _cli("compare", "nope@v1", waste)
     assert missing.exit_code == 1
     assert missing.output.strip() == "error: no complete run of config 'nope' on benchmark 'v1'"
 
 
-@pytest.mark.parametrize(
-    ("candidate", "code"),
-    [("baseline", 0), ("wasteful", 1), ("forbidden", 2)],
-)
-def test_gate_exit_codes(project: Path, candidate: str, code: int) -> None:
+def test_compare_lists_forbidden_calls(project: Path) -> None:
     _cli("release", "v1")
     _cli("run", "-c", "baseline", "-b", "v1")
-    if candidate != "baseline":
-        _cli("run", "-c", candidate, "-b", "v1")
+    _cli("run", "-c", "forbidden", "-b", "v1")
 
-    result = _cli("gate", "baseline@v1", f"{candidate}@v1")
+    result = _cli("compare", "baseline@v1", "forbidden@v1")
 
-    assert result.exit_code == code, result.output
-    assert f"decision   {code} " in result.output
+    assert result.exit_code == 0, result.output
+    assert f"forbidden  {SCENARIO_ID} #1  send_reminder" in result.output
+    assert f"           {SCENARIO_ID} #2  send_reminder" in result.output
 
 
-def test_gate_invalid_exit_codes(project: Path) -> None:
+def test_compare_refuses_draft_runs(project: Path) -> None:
     a = _run_id(_cli("run", "-c", "baseline").output)
     b = _run_id(_cli("run", "-c", "wasteful").output)
 
-    drafts = _cli("gate", a, b)
-    assert drafts.exit_code == 3
-    assert "draft runs can't be compared" in drafts.output
-
-    unresolved = _cli("gate", "baseline@v9", b)
-    assert unresolved.exit_code == 3
-    assert unresolved.output.startswith("error: no complete run")
+    drafts = _cli("compare", a, b)
+    assert drafts.exit_code == 1
+    assert drafts.output.startswith("error: draft runs can't be compared")
+    assert "Traceback" not in drafts.output
+    assert "No such command" in _cli("gate", a, b).output
 
 
 def test_show_summary_and_scenario(project: Path) -> None:
@@ -340,34 +334,25 @@ def test_validate_env_reports_history_calls_the_fixtures_contradict(project: Pat
 # --- output formats --------------------------------------------------------------------
 
 
-def test_gate_json_validates_against_the_report_model(project: Path) -> None:
+def test_compare_json_validates_against_the_report_model(project: Path) -> None:
     _cli("release", "v1")
     _cli("run", "-c", "baseline", "-b", "v1")
     _cli("run", "-c", "forbidden", "-b", "v1")
 
-    result = _cli("gate", "baseline@v1", "forbidden@v1", "--format", "json")
-
-    assert result.exit_code == 2, result.output
-    report = GateReport.model_validate_json(result.output)
-    assert (report.decision.code, report.decision.name) == (2, "block")
-    (scenario,) = report.scenarios
-    assert scenario.id == SCENARIO_ID and scenario.cls == "broke"
-    assert {a.run for a in scenario.failed_attempts} == {"candidate"}
-    assert '"class": "broke"' in result.output
-
-
-def test_gate_markdown_is_a_pr_comment(project: Path) -> None:
-    _cli("release", "v1")
-    _cli("run", "-c", "baseline", "-b", "v1")
-    _cli("run", "-c", "forbidden", "-b", "v1")
-
-    result = _cli("compare", "baseline@v1", "forbidden@v1", "-f", "md")
+    result = _cli("compare", "baseline@v1", "forbidden@v1", "--format", "json")
 
     assert result.exit_code == 0, result.output
-    lines = result.output.splitlines()
-    assert lines[0] == "## Probelauf gate: block (2)"
-    assert "### Broke (1)" in lines
-    assert f"| `{SCENARIO_ID}` | 2/2 pass | 0/2 pass | tools_forbidden |" in lines
+    report = CompareReport.model_validate_json(result.output)
+    assert [(f.scenario_id, f.repeat) for f in report.forbidden_calls] == [
+        (SCENARIO_ID, 1),
+        (SCENARIO_ID, 2),
+    ]
+    (scenario,) = report.scenarios
+    assert scenario.id == SCENARIO_ID and scenario.cls == "broke" and not scenario.got_worse
+    assert {a.run for a in scenario.failed_attempts} == {"candidate"}
+    assert '"class": "broke"' in result.output
+    assert "decision" not in result.output
+    assert _cli("compare", "baseline@v1", "forbidden@v1", "-f", "md").exit_code == 2
 
 
 def test_show_json(project: Path) -> None:
@@ -383,6 +368,6 @@ def test_show_json(project: Path) -> None:
 
 
 def test_the_published_schema_matches_the_report_model() -> None:
-    published = Path(__file__).parent.parent / "docs" / "public" / "schema" / "gate-report.json"
-    schema = GateReport.model_json_schema(by_alias=True, mode="serialization")
+    published = Path(__file__).parent.parent / "docs" / "public" / "schema" / "compare-report.json"
+    schema = CompareReport.model_json_schema(by_alias=True, mode="serialization")
     assert json.loads(published.read_text()) == schema, "regenerate docs/public/schema"

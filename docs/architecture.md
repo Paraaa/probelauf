@@ -27,9 +27,11 @@ Everything lives in `src/probelauf/`, grouped into one subpackage per stage of t
 | `running/extract.py` | Fact extraction for `answer_facts` |
 | `running/constants.py` | The extractor prompt, number tolerances, diff limits |
 | **`comparing/`** | **Comparing two runs** |
-| `comparing/compare.py` | Comparing two runs, metrics, the gate |
-| `comparing/report.py` | The text report for `compare` and `gate` |
-| `comparing/constants.py` | The error share limit, gate names, the gate report version, report limits |
+| `comparing/compare.py` | Comparing two runs: classes, metrics, forbidden calls, warnings |
+| `comparing/report.py` | The text reports for `compare`, `runs` and `show` |
+| `comparing/formats.py` | The JSON output: the `CompareReport` model, runs and attempts |
+| `comparing/exceptions.py` | `CompareError` |
+| `comparing/constants.py` | The error share limit, the compare report version, report limits |
 | **`drafting/`** | **Drafting scenarios from traces**, see [Drafting from traces](concepts/12-drafting.md#in-the-code) |
 | `drafting/trace.py` | Traces and the `TraceSource` protocol |
 | `drafting/cut.py` | Choosing the turn under test |
@@ -63,4 +65,4 @@ cli ──► pipeline ──► trace ──► cut ──► scaffold ──�
 | The environment | Yes: reset, seeded fixtures, frozen clock, side effects captured in an outbox. |
 | Hard checks (state, tools, steps) | Yes, plain code. |
 | Fact extraction | An LLM reads the reply, at temperature 0, without seeing the expected values. Code does the comparison. |
-| Compare and gate | Yes, plain code over stored results. |
+| Compare | Yes, plain code over stored results. |

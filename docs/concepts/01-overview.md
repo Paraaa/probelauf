@@ -53,24 +53,26 @@ Now you shorten the system prompt and want to know whether that's safe. You run 
 ```bash
 probelauf run -c baseline -b v1 -k 3
 probelauf run -c candidate -b v1 -k 3
-probelauf gate baseline@v1 candidate@v1
+probelauf compare baseline@v1 candidate@v1
 ```
 
 ```
+success    100% → 50% (-50 pp)
+forbidden  cancel-order-001 #2  send_email({"order_id": "ORD-18"})
+…
+
 broke (1)
   unshipped-orders-last-week-001   pass 3/3 → pass 0/3
     candidate #1  fail  answer_facts
       answer_facts: unshipped: expected {ORD-18}, got {ORD-12, ORD-18}
 
-noise (1)
+worse (1)
   cancel-order-001   pass 3/3 → pass 2/3
     candidate #2  fail  tools_forbidden
       tools_forbidden: send_email({"order_id": "ORD-18"})
-
-decision   2 block
 ```
 
-The shorter prompt lost the date filter: the agent now reports ORD-12 as well, every time. And in one of three attempts it sent an email nobody asked for, which is never acceptable, so the gate blocks the change.
+The shorter prompt lost the date filter: the agent now reports ORD-12 as well, every time. And in one of three attempts it sent an email nobody asked for, which is never acceptable. The change isn't safe.
 
 ## How it works
 
@@ -96,22 +98,21 @@ Each check looks at one kind of evidence:
 | the **state** afterwards | `state_unchanged`, `end_state` | no row changed; or exactly this invoice is now `paid` |
 | the **tool calls** | `tools_forbidden`, `max_steps` | no `send_email`; at most 5 calls |
 
-Only one step involves an LLM: reading the facts out of the free-text reply. It runs at temperature 0, without seeing the expected values, and code does the comparison. Everything else, including the comparison and the gate, is plain code over stored results.
+Only one step involves an LLM: reading the facts out of the free-text reply. It runs at temperature 0, without seeing the expected values, and code does the comparison. Everything else, including the comparison, is plain code over stored results.
 
-## From one scenario to a decision
+## From one scenario to a comparison
 
 ```
 scenarios ──release──► benchmark v1 (frozen)
                             │
    baseline config ──► run: every scenario × k ──┐
-                                                 ├──► compare ──► gate ──► exit code
-  candidate config ──► run: every scenario × k ──┘    broke / fixed / noise
+                                                 ├──► compare ──► report
+  candidate config ──► run: every scenario × k ──┘    broke / worse / fixed / noise
 ```
 
 - A **run** is every scenario of a benchmark, repeated **k** times, with one agent config. Repeats are what turn a nondeterministic agent into something you can measure.
 - A **benchmark** is a released, immutable set of scenarios, such as `v1`. Only runs on the same benchmark can be compared, so results stay meaningful over time.
-- **Comparing** two runs sorts each scenario into *broke*, *fixed* or *noise* (it only wobbled).
-- The **gate** turns the comparison into an exit code: `0` pass, `1` review, `2` block, `3` invalid.
+- **Comparing** two runs sorts each scenario into *broke*, *fixed* or *noise* (it only wobbled), lists the noise that got *worse*, and shows the change in success rate and every forbidden tool call.
 
 ## What you build
 

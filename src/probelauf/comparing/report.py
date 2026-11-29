@@ -1,4 +1,4 @@
-"""Terminal reports: a comparison and its gate decision, runs and single attempts."""
+"""Terminal reports: a comparison, runs and single attempts."""
 
 from collections import Counter
 from typing import Any
@@ -6,9 +6,7 @@ from typing import Any
 from probelauf._text import change, number, shorten, to_json
 from probelauf.comparing.compare import (
     Comparison,
-    Decision,
     Metrics,
-    ScenarioClass,
     ScenarioComparison,
     metrics,
 )
@@ -17,17 +15,18 @@ from probelauf.project.store import Result, Run, RunInfo, Transcript
 from probelauf.running.grade import diff_snapshots
 
 
-def format_report(comparison: Comparison, decision: Decision) -> str:
-    """Render a comparison and its decision as plain text.
+def format_report(comparison: Comparison) -> str:
+    """Render a comparison as plain text.
 
-    Sections: both runs and the changed axes, metrics side by side, the broke, fixed and
-    noise scenarios, and the decision with its reasons. For broke and noise scenarios, every
-    repeat that didn't pass is listed with its failed checks, the first one per run in
-    detail, followed by the ``probelauf show`` command that opens those transcripts.
+    Sections: both runs, the changed axes and warnings; the change in success rate and every
+    forbidden tool call the candidate made; the metrics side by side; then the scenarios that
+    broke, the ``noise`` scenarios that got worse, the fixed ones and the rest of ``noise``.
+    For broke and worse scenarios, every candidate repeat that didn't pass is listed with its
+    failed checks, the first one in detail, followed by the ``probelauf show`` command that
+    opens those transcripts; for the rest of ``noise``, both sides are.
 
     Args:
         comparison (Comparison): From :func:`~probelauf.comparing.compare.compare`.
-        decision (Decision): From :func:`~probelauf.comparing.compare.gate`.
 
     Returns:
         str: The report, without a trailing newline.
@@ -36,10 +35,12 @@ def format_report(comparison: Comparison, decision: Decision) -> str:
     lines = [
         f"baseline   {_describe_run(c.baseline.info)}",
         f"candidate  {_describe_run(c.candidate.info)}",
-        f"benchmark  {_benchmarks(c)}",
+        f"benchmark  {c.baseline.info.benchmark}",
         f"changed    {_axes(c)}",
         *(f"warning    {w}" for w in c.warnings),
-        *(f"invalid    {r}" for r in c.invalid_reasons),
+        "",
+        f"success    {_rate_change(c.baseline_metrics, c.candidate_metrics)}",
+        *_forbidden_lines(c),
         "",
         f"{'':<14}{'baseline':>10}{'candidate':>11}",
         *_metric_rows(c.baseline_metrics, c.candidate_metrics),
@@ -50,14 +51,15 @@ def format_report(comparison: Comparison, decision: Decision) -> str:
         ),
     ]
 
-    groups: tuple[tuple[ScenarioClass, tuple[str, ...]], ...] = (
-        ("broke", ("candidate",)),
-        ("fixed", ()),
-        ("noise", ("baseline", "candidate")),
+    worse = c.got_worse
+    groups: tuple[tuple[str, list[ScenarioComparison], tuple[str, ...]], ...] = (
+        ("broke", c.of_class("broke"), ("candidate",)),
+        ("worse", worse, ("candidate",)),
+        ("fixed", c.of_class("fixed"), ()),
+        ("noise", [s for s in c.of_class("noise") if s not in worse], ("baseline", "candidate")),
     )
-    for cls, sides in groups:
-        group = c.of_class(cls)
-        lines += ["", f"{cls} ({len(group)})"]
+    for title, group, sides in groups:
+        lines += ["", f"{title} ({len(group)})"]
         for s in group:
             lines.append(f"  {s.scenario_id}   {_counts(s)}")
             for side in sides:
@@ -66,11 +68,25 @@ def format_report(comparison: Comparison, decision: Decision) -> str:
 
     missing = c.of_class("missing")
     if missing:
-        lines.append(f"missing    {', '.join(s.scenario_id for s in missing)}")
-
-    lines += ["", f"decision   {decision.code} {decision.name}"]
-    lines += [f"  - {r}" for r in decision.reasons]
+        lines += ["", f"missing    {', '.join(s.scenario_id for s in missing)}"]
     return "\n".join(lines)
+
+
+def _rate_change(baseline: Metrics, candidate: Metrics) -> str:
+    """The success rate as ``93% → 64% (-29 pp)``; without the change if a rate is missing."""
+    a, b = baseline.success_rate, candidate.success_rate
+    text = f"{_rate(a)} → {_rate(b)}"
+    return text if a is None or b is None else f"{text} ({round((b - a) * 100):+d} pp)"
+
+
+def _forbidden_lines(c: Comparison) -> list[str]:
+    """One line per forbidden tool call of the candidate, or one saying there were none."""
+    if not c.forbidden_calls:
+        return ["forbidden  none"]
+    return [
+        f"{'forbidden' if n == 0 else '':<11}{f.scenario_id} #{f.repeat}  {f.detail}"
+        for n, f in enumerate(c.forbidden_calls)
+    ]
 
 
 def _describe_run(info: RunInfo) -> str:
@@ -78,11 +94,6 @@ def _describe_run(info: RunInfo) -> str:
         f"{info.run_id}  config {info.config.name}@{info.config.sha256[:7]}  "
         f"env {info.environment_version[:12]}  k={info.k}"
     )
-
-
-def _benchmarks(c: Comparison) -> str:
-    a, b = c.baseline.info.benchmark, c.candidate.info.benchmark
-    return a if a == b else f"{a} vs {b}"
 
 
 def _axes(c: Comparison) -> str:

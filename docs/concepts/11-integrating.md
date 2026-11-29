@@ -17,7 +17,7 @@ The repository ships a Claude Code skill, [`skills/probelauf-integrate`](../../s
 5. **Write scenarios**, starting with a few, each with distractors.
 6. **Validate and do draft runs** until the baseline behaves as you expect.
 7. **Release a benchmark** and record a baseline run.
-8. **Compare changes** against it, by hand or in CI with `gate`.
+8. **Compare changes** against it with `compare`, before you push them.
 
 ## 1. Make your system controllable
 
@@ -162,7 +162,7 @@ Commit `.probelauf/benchmarks/v1.json`, the scenarios and the configs.
 
 ```bash
 uv run probelauf run -c candidate -b v1 -k 3
-uv run probelauf gate baseline@v1 candidate@v1
+uv run probelauf compare baseline@v1 candidate@v1
 ```
 
 See [Comparing runs](08-comparing-runs.md) and [CLI](10-cli.md).

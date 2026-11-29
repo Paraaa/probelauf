@@ -75,7 +75,7 @@ The axes are independent: changing one says nothing about the others. A new prom
 
 ### What `compare` checks
 
-- **The benchmark must be the same.** It's the measuring stick. Runs on different benchmarks, or on `draft`, measure different things, so the comparison is invalid and `gate` exits with 3.
+- **The benchmark must be the same.** It's the measuring stick. Runs on different benchmarks, or on `draft`, measure different things, so `compare` refuses them with an error.
 - **The other two axes may differ, and the report names which did.** That's what tells you what the comparison is about.
 
 That gives you these experiments on one benchmark:

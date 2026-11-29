@@ -50,12 +50,12 @@ Model endpoints come from environment variables, read by hand today (`os.environ
 
 The gate was built for CI; Probelauf is used locally. Before the property tests, because it changes the comparison's rules.
 
-- [ ] Remove `gate()`, `Decision`, `probelauf gate`, `GATE_NAMES`, the exit codes and `--format md`
-- [ ] `compare` refuses different benchmarks and draft runs with an error, and warns at the top when more than 10 % of the results are errors
-- [ ] At the top of the report: the change in pass rate (e.g. `93 % → 64 % (−29 pp)`), and every forbidden tool call
-- [ ] List the `noise` scenarios that got worse, so 3/3 → 1/3 is visible
-- [ ] `--format json` without a decision; the schema becomes `docs/public/schema/compare-report.json`
-- [ ] The invoicing `degraded` config, README, skill and CLAUDE.md no longer mention the gate
+- [x] Remove `gate()`, `Decision`, `probelauf gate`, `GATE_NAMES`, the exit codes and `--format md`
+- [x] `compare` refuses different benchmarks and draft runs with an error, and warns at the top when more than 10 % of the results are errors
+- [x] At the top of the report: the change in pass rate (e.g. `93 % → 64 % (−29 pp)`), and every forbidden tool call
+- [x] List the `noise` scenarios that got worse, so 3/3 → 1/3 is visible
+- [x] `--format json` without a decision; the schema becomes `docs/public/schema/compare-report.json`
+- [x] The invoicing `degraded` config, README, skill and CLAUDE.md no longer mention the gate
 
 **Done when:** `probelauf gate` is gone, and `compare baseline@v2 degraded@v2` shows the pass rate change and the scenarios that got worse.
 

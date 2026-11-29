@@ -4,28 +4,27 @@ from importlib.metadata import version as _version
 
 from probelauf.comparing.compare import (
     Comparison,
-    Decision,
+    ForbiddenCall,
     Metrics,
     Outcome,
     ScenarioClass,
     ScenarioComparison,
     compare,
-    gate,
 )
-from probelauf.comparing.constants import GATE_REPORT_VERSION
+from probelauf.comparing.constants import COMPARE_REPORT_VERSION
+from probelauf.comparing.exceptions import CompareError
 from probelauf.comparing.formats import (
-    DecisionReport,
+    CompareReport,
     FailedAttempt,
-    GateReport,
+    ForbiddenCallReport,
     MetricsReport,
     OutcomeReport,
     RunSummary,
     ScenarioReport,
+    compare_report,
     format_attempts_json,
     format_report_json,
-    format_report_markdown,
     format_run_json,
-    gate_report,
 )
 from probelauf.comparing.report import (
     format_attempt,
@@ -180,8 +179,8 @@ from probelauf.running.run import (
 __version__ = _version("probelauf")
 
 __all__ = [
+    "COMPARE_REPORT_VERSION",
     "DRAFT",
-    "GATE_REPORT_VERSION",
     "AgentConfig",
     "AgentError",
     "AgentTurn",
@@ -191,12 +190,12 @@ __all__ = [
     "ChatMessage",
     "Check",
     "CheckData",
+    "CompareError",
+    "CompareReport",
     "Comparison",
     "ConfigError",
     "ConfigRef",
     "Cut",
-    "Decision",
-    "DecisionReport",
     "DraftError",
     "DraftInfo",
     "DraftInputs",
@@ -218,7 +217,8 @@ __all__ = [
     "FailedAttempt",
     "Feedback",
     "Fixtures",
-    "GateReport",
+    "ForbiddenCall",
+    "ForbiddenCallReport",
     "Grader",
     "GradingError",
     "GroundTruth",
@@ -286,6 +286,7 @@ __all__ = [
     "build_scaffold",
     "check_history_calls",
     "compare",
+    "compare_report",
     "compute_ground_truth",
     "content_hash",
     "diff_snapshots",
@@ -297,13 +298,10 @@ __all__ = [
     "format_attempts_json",
     "format_report",
     "format_report_json",
-    "format_report_markdown",
     "format_run",
     "format_run_json",
     "format_run_line",
     "format_run_list",
-    "gate",
-    "gate_report",
     "grade",
     "init_project",
     "latest_run",

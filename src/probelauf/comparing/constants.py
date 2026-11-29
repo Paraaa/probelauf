@@ -1,14 +1,11 @@
-"""Constants of the comparing stage: gate rules and report limits."""
+"""Constants of the comparing stage: warning thresholds and report limits."""
 
 ERROR_SHARE_LIMIT = 0.10
-"""The comparison is invalid if more than this share of the candidate's results are errors."""
+"""A comparison warns if more than this share of a run's results are errors."""
 
-GATE_NAMES = {0: "pass", 1: "review", 2: "block", 3: "invalid"}
-"""Gate exit code to its name."""
-
-GATE_REPORT_VERSION = 1
-"""Version of the :class:`~probelauf.comparing.formats.GateReport` shape, bumped on incompatible
-changes."""
+COMPARE_REPORT_VERSION = 1
+"""Version of the :class:`~probelauf.comparing.formats.CompareReport` shape, bumped on
+incompatible changes."""
 
 DETAIL_LINES = 3
 """Lines of a failing check's detail shown per check."""

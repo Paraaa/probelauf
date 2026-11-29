@@ -23,10 +23,9 @@ The terms used throughout these pages, in alphabetical order. Each links to the 
 | **`error`** | An attempt where the environment, the agent adapter or grading raised; the error class says which. Never counted as an agent failure. [Run](06-run.md#result-statuses) |
 | **extractor** | The one LLM in grading. It reads the facts out of the agent's free-text reply without seeing the expected values; code compares them. [Checks](05-checks.md#answer-facts) |
 | **fixtures** | The records in the system before the agent starts, table by table. [Scenario](02-scenario.md) |
-| **gate** | `probelauf gate`: the comparison report plus an exit code, `0` pass, `1` review, `2` block, `3` invalid. [Comparing runs](08-comparing-runs.md#the-gate) |
 | **history** | The conversation before the message under test, for multi-turn scenarios. [Scenario](02-scenario.md#multi-turn-conversations) |
 | **k** | How many times each scenario is repeated in a run. Default 3. |
-| **noise** | A scenario whose results are mixed, e.g. 3/3 → 2/3. No conclusion is drawn and the gate ignores it. [Comparing runs](08-comparing-runs.md#classifying-each-scenario) |
+| **noise** | A scenario whose results are mixed, e.g. 3/3 → 2/3. It isn't counted as broke or fixed; if its pass share dropped, the report lists it as *worse*. [Comparing runs](08-comparing-runs.md#classifying-each-scenario) |
 | **outbox** | Where the system under test records side effects (emails, payments) instead of executing them, so they can be graded. [Environment](03-environment.md) |
 | **pass^k** | Share of scenarios that passed in *every* repeat. Stricter than the success rate: it measures reliability. [Comparing runs](08-comparing-runs.md#metrics) |
 | **policy config** | The agent config whose content defines correct behaviour for drafting. [Drafting](12-drafting.md#the-policy) |
@@ -38,3 +37,4 @@ The terms used throughout these pages, in alphabetical order. Each links to the 
 | **success rate** | Passed attempts divided by valid (non-error) attempts. [Comparing runs](08-comparing-runs.md#metrics) |
 | **trace** | A recorded production conversation, the raw material for drafting. [Drafting](12-drafting.md#traces) |
 | **transcript** | Everything that happened in one attempt: messages, tool calls, snapshots, extracted facts. Shown by `probelauf show`. [Run](06-run.md#what-gets-stored) |
+| **worse** | A `noise` scenario whose pass share dropped, e.g. 3/3 → 1/3. Listed in the report right after the broke ones. [Comparing runs](08-comparing-runs.md#classifying-each-scenario) |
