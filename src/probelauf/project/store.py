@@ -22,6 +22,7 @@ from pydantic import AwareDatetime, BaseModel, Field, JsonValue, TypeAdapter, Va
 
 from probelauf._model import Model
 from probelauf.core.adapters import Snapshot, Usage
+from probelauf.core.constants import INACTION_WARNING
 from probelauf.core.scenario import (
     HistoryMessage,
     Scenario,
@@ -89,7 +90,8 @@ def release(project: Project, name: str, env_version: str) -> Manifest:
         Manifest: The written :class:`Manifest`.
 
     Raises:
-        StoreError: The name is invalid or already released, or there are no scenarios.
+        StoreError: The name is invalid or already released, there are no scenarios, or a
+            scenario :attr:`~probelauf.core.scenario.Scenario.passes_inaction`.
         ScenarioError: A scenario file is invalid.
     """
     _check_name(name, "benchmark")
@@ -98,6 +100,9 @@ def release(project: Project, name: str, env_version: str) -> Manifest:
     scenarios = load_scenarios(project.scenarios_dir)
     if not scenarios:
         raise StoreError(f"no scenarios in {project.scenarios_dir}")
+    weak = [s.id for s in scenarios if s.passes_inaction]
+    if weak:
+        raise StoreError(f"can't release {name!r}: {', '.join(weak)}: {INACTION_WARNING}")
     manifest = Manifest(
         name=name,
         created_at=datetime.now(UTC),

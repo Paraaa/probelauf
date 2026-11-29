@@ -17,6 +17,7 @@ from pydantic import AwareDatetime, ConfigDict, Field, ValidationError
 from probelauf._model import Model
 from probelauf._text import shorten, to_json
 from probelauf.core.adapters import ToolCall
+from probelauf.core.constants import INACTION_WARNING
 from probelauf.core.exceptions import ScenarioError
 from probelauf.core.scenario import Fixtures, Scenario, dump_scenario, load_scenario, read_scenarios
 from probelauf.drafting.constants import MAX_REJECTIONS_IN_PROMPT, REJECTED_FILE, REVIEW_SUFFIX
@@ -405,6 +406,8 @@ def _review_text(scenario: Scenario, result: DraftResult, validation: Validation
         "```",
         "",
     ]
+    if scenario.passes_inaction:
+        lines += [f"**Warning:** {INACTION_WARNING}. It can't be released like this.", ""]
     if truth.checked_facts:
         lines.append(
             "Found in the call results: " + ", ".join(f"`{f}`" for f in truth.checked_facts)

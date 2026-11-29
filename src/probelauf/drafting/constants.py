@@ -20,7 +20,9 @@ dates. Empty if a correct agent calls no tool (e.g. it must decline).
 yes/no facts has_... or is_... and give them as booleans; give sets of records as lists of \
 ids named after what they are (unpaid: [INV-1]). Never use ids as keys. If the agent must \
 ask a clarifying question or decline, give exactly one boolean (asked_which_customer: true, \
-declined: true). Null for pure actions, where the state change is the result.
+declined: true). Null only for pure actions, where the state change is the result: if a \
+correct agent changes nothing, give at least one fact, or an agent that does nothing would \
+pass.
 - extra_fixtures: rows to add, table by table, using only the listed columns and keeping \
 the ids and names from the trace:
   1. records the reference calls need that the scaffold lacks (e.g. the customer of an \

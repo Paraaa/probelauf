@@ -255,3 +255,14 @@ def test_load_run_errors(project: Project) -> None:
         load_run(project, "20260101-000000-x-0000")
     with pytest.raises(StoreError, match="invalid run id"):
         load_run(project, "../../etc")
+
+
+def test_release_refuses_a_scenario_that_inaction_passes(project: Project) -> None:
+    path = project.scenarios_dir / "example-001.yaml"
+    weak = path.read_text().replace(
+        "  answer_facts:\n    unpaid: [INV-1043]\n    all_paid: false\n", ""
+    )
+    path.write_text(weak)
+    with pytest.raises(StoreError, match="can't release 'v1': invoice-payment-check-001: an agent"):
+        release(project, "v1", env_version="a")
+    assert list_benchmarks(project) == []

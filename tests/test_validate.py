@@ -62,3 +62,16 @@ def test_a_stale_benchmark_is_a_warning(project: Project) -> None:
 
     assert report.ok and report.benchmarks == 1
     assert len(report.warnings) == 1 and "can no longer be run" in report.warnings[0]
+
+
+def test_a_scenario_that_inaction_passes_is_a_warning(project: Project) -> None:
+    weak = EXAMPLE.replace("  answer_facts:\n    unpaid: [INV-1043]\n    all_paid: false\n", "")
+    (project.scenarios_dir / "a.yaml").write_text(weak)
+
+    report = validate_project(project)
+
+    assert report.ok
+    assert report.warnings == [
+        "a.yaml: an agent that does nothing passes; add answer_facts (e.g. declined: true), "
+        "or an end_state the agent has to bring about"
+    ]

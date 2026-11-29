@@ -61,13 +61,14 @@ The gate was built for CI; Probelauf is used locally. Before the property tests,
 
 ## 4. Inaction never passes
 
-An agent that does nothing must fail every scenario.
+An agent that does nothing must fail every released scenario.
 
-- [ ] `Expected` rejects `state_unchanged` without `answer_facts`
-- [ ] The drafter prompt asks for a fact like `declined: true` when nothing may change
-- [ ] Existing scenarios still load (all of them already have `answer_facts`)
+- [x] `Scenario.passes_inaction`: no `answer_facts`, and every `end_state` predicate already holds on the fixtures (also catches guards alone)
+- [x] `validate` and `run` warn about such scenarios, `release` refuses them; they still load, so `init` works without an extractor
+- [x] The drafter prompt asks for a fact like `declined: true` when nothing may change; the review file warns
+- [x] Existing scenarios still load (all of them already have `answer_facts` or a real `end_state`)
 
-**Done when:** a scenario with only `state_unchanged: true` fails to load with a message that says why.
+**Done when:** `validate` warns about a scenario with only `state_unchanged: true`, and `release` refuses it with a message that says why.
 
 ## 5. Property-based tests
 

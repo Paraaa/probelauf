@@ -22,7 +22,7 @@ This writes `.probelauf/benchmarks/v1.json`, the **manifest**, and pins every sc
 }
 ```
 
-Commit the manifest. A release is **immutable**: releasing an existing name is refused, and the name `draft` is reserved.
+Commit the manifest. A release is **immutable**: releasing an existing name is refused, and the name `draft` is reserved. A release is also refused while a scenario would pass for an agent that does nothing (see [Checks](05-checks.md#which-checks-run)): fix those first, `validate` lists them.
 
 `released_against_environment` records the environment version at release time, for reference only. It's never enforced: you can run `v1` against a newer environment, and that's exactly how you test an environment change.
 

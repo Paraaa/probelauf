@@ -77,7 +77,7 @@ expected:                                # what must be true afterwards
 
 ## Two kinds of scenarios
 
-**Questions** (read-only): the user wants information. Check the reply with `answer_facts`, and make sure nothing changed with `state_unchanged`.
+**Questions** (read-only): the user wants information. Check the reply with `answer_facts`, and make sure nothing changed with `state_unchanged`. `state_unchanged` alone isn't enough: an agent that does nothing passes it, so `release` refuses such a scenario.
 
 **Actions** (mutations): the user wants something done. Check the resulting data with `end_state`: the right record changed, and the others didn't.
 

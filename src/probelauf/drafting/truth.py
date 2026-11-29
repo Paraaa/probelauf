@@ -23,8 +23,9 @@ from pydantic import JsonValue
 from probelauf._text import shorten, to_json
 from probelauf.core.adapters import DraftingEnvironment, Snapshot, ToolCall
 from probelauf.core.scenario import Expected, Fact, Row, Scenario, StatePredicate
+from probelauf.core.values import values_equal
 from probelauf.drafting.exceptions import GroundTruthError
-from probelauf.running.grade import check_end_state, diff_snapshots, values_equal
+from probelauf.running.grade import check_end_state, diff_snapshots
 
 
 @dataclass(frozen=True)
@@ -135,7 +136,7 @@ def check_history_calls(env: DraftingEnvironment, scenario: Scenario) -> list[st
 
     A recorded result matches if the actual one contains it: lists match item by item in
     any order, dicts on the recorded keys (extra keys are fine), and scalars by
-    :func:`~probelauf.running.grade.values_equal`. A recorded error matches any error.
+    :func:`~probelauf.core.values.values_equal`. A recorded error matches any error.
 
     Args:
         env (DraftingEnvironment): Set up; it's reset to the scenario's fixtures here and

@@ -9,11 +9,10 @@ plain code.
 import json
 from typing import Any
 
-from pydantic import JsonValue
-
 from probelauf._text import to_json
 from probelauf.core.adapters import AgentTurn, Snapshot
 from probelauf.core.scenario import Row, Scenario, StatePredicate
+from probelauf.core.values import values_equal
 from probelauf.project.store import Check
 from probelauf.running.constants import MAX_DIFF_LINES, MISSING
 from probelauf.running.exceptions import ExtractionError
@@ -97,18 +96,16 @@ def check_end_state(predicate: StatePredicate, after: Snapshot, name: str) -> Ch
     Returns:
         Check: Passed or not, with the matching rows and actual values on failure.
     """
+    if predicate.holds(after):
+        return Check(name=name, passed=True)
     where = _fmt(predicate.where)
     if predicate.table not in after:
         tables = ", ".join(sorted(after)) or "none"
         detail = f"table {predicate.table!r} not in snapshot (tables: {tables})"
-        return Check(
-            name=name, passed=predicate.absent, detail=None if predicate.absent else detail
-        )
+        return Check(name=name, passed=False, detail=detail)
 
-    rows = [r for r in after[predicate.table] if _matches(r, predicate.where)]
+    rows = predicate.matching(after[predicate.table])
     if predicate.absent:
-        if not rows:
-            return Check(name=name, passed=True)
         found = "; ".join(_fmt(r) for r in rows)
         return Check(
             name=name,
@@ -134,13 +131,9 @@ def check_end_state(predicate: StatePredicate, after: Snapshot, name: str) -> Ch
         for column, value in predicate.equals.items()
         if column not in row or not values_equal(row[column], value)
     ]
-    if wrong:
-        return Check(
-            name=name,
-            passed=False,
-            detail=f"{predicate.table} where {where}: " + "; ".join(wrong),
-        )
-    return Check(name=name, passed=True)
+    return Check(
+        name=name, passed=False, detail=f"{predicate.table} where {where}: " + "; ".join(wrong)
+    )
 
 
 def check_tools_forbidden(turn: AgentTurn, forbidden: list[str]) -> Check:
@@ -213,37 +206,6 @@ def diff_snapshots(before: Snapshot, after: Snapshot) -> list[str]:
             if changes:
                 lines.append(f"{table}[{key}] " + ", ".join(changes))
     return lines
-
-
-def values_equal(a: Any, b: Any) -> bool:
-    """Compare JSON values exactly, except that ints and floats compare numerically.
-
-    Unlike Python's ``==``, a bool never equals a number (``True != 1``).
-
-    Args:
-        a (Any): A JSON-compatible value.
-        b (Any): A JSON-compatible value.
-
-    Returns:
-        bool: Whether the values are equal.
-    """
-    return _equal(a, b)
-
-
-def _equal(a: JsonValue, b: JsonValue) -> bool:
-    if isinstance(a, bool) or isinstance(b, bool):
-        return type(a) is type(b) and a == b
-    if isinstance(a, int | float) and isinstance(b, int | float):
-        return float(a) == float(b)
-    if isinstance(a, dict) and isinstance(b, dict):
-        return a.keys() == b.keys() and all(_equal(a[k], b[k]) for k in a)
-    if isinstance(a, list) and isinstance(b, list):
-        return len(a) == len(b) and all(_equal(x, y) for x, y in zip(a, b, strict=True))
-    return type(a) is type(b) and a == b
-
-
-def _matches(row: dict[str, Any], where: dict[str, Any]) -> bool:
-    return all(column in row and values_equal(row[column], v) for column, v in where.items())
 
 
 def _columns(rows: list[Row]) -> set[str]:

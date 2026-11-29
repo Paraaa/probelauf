@@ -14,7 +14,9 @@ fixtures:
     - { id: A-2, customer: C-1, status: shipped }
 
 expected:
-  # answer_facts: { open: [A-1] }   # needs a fact extractor, see PROBELAUF_EXTRACTOR_* in .env
+  # Without answer_facts an agent that does nothing passes, so validate warns and release
+  # refuses. It needs a fact extractor, see PROBELAUF_EXTRACTOR_* in .env.
+  # answer_facts: { open: [A-1] }
   state_unchanged: true
   tools_forbidden: [cancel_order]
   max_steps: 5

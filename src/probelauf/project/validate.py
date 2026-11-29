@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from probelauf.core.adapters import DraftingEnvironment
+from probelauf.core.constants import INACTION_WARNING
 from probelauf.core.scenario import Scenario, read_scenarios
 from probelauf.drafting.review import list_drafts
 from probelauf.drafting.truth import check_history_calls
@@ -88,6 +89,7 @@ def validate_project(project: Project, *, env: bool = False) -> ProjectValidatio
             f"{PROJECT_DIR}/probelauf.toml: [draft] policy_config "
             f"{project.draft.policy_config!r} is not a config in {project.configs_dir}"
         )
+    warnings += [f"{path.name}: {INACTION_WARNING}" for path, s in loaded if s.passes_inaction]
     warnings += [
         f"draft {draft.path} doesn't load; fix or reject it"
         for draft in list_drafts(project)

@@ -304,3 +304,23 @@ def test_read_scenarios_collects_errors_instead_of_raising(tmp_path: Path) -> No
     assert files.errors == [*files.invalid, *files.duplicates]
     assert list(files.by_id) == ["invoice-payment-check-001"]
     assert read_scenarios(tmp_path / "missing").paths == []
+
+
+GUARD = {"table": "invoices", "where": {"id": "INV-1043"}}
+
+
+@pytest.mark.parametrize(
+    ("expected", "passes"),
+    [
+        ({"state_unchanged": True}, True),
+        ({"end_state": [{**GUARD, "equals": {"status": "open"}}]}, True),
+        ({"end_state": [{"table": "invoices", "where": {"id": "INV-9"}, "absent": True}]}, True),
+        ({"end_state": [{**GUARD, "equals": {"status": "paid"}}]}, False),
+        ({"end_state": [{**GUARD, "absent": True}]}, False),
+        ({"answer_facts": {"declined": True}, "state_unchanged": True}, False),
+    ],
+)
+def test_passes_inaction(expected: dict[str, Any], passes: bool) -> None:
+    data = _raw()
+    data["expected"] = {**expected, "tools_forbidden": ["send_reminder"]}
+    assert Scenario.model_validate(data).passes_inaction is passes

@@ -19,6 +19,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from probelauf.core.adapters import AgentTurn, AgentUnderTest, Environment, Snapshot, Usage
+from probelauf.core.constants import INACTION_WARNING
 from probelauf.core.scenario import Scenario, load_scenarios
 from probelauf.project.config import (
     AgentConfig,
@@ -135,6 +136,9 @@ def run(
         raise RunError(
             f"no scenarios match {scenario_filter!r}" if scenario_filter else "no scenarios"
         )
+    for s in scenarios:
+        if s.passes_inaction:
+            out(f"warning: {s.id}: {INACTION_WARNING}")
     if extractor is None and grade is None and any(s.expected.answer_facts for s in scenarios):
         settings = ExtractorEndpoint.load(find_env_file(project.root.parent))
         extractor = Extractor.from_settings(settings)

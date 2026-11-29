@@ -13,9 +13,10 @@ Everything lives in `src/probelauf/`, grouped into one subpackage per stage of t
 | `cli.py` | The `probelauf` command |
 | **`core/`** | **Shapes every other part uses** |
 | `core/toolcall.py` | `ToolCall`, the one shape of a tool call everywhere |
-| `core/scenario.py` | The scenario model, loading YAML, the content hash |
+| `core/scenario.py` | The scenario model, loading YAML, the content hash, whether doing nothing passes |
+| `core/values.py` | Comparing JSON values the way grading does |
 | `core/adapters.py` | The two protocols you implement, plus `McpServer`, `AgentTurn`, `Snapshot` |
-| `core/constants.py` | The scenario id pattern |
+| `core/constants.py` | The scenario id pattern, the warning for scenarios that doing nothing passes |
 | **`project/`** | **The `.probelauf/` folder on disk** |
 | `project/config.py` | Finding and loading `.probelauf/probelauf.toml`, adapter factories, agent configs |
 | `project/store.py` | Benchmarks and runs on disk |

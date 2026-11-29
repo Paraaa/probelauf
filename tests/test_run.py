@@ -274,6 +274,22 @@ def test_run_released_benchmark(project: Project) -> None:
     assert len(run_.results) == 2
 
 
+def test_run_warns_about_a_scenario_that_inaction_passes(project: Project) -> None:
+    path = project.scenarios_dir / "a.yaml"
+    path.write_text(
+        path.read_text().replace(
+            "  answer_facts:\n    unpaid: [INV-1043]\n    all_paid: false\n", ""
+        )
+    )
+    lines: list[str] = []
+    run(project, "baseline", k=1, extractor=FakeExtractor(), out=lines.append)
+    assert lines[0] == (
+        "warning: invoice-payment-check-001: an agent that does nothing passes; add "
+        "answer_facts (e.g. declined: true), or an end_state the agent has to bring about"
+    )
+    assert not any("other-scenario" in line and "warning" in line for line in lines)
+
+
 def test_run_without_matching_scenarios(project: Project) -> None:
     with pytest.raises(RunError, match="no scenarios match 'nope-\\*'"):
         run(project, "baseline", scenario_filter="nope-*", out=lambda _: None)

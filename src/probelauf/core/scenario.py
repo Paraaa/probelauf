@@ -13,6 +13,7 @@ from probelauf._model import Model
 from probelauf.core.constants import SCENARIO_ID_PATTERN
 from probelauf.core.exceptions import ScenarioError
 from probelauf.core.toolcall import ToolArgs, ToolCall
+from probelauf.core.values import values_equal
 
 Scalar = str | int | float | bool | None
 """A single column value in a :class:`StatePredicate`."""
@@ -110,6 +111,36 @@ class StatePredicate(Model):
             raise ValueError("set exactly one of `equals` or `absent: true`")
         return self
 
+    def matching(self, rows: list[Row]) -> list[Row]:
+        """Return the rows that match :attr:`where`.
+
+        Args:
+            rows (list[Row]): The rows of :attr:`table`.
+
+        Returns:
+            list[Row]: The matching rows, in order.
+        """
+        return [
+            r for r in rows if all(c in r and values_equal(r[c], v) for c, v in self.where.items())
+        ]
+
+    def holds(self, state: Fixtures) -> bool:
+        """Check the predicate against a state, e.g. a snapshot or a scenario's fixtures.
+
+        Args:
+            state (Fixtures): Table name to rows.
+
+        Returns:
+            bool: Whether it holds. A missing table has no rows.
+        """
+        rows = self.matching(state.get(self.table, []))
+        if self.absent:
+            return not rows
+        assert self.equals is not None
+        return len(rows) == 1 and all(
+            c in rows[0] and values_equal(rows[0][c], v) for c, v in self.equals.items()
+        )
+
 
 class Expected(Model):
     """The expected outcome of a scenario. All set checks must pass.
@@ -194,6 +225,20 @@ class Scenario(Model):
     fixtures: Fixtures = {}
     expected: Expected
     origin: Origin | None = None
+
+    @property
+    def passes_inaction(self) -> bool:
+        """bool: An agent that does nothing passes.
+
+        True without ``answer_facts`` if every ``end_state`` predicate already holds on the
+        fixtures, e.g. with only ``state_unchanged``, or with ``end_state`` guards alone: an
+        agent that calls no tool passes ``state_unchanged``, ``tools_forbidden`` and
+        ``max_steps``. Such a scenario loads, but ``validate`` and ``run`` warn about it and
+        ``release`` refuses it, see :data:`~probelauf.core.constants.INACTION_WARNING`.
+        """
+        if self.expected.answer_facts:
+            return False
+        return all(p.holds(self.fixtures) for p in self.expected.end_state or [])
 
 
 class _Loader(yaml.SafeLoader):

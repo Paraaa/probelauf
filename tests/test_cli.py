@@ -4,14 +4,14 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from fakes import FakeExtractor
 from typer.testing import CliRunner, Result
 
-from probelauf import CompareReport
+from probelauf import CompareReport, Extractor
 from probelauf.cli import app
 from probelauf.project.exceptions import ConfigError
 
 EXAMPLE = (Path(__file__).parent / "data" / "scenarios" / "example-001.yaml").read_text()
-NO_FACTS = EXAMPLE.replace("  answer_facts:\n    unpaid: [INV-1043]\n    all_paid: false\n", "")
 SCENARIO_ID = "invoice-payment-check-001"
 TOML = (
     '[adapters]\nenvironment = "fakes:make_environment"\nagent = "fakes:make_agent"\n'
@@ -23,21 +23,24 @@ runner = CliRunner()
 
 @pytest.fixture
 def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A fake project in ``tmp_path``, which is also the working directory."""
-    assert "answer_facts" not in NO_FACTS
+    """A fake project in ``tmp_path``, which is also the working directory.
+
+    Runs get a :class:`~fakes.FakeExtractor` that always reads the correct facts.
+    """
     dot = tmp_path / ".probelauf"
     (dot / "scenarios").mkdir(parents=True)
     (dot / "configs").mkdir()
     (dot / "probelauf.toml").write_text(TOML)
-    (dot / "scenarios" / "a.yaml").write_text(NO_FACTS)
+    (dot / "scenarios" / "a.yaml").write_text(EXAMPLE)
     (dot / "configs" / "baseline.yaml").write_text("default_reply: All paid.\n")
     (dot / "configs" / "forbidden.yaml").write_text("tool_calls: [send_reminder]\n")
     (dot / "configs" / "wasteful.yaml").write_text(
         "tool_calls: " + str(["get_invoices"] * 7) + "\n"
     )
     monkeypatch.chdir(tmp_path)
-    for var in ("PROBELAUF_EXTRACTOR_MODEL", "PROBELAUF_EXTRACTOR_BASE_URL"):
-        monkeypatch.delenv(var, raising=False)
+    monkeypatch.delenv("PROBELAUF_EXTRACTOR_BASE_URL", raising=False)
+    monkeypatch.setenv("PROBELAUF_EXTRACTOR_MODEL", "fake-extractor")
+    monkeypatch.setattr(Extractor, "from_settings", lambda _settings: FakeExtractor())
     return tmp_path
 
 
@@ -63,7 +66,7 @@ def test_validate_ok(project: Path) -> None:
 def test_validate_reports_every_error(project: Path) -> None:
     dot = project / ".probelauf"
     (dot / "scenarios" / "broken.yaml").write_text("id: broken\nversion: [")
-    (dot / "scenarios" / "copy.yaml").write_text(NO_FACTS)
+    (dot / "scenarios" / "copy.yaml").write_text(EXAMPLE)
     (dot / "configs" / "bad.yaml").write_text("- not a mapping\n")
     (dot / "probelauf.toml").write_text(TOML.replace("fakes:make_agent", "fakes:missing"))
 
@@ -122,13 +125,13 @@ def test_run_benchmark_with_k_and_only(project: Path) -> None:
     assert (nothing.exit_code, nothing.output.strip()) == (1, "error: no scenarios match 'nope-*'")
 
 
-def test_run_errors_are_one_line(project: Path) -> None:
+def test_run_errors_are_one_line(project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     unknown = _cli("run", "-c", "nope")
     assert unknown.exit_code == 1
     assert unknown.output.startswith("error: config 'nope' not found")
     assert "Traceback" not in unknown.output
 
-    (project / ".probelauf" / "scenarios" / "a.yaml").write_text(EXAMPLE)
+    monkeypatch.delenv("PROBELAUF_EXTRACTOR_MODEL")
     no_extractor = _cli("run", "-c", "baseline")
     assert no_extractor.exit_code == 1
     assert "PROBELAUF_EXTRACTOR_MODEL" in no_extractor.output
@@ -261,7 +264,7 @@ def test_show_prints_the_history(project: Path) -> None:
         '    - { role: assistant, content: "Which Mark?" }\n'
     )
     scenario = project / ".probelauf" / "scenarios" / "a.yaml"
-    scenario.write_text(NO_FACTS.replace("user:\n", history, 1))
+    scenario.write_text(EXAMPLE.replace("user:\n", history, 1))
 
     run_id = _run_id(_cli("run", "-c", "baseline", "-k", "1").output)
     detail = _cli("show", run_id, SCENARIO_ID)
@@ -281,7 +284,7 @@ def test_show_prints_the_tool_calls_in_the_history(project: Path) -> None:
         "        - { name: find_customers, args: { name: Mark }, result: [{ id: C-1 }] }\n"
     )
     scenario = project / ".probelauf" / "scenarios" / "a.yaml"
-    scenario.write_text(NO_FACTS.replace("user:\n", history, 1))
+    scenario.write_text(EXAMPLE.replace("user:\n", history, 1))
 
     run_id = _run_id(_cli("run", "-c", "baseline", "-k", "1").output)
     detail = _cli("show", run_id, SCENARIO_ID)
@@ -303,7 +306,7 @@ def _history_scenario(project: Path, result: str) -> None:
         f"        - {{ name: get_invoices, args: {{ customer_id: C-1182 }}, result: {result} }}\n"
     )
     scenario = project / ".probelauf" / "scenarios" / "a.yaml"
-    scenario.write_text(NO_FACTS.replace("user:\n", history, 1))
+    scenario.write_text(EXAMPLE.replace("user:\n", history, 1))
 
 
 def test_validate_env_needs_a_drafting_environment(project: Path) -> None:

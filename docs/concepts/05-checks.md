@@ -18,6 +18,10 @@ Only the checks a scenario defines are produced, in this order:
 
 `state_unchanged` and `end_state` are mutually exclusive. A scenario needs at least one of `answer_facts`, `state_unchanged` or `end_state`.
 
+::: warning An agent that does nothing must fail
+An agent that calls no tool passes `state_unchanged`, `tools_forbidden` and `max_steps`, and every `end_state` predicate that already holds on the fixtures, such as a guard that a record stays as it is. So a scenario without `answer_facts` that asks for no change is passed by doing nothing. Such a scenario loads, but `validate` and `run` warn about it and `release` refuses it. Add a fact the reply must state, such as `declined: true` for a refusal, or an `end_state` change the agent has to make.
+:::
+
 Every check produces a `Check(name, passed, detail, data)`. `detail` is a human-readable reason, shown in reports. `data` holds structured extras: for `answer_facts`, the extracted facts.
 
 ## `state_unchanged`
@@ -150,5 +154,5 @@ A scenario with `answer_facts` and no configured extractor is an error too, neve
 
 ## In the code
 
-- [`running/grade.py`](../../src/probelauf/running/grade.py): `grade()`, one function per hard check, `diff_snapshots()`, `values_equal()`
+- [`running/grade.py`](../../src/probelauf/running/grade.py): `grade()`, one function per hard check, `diff_snapshots()`. `values_equal()` is in [`core/values.py`](../../src/probelauf/core/values.py); `Scenario.passes_inaction` and `StatePredicate.holds()` in [`core/scenario.py`](../../src/probelauf/core/scenario.py)
 - [`running/extract.py`](../../src/probelauf/running/extract.py): `Extractor`, `build_schema()`, `build_prompt()`, `compare_facts()`
