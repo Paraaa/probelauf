@@ -10,7 +10,7 @@ import yaml
 from pydantic import AwareDatetime, Field, ValidationError, field_validator, model_validator
 
 from probelauf._model import Model
-from probelauf.core.constants import SCENARIO_ID_PATTERN
+from probelauf.core.constants import SCENARIO_ID_MAX_LENGTH, SCENARIO_ID_PATTERN
 from probelauf.core.exceptions import ScenarioError
 from probelauf.core.toolcall import ToolArgs, ToolCall
 from probelauf.core.values import values_equal
@@ -207,7 +207,8 @@ class Scenario(Model):
     """A start state plus a user goal plus the expected end state.
 
     Attributes:
-        id (str): Stable kebab-case id, unchanged across benchmark versions.
+        id (str): Stable kebab-case id, unchanged across benchmark versions. At most
+            :data:`~probelauf.core.constants.SCENARIO_ID_MAX_LENGTH` characters.
         version (int): Bumped whenever the scenario's content changes.
         clock (datetime): Frozen "now" for the run. Must be timezone-aware.
         user (UserSpec): The user's opening message and goal, see :class:`UserSpec`.
@@ -218,7 +219,7 @@ class Scenario(Model):
             of the content hash, but not of grading.
     """
 
-    id: str = Field(pattern=SCENARIO_ID_PATTERN)
+    id: str = Field(pattern=SCENARIO_ID_PATTERN, max_length=SCENARIO_ID_MAX_LENGTH)
     version: int = Field(ge=1)
     clock: AwareDatetime
     user: UserSpec

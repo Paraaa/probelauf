@@ -55,7 +55,7 @@ expected:                                # what must be true afterwards
 
 | Field | Meaning |
 |---|---|
-| `id` | A stable, kebab-case name. It stays the same across benchmark versions, so results can be followed over time. |
+| `id` | A stable, kebab-case name of at most 100 characters. It stays the same across benchmark versions, so results can be followed over time. |
 | `version` | Starts at 1. Bump it whenever you change the scenario's content (see [Benchmarks and versioning](07-benchmarks.md)). |
 | `clock` | The frozen current time, with timezone. The system under test must use it instead of the real clock. |
 | `user.history` | Optional. The conversation before the message under test, see [Multi-turn conversations](#multi-turn-conversations). |

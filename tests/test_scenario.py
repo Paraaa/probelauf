@@ -324,3 +324,12 @@ def test_passes_inaction(expected: dict[str, Any], passes: bool) -> None:
     data = _raw()
     data["expected"] = {**expected, "tools_forbidden": ["send_reminder"]}
     assert Scenario.model_validate(data).passes_inaction is passes
+
+
+def test_scenario_ids_have_a_maximum_length() -> None:
+    data = _raw()
+    data["id"] = "a" * 100
+    assert Scenario.model_validate(data).id == "a" * 100
+    data["id"] = "a" * 101
+    with pytest.raises(ValueError, match="at most 100 characters"):
+        Scenario.model_validate(data)
