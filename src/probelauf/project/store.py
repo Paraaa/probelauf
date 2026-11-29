@@ -32,13 +32,10 @@ from probelauf.core.scenario import (
 from probelauf.core.toolcall import ToolCall
 from probelauf.project.config import AgentConfig, Project
 from probelauf.project.constants import DRAFT, NAME_PATTERN
+from probelauf.project.exceptions import StoreError
 
 Status = Literal["pass", "fail", "env_error", "harness_error"]
 """Outcome of one scenario repeat. Errors never count as agent failures."""
-
-
-class StoreError(ValueError):
-    """A benchmark or run is missing, invalid or would be overwritten."""
 
 
 # --- benchmarks ------------------------------------------------------------------------
@@ -281,6 +278,10 @@ class Result(Model):
         status (Status): See :data:`Status`.
         checks (list[Check]): Every :class:`Check`, empty for errors.
         error (str | None): Error message for ``env_error`` and ``harness_error``.
+        error_type (str | None): Name of the
+            :class:`~probelauf.running.exceptions.AttemptError` subclass behind the error, e.g.
+            ``AgentError``. ``None`` for results without an error, and in results written
+            before it was recorded.
         duration_s (float): Wall time of the repeat in seconds.
         steps (int | None): Tool calls the agent made, ``None`` if it didn't reply.
         usage (Usage | None): Tokens, model calls and cost, if the adapter reported them.
@@ -292,9 +293,17 @@ class Result(Model):
     status: Status
     checks: list[Check] = []
     error: str | None = None
+    error_type: str | None = None
     duration_s: float = Field(ge=0)
     steps: int | None = Field(default=None, ge=0)
     usage: Usage | None = None
+
+    @property
+    def error_label(self) -> str | None:
+        """The error as ``"<error_type>: <error>"``, or the message alone if the type is unknown."""
+        if self.error is None:
+            return None
+        return f"{self.error_type}: {self.error}" if self.error_type else self.error
 
 
 class Transcript(Model):

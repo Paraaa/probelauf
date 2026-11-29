@@ -25,11 +25,11 @@ agent = make_agent(config)
 env.setup()
 for each scenario:
     for repeat in 1..k:
-        env.reset(scenario)                                 # exception → env_error
-        before = env.snapshot()                             # exception → env_error
-        turn = agent.send(message, env.mcp_servers(), max_steps, history)  # → harness_error
-        after = env.snapshot()                              # exception → env_error
-        checks = grade(scenario, turn, before, after)       # exception → harness_error
+        env.reset(scenario)                                 # exception → ResetError, env_error
+        before = env.snapshot()                             # exception → SnapshotError, env_error
+        turn = agent.send(message, env.mcp_servers(), max_steps, history)  # → AgentError, harness_error
+        after = env.snapshot()                              # exception → SnapshotError, env_error
+        checks = grade(scenario, turn, before, after)       # exception → GradingError, harness_error
         store result and transcript
 env.teardown()                                              # always
 ```
@@ -47,9 +47,9 @@ Every attempt gets one status:
 | `env_error` | the environment failed: reset or snapshot raised |
 | `harness_error` | the agent adapter or grading raised, e.g. the model server or the extractor was unreachable |
 
-**Errors never count as agent failures.** They're recorded with their message and the run continues with the next attempt. When comparing runs, errors are left out of the classification. Too many of them make the comparison invalid.
+**Errors never count as agent failures.** They're recorded and the run continues with the next attempt. The result keeps the error's type next to its message: `ResetError` or `SnapshotError` for `env_error`, `AgentError` or `GradingError` for `harness_error`, and the message names the exception behind it (`AgentError: JSONDecodeError: …`). `probelauf show` and `compare` count errors by type. An agent that crashes is an `AgentError`, not a `fail`: the adapter can't reliably tell a bug in the agent from a failing model server. When comparing runs, errors are left out of the classification. Too many of them make the comparison invalid.
 
-If `env.setup()` itself fails, the run stops with an error, and teardown still runs.
+If `env.setup()` itself fails, the run stops with a `SetupError`, and teardown still runs.
 
 ## Progress output
 
@@ -62,7 +62,7 @@ cancel-order-001                #2  pass          7.4s
 unshipped-orders-last-week-001  #1  fail          12.3s  failed: answer_facts
 unshipped-orders-last-week-001  #2  pass          11.8s
 unknown-customer-001            #1  pass          5.2s
-unknown-customer-001            #2  harness_error 0.4s   agent failed: APIConnectionError: Connection error.
+unknown-customer-001            #2  harness_error 0.4s   AgentError: APIConnectionError: Connection error.
 
 20260312-100000-baseline-6f95: success rate 80%, pass^k 33%, 1 error(s)
 ```
@@ -117,6 +117,7 @@ Each run gets a directory `.probelauf/runs/<run-id>/`. The run id is `YYYYMMDD-H
       { "name": "max_steps", "passed": true, "detail": "2 ≤ 4", "data": null }
     ],
     "error": null,
+    "error_type": null,
     "duration_s": 8.1
   }
 ]

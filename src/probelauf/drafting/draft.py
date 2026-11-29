@@ -35,9 +35,10 @@ from probelauf.drafting.constants import (
     STEP_SLACK,
 )
 from probelauf.drafting.cut import Cut
-from probelauf.drafting.scaffold import Scaffold, ScaffoldError, build_scaffold
+from probelauf.drafting.exceptions import DraftError, GroundTruthError, ScaffoldError
+from probelauf.drafting.scaffold import Scaffold, build_scaffold
 from probelauf.drafting.trace import Feedback, Trace
-from probelauf.drafting.truth import GroundTruth, GroundTruthError, compute_ground_truth
+from probelauf.drafting.truth import GroundTruth, compute_ground_truth
 from probelauf.llm import ChatMessage
 from probelauf.project.config import AgentConfig
 
@@ -51,10 +52,6 @@ Archetype = Literal[
     "out_of_scope",
 ]
 """The kind of situation a scenario tests."""
-
-
-class DraftError(ValueError):
-    """A proposal can't be turned into a valid scenario. The message goes back to the model."""
 
 
 @runtime_checkable

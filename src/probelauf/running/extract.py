@@ -13,7 +13,8 @@ from openai import OpenAI
 from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError, create_model
 
 from probelauf.core.scenario import Fact
-from probelauf.llm import ChatMessage, JsonCompleter, LlmError
+from probelauf.exceptions import LlmError
+from probelauf.llm import ChatMessage, JsonCompleter
 from probelauf.project.store import Check, CheckData
 from probelauf.running.constants import (
     ABS_TOLERANCE,
@@ -21,10 +22,7 @@ from probelauf.running.constants import (
     EXTRACTOR_SYSTEM_PROMPT,
     REL_TOLERANCE,
 )
-
-
-class ExtractionError(RuntimeError):
-    """The extractor isn't configured, can't be reached, or returned invalid output twice."""
+from probelauf.running.exceptions import ExtractionError
 
 
 @runtime_checkable

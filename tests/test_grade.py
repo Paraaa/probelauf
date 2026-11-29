@@ -16,7 +16,7 @@ from probelauf import (
     load_scenario,
 )
 from probelauf.project.config import AgentConfig, load_project
-from probelauf.running.extract import ExtractionError
+from probelauf.running.exceptions import ExtractionError
 from probelauf.running.grade import (
     check_end_state,
     check_max_steps,

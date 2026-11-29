@@ -26,8 +26,10 @@ from probelauf.drafting.review import (
     write_draft,
 )
 from probelauf.drafting.trace import Trace, load_traces
-from probelauf.project.config import ConfigError, Project, load_policy_config
-from probelauf.running.extract import ExtractionError, Extractor, FactExtractor
+from probelauf.project.config import Project, load_policy_config
+from probelauf.project.exceptions import ConfigError
+from probelauf.running.exceptions import ExtractionError
+from probelauf.running.extract import Extractor, FactExtractor
 from probelauf.running.grade import grade as default_grade
 from probelauf.running.run import run_attempt, running_environment
 

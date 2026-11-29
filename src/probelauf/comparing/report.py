@@ -1,5 +1,6 @@
 """Terminal reports: a comparison and its gate decision, runs and single attempts."""
 
+from collections import Counter
 from typing import Any
 
 from probelauf._text import change, number, shorten, to_json
@@ -42,6 +43,11 @@ def format_report(comparison: Comparison, decision: Decision) -> str:
         "",
         f"{'':<14}{'baseline':>10}{'candidate':>11}",
         *_metric_rows(c.baseline_metrics, c.candidate_metrics),
+        *(
+            f"{'errors by type':<14}{side:>10}  {types}"
+            for side, run in (("baseline", c.baseline), ("candidate", c.candidate))
+            if (types := error_types(run.results))
+        ),
     ]
 
     groups: tuple[tuple[ScenarioClass, tuple[str, ...]], ...] = (
@@ -104,6 +110,23 @@ def _metric_rows(a: Metrics, b: Metrics) -> list[str]:
     return rows
 
 
+def error_types(results: list[Result]) -> str:
+    """Count a run's errors by their type, most frequent first.
+
+    Results written before the type was recorded count as ``unknown``.
+
+    Args:
+        results (list[Result]): The run's results.
+
+    Returns:
+        str: E.g. ``"3× AgentError, 1× ResetError"``, or ``""`` if there are no errors.
+    """
+    counts = Counter(r.error_type or "unknown" for r in results if r.error is not None)
+    return ", ".join(
+        f"{n}× {name}" for name, n in sorted(counts.items(), key=lambda x: (-x[1], x[0]))
+    )
+
+
 def cost_rows(a: Metrics, b: Metrics) -> list[tuple[str, float | None, float | None, str]]:
     """The cost metrics of two runs that either run has: label, values and number format.
 
@@ -137,7 +160,7 @@ def _failed_repeats(side: str, results: list[Result], run_id: str, scenario_id: 
     lines: list[str] = []
     for n, result in enumerate(failed[:MAX_REPEAT_LINES]):
         names = ", ".join(c.name for c in result.checks if not c.passed)
-        summary = result.error if result.error else names
+        summary = result.error_label or names
         lines.append(f"    {side} #{result.repeat}  {result.status}  {summary}")
         if n == 0:
             lines += _check_details(result)
@@ -180,6 +203,7 @@ def format_run(run: Run) -> str:
         f"extractor  {info.extractor_model or '–'}",
         f"k          {info.k}",
         f"success    {_rate(m.success_rate)}  pass^k {_rate(m.pass_k)}  errors {m.errors}",
+        *([f"errors     {types}"] if (types := error_types(run.results)) else []),
         *(
             [f"usage      {'  '.join(f'{label} {number(x, fmt)}' for label, x, _, fmt in costs)}"]
             if (costs := cost_rows(m, m))
@@ -252,7 +276,7 @@ def format_attempt(result: Result, transcript: Transcript | None) -> str:
         f"=== {result.scenario_id} #{result.repeat}  {result.status}  {result.duration_s:.1f}s"
     ]
     if result.error:
-        lines.append(f"error: {result.error}")
+        lines.append(f"error: {result.error_label}")
     if result.usage is not None:
         u = result.usage
         cost = f", cost {u.cost:.4f}" if u.cost is not None else ""

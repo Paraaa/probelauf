@@ -4,6 +4,7 @@ import pytest
 
 from probelauf import (
     Project,
+    Result,
     StoreError,
     format_attempt,
     format_run,
@@ -14,6 +15,7 @@ from probelauf import (
     resolve_run,
     run,
 )
+from probelauf.comparing.report import error_types
 
 EXAMPLE = (Path(__file__).parent / "data" / "scenarios" / "example-001.yaml").read_text()
 NO_FACTS = EXAMPLE.replace("  answer_facts:\n    unpaid: [INV-1043]\n    all_paid: false\n", "")
@@ -86,3 +88,30 @@ def test_format_attempt_shows_checks_and_transcript(project: Project) -> None:
     assert "  tool:  send_reminder({}) → " in text
     assert text.endswith("\n")
     assert format_attempt(result, None).endswith("  (no transcript)\n")
+
+
+def test_error_types_counts_errors_most_frequent_first() -> None:
+    def result(repeat: int, error: str | None, error_type: str | None) -> Result:
+        status = "pass" if error is None else "harness_error"
+        return Result(
+            scenario_id=SCENARIO_ID,
+            scenario_version=1,
+            repeat=repeat,
+            status=status,
+            error=error,
+            error_type=error_type,
+            duration_s=0,
+        )
+
+    results = [
+        result(1, "ValueError: x", "AgentError"),
+        result(2, None, None),
+        result(3, "OSError: y", "ResetError"),
+        result(4, "ValueError: z", "AgentError"),
+        result(5, "old message", None),
+    ]
+    assert error_types(results) == "2× AgentError, 1× ResetError, 1× unknown"
+    assert error_types(results[1:2]) == ""
+    assert results[0].error_label == "AgentError: ValueError: x"
+    assert results[4].error_label == "old message"
+    assert results[1].error_label is None

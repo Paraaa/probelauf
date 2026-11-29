@@ -32,10 +32,7 @@ from probelauf.project.constants import (
     PROJECT_DIR,
     PROJECT_FILE,
 )
-
-
-class ConfigError(ValueError):
-    """The project, a factory or an agent config is missing or invalid."""
+from probelauf.project.exceptions import ConfigError
 
 
 class _Adapters(Model):

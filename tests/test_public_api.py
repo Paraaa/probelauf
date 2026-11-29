@@ -44,3 +44,26 @@ def test_examples_import_only_the_public_api() -> None:
         if ".venv" not in path.parts and private.search(path.read_text(encoding="utf-8"))
     ]
     assert offenders == []
+
+
+def test_every_error_is_a_probelauf_error_from_an_exceptions_module() -> None:
+    errors = [
+        obj
+        for name in probelauf.__all__
+        if inspect.isclass(obj := getattr(probelauf, name)) and issubclass(obj, Exception)
+    ]
+    assert len(errors) > 10
+    assert [e.__name__ for e in errors if not issubclass(e, probelauf.ProbelaufError)] == []
+    assert [e.__name__ for e in errors if not e.__module__.endswith(".exceptions")] == []
+
+
+def test_attempt_errors_map_to_an_error_status() -> None:
+    errors: list[type[probelauf.AttemptError]] = [probelauf.ResetError, probelauf.SnapshotError]
+    errors += [probelauf.AgentError, probelauf.GradingError]
+    statuses = {e.__name__: e.status for e in errors}
+    assert statuses == {
+        "ResetError": "env_error",
+        "SnapshotError": "env_error",
+        "AgentError": "harness_error",
+        "GradingError": "harness_error",
+    }

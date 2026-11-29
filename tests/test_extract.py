@@ -13,8 +13,8 @@ from openai.types.chat import ChatCompletion
 from probelauf import AgentTurn, load_run, load_scenario
 from probelauf.core.scenario import Fact
 from probelauf.project.config import AgentConfig, load_project
+from probelauf.running.exceptions import ExtractionError
 from probelauf.running.extract import (
-    ExtractionError,
     Extractor,
     FactExtractor,
     build_prompt,
@@ -294,7 +294,8 @@ def test_extractor_failure_is_a_harness_error(tmp_path: Path) -> None:
     (result,) = run_.results
     assert result.status == "harness_error"
     assert result.error is not None
-    assert result.error.startswith("grading failed: ExtractionError: extractor request failed")
+    assert result.error_type == "GradingError"
+    assert result.error.startswith("ExtractionError: extractor request failed")
     assert run_.info.extractor_model == "stub-model"
 
 

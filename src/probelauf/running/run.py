@@ -35,6 +35,15 @@ from probelauf.project.store import (
     Transcript,
     load_benchmark,
 )
+from probelauf.running.exceptions import (
+    AgentError,
+    AttemptError,
+    GradingError,
+    ResetError,
+    RunError,
+    SetupError,
+    SnapshotError,
+)
 from probelauf.running.extract import Extractor, FactExtractor
 from probelauf.running.grade import grade as default_grade
 
@@ -43,10 +52,6 @@ type Grader = Callable[[Scenario, AgentTurn, Snapshot, Snapshot], list[Check]]
 
 type Output = Callable[[str], None]
 """Receives one progress line at a time."""
-
-
-class RunError(RuntimeError):
-    """A run couldn't start: no matching scenarios, or the environment failed to set up."""
 
 
 @contextmanager
@@ -65,13 +70,13 @@ def running_environment(env: Environment, out: Output = print) -> Generator[None
         None: Inside the block, the environment is set up.
 
     Raises:
-        RunError: ``env.setup()`` failed.
+        SetupError: ``env.setup()`` failed.
     """
     try:
         try:
             env.setup()
         except Exception as e:
-            raise RunError(f"environment setup failed: {_describe(e)}") from e
+            raise SetupError(f"environment setup failed: {_describe(e)}") from e
         yield
     finally:
         try:
@@ -114,7 +119,8 @@ def run(
         ConfigError: The config or an adapter factory is invalid.
         ScenarioError: A scenario file is invalid (draft runs).
         StoreError: The benchmark doesn't exist or doesn't match its scenarios.
-        RunError: No scenario matches ``scenario_filter``, or the environment setup failed.
+        RunError: No scenario matches ``scenario_filter``.
+        SetupError: The environment setup failed.
         ExtractionError: A scenario needs a fact extractor and none is configured.
     """
     config = load_agent_config(project, config_name)
@@ -192,7 +198,7 @@ def run_scenarios(
         str: The run id.
 
     Raises:
-        RunError: ``env.setup()`` failed.
+        SetupError: ``env.setup()`` failed.
     """
     if grade is None:
         grade = functools.partial(default_grade, extractor=extractor)
@@ -230,8 +236,11 @@ def run_attempt(
 ) -> tuple[Result, Transcript]:
     """Run one repeat of one scenario: reset, snapshot, send, snapshot, grade.
 
-    Every exception becomes an error result (``env_error`` or ``harness_error``), so this
-    never raises for a broken environment or agent. Nothing is written to disk.
+    Every exception becomes an error result: it is wrapped in the
+    :class:`~probelauf.running.exceptions.AttemptError` of its stage (:class:`ResetError`,
+    :class:`SnapshotError`, :class:`AgentError`, :class:`GradingError`), whose class name,
+    message and status the result records. So this never raises for a broken environment or
+    agent. Nothing is written to disk.
 
     Args:
         env (Environment): Set up.
@@ -258,15 +267,19 @@ def run_attempt(
     usage: Usage | None = None
 
     def finish(
-        status: Status, checks: list[Check] | None = None, error: str | None = None
+        checks: list[Check] | None = None, error: AttemptError | None = None
     ) -> tuple[Result, Transcript]:
+        status: Status = (
+            error.status if error else "pass" if all(c.passed for c in checks or []) else "fail"
+        )
         result = Result(
             scenario_id=scenario.id,
             scenario_version=scenario.version,
             repeat=repeat,
             status=status,
             checks=checks or [],
-            error=error,
+            error=str(error) if error else None,
+            error_type=type(error).__name__ if error else None,
             duration_s=round(time.monotonic() - start, 3),
             steps=steps,
             usage=usage,
@@ -276,11 +289,11 @@ def run_attempt(
     try:
         env.reset(scenario)
     except Exception as e:
-        return finish("env_error", error=f"reset failed: {_describe(e)}")
+        return finish(error=ResetError(_describe(e)))
     try:
         before = env.snapshot()
     except Exception as e:
-        return finish("env_error", error=f"snapshot failed: {_describe(e)}")
+        return finish(error=SnapshotError(f"before the turn: {_describe(e)}"))
     transcript = transcript.model_copy(update={"snapshot_before": before})
 
     try:
@@ -291,24 +304,24 @@ def run_attempt(
             history=list(scenario.user.history),
         )
     except Exception as e:
-        return finish("harness_error", error=f"agent failed: {_describe(e)}")
+        return finish(error=AgentError(_describe(e)))
     transcript = transcript.model_copy(update={"reply": turn.reply, "tool_calls": turn.tool_calls})
     steps, usage = turn.steps, _with_cost(turn.usage, pricing or {})
 
     try:
         after = env.snapshot()
     except Exception as e:
-        return finish("env_error", error=f"snapshot failed: {_describe(e)}")
+        return finish(error=SnapshotError(f"after the turn: {_describe(e)}"))
     transcript = transcript.model_copy(update={"snapshot_after": after})
 
     try:
         checks = grade(scenario, turn, before, after)
     except Exception as e:
-        return finish("harness_error", error=f"grading failed: {_describe(e)}")
+        return finish(error=GradingError(_describe(e)))
     facts = next((c.data.extracted for c in checks if c.data and c.data.extracted), None)
     if facts is not None:
         transcript = transcript.model_copy(update={"extracted_facts": facts})
-    return finish("pass" if all(c.passed for c in checks) else "fail", checks)
+    return finish(checks)
 
 
 def _with_cost(usage: Usage | None, pricing: dict[str, Price]) -> Usage | None:
@@ -324,7 +337,7 @@ def _progress_line(result: Result, width: int) -> str:
         f"{result.status:<13} {result.duration_s:.1f}s"
     )
     if result.error:
-        line += f"  {result.error}"
+        line += f"  {result.error_label}"
     else:
         failed = [c.name for c in result.checks if not c.passed]
         if failed:

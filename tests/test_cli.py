@@ -8,7 +8,7 @@ from typer.testing import CliRunner, Result
 
 from probelauf import GateReport
 from probelauf.cli import app
-from probelauf.project.config import ConfigError
+from probelauf.project.exceptions import ConfigError
 
 EXAMPLE = (Path(__file__).parent / "data" / "scenarios" / "example-001.yaml").read_text()
 NO_FACTS = EXAMPLE.replace("  answer_facts:\n    unpaid: [INV-1043]\n    all_paid: false\n", "")

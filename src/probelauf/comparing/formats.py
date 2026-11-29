@@ -90,6 +90,7 @@ class FailedAttempt(Model):
         status (str): ``fail``, ``env_error`` or ``harness_error``.
         failed_checks (list[str]): Names of the checks that failed.
         error (str | None): The error message, for errors.
+        error_type (str | None): The error's type, e.g. ``AgentError``, if it was recorded.
     """
 
     run: str
@@ -97,6 +98,7 @@ class FailedAttempt(Model):
     status: str
     failed_checks: list[str]
     error: str | None = None
+    error_type: str | None = None
 
 
 class ScenarioReport(Model):
@@ -313,6 +315,7 @@ def _scenario_report(c: Comparison, s: ScenarioComparison) -> ScenarioReport:
             status=r.status,
             failed_checks=[x.name for x in r.checks if not x.passed],
             error=r.error,
+            error_type=r.error_type,
         )
         for side, run in (("baseline", c.baseline), ("candidate", c.candidate))
         for r in run.results

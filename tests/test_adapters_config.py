@@ -7,12 +7,12 @@ from fakes import FakeAgent, FakeEnvironment
 from probelauf.core.adapters import AgentTurn, AgentUnderTest, Environment, ToolCall
 from probelauf.core.scenario import load_scenario
 from probelauf.project.config import (
-    ConfigError,
     import_factory,
     load_agent_config,
     load_policy_config,
     load_project,
 )
+from probelauf.project.exceptions import ConfigError
 
 EXAMPLE = Path(__file__).parent / "data" / "scenarios" / "example-001.yaml"
 

@@ -23,13 +23,8 @@ from probelauf import (
     load_transcript,
 )
 from probelauf.project.config import AgentConfig, Project, load_project
-from probelauf.running.run import (
-    RunError,
-    run,
-    run_attempt,
-    run_scenarios,
-    running_environment,
-)
+from probelauf.running.exceptions import RunError, SetupError
+from probelauf.running.run import run, run_attempt, run_scenarios, running_environment
 
 EXAMPLE = Path(__file__).parent / "data" / "scenarios" / "example-001.yaml"
 TOML = '[adapters]\nenvironment = "fakes:make_environment"\nagent = "fakes:make_agent"\n'
@@ -106,12 +101,13 @@ def test_reset_exception_yields_env_error_and_the_run_continues(project: Project
     run_id, lines = _run(project, env, FakeAgent(env=env), [SCENARIO, OTHER])
 
     first, second = load_run(project, run_id).results
-    assert (first.status, first.error) == (
+    assert (first.status, first.error_type, first.error) == (
         "env_error",
-        "reset failed: RuntimeError: fake reset failure",
+        "ResetError",
+        "RuntimeError: fake reset failure",
     )
-    assert second.status == "pass"
-    assert "env_error" in lines[1] and "fake reset failure" in lines[1]
+    assert second.status == "pass" and second.error_type is None
+    assert "env_error" in lines[1] and "ResetError: RuntimeError: fake reset failure" in lines[1]
 
 
 def test_send_exception_yields_harness_error(project: Project) -> None:
@@ -123,7 +119,8 @@ def test_send_exception_yields_harness_error(project: Project) -> None:
 
     (result,) = load_run(project, run_id).results
     assert result.status == "harness_error"
-    assert result.error == "agent failed: ConnectionError: model server down"
+    assert result.error_type == "AgentError"
+    assert result.error_label == "AgentError: ConnectionError: model server down"
     transcript = load_transcript(project, run_id, SCENARIO.id, 1)
     assert transcript.snapshot_before == SCENARIO.fixtures
     assert transcript.reply is None and transcript.snapshot_after is None
@@ -139,14 +136,20 @@ def test_snapshot_and_grading_errors(project: Project) -> None:
 
     env = BrokenSnapshotEnv()
     run_id, _ = _run(project, env, FakeAgent(env=env))
-    assert load_run(project, run_id).results[0].error == "snapshot failed: OSError: db locked"
+    result = load_run(project, run_id).results[0]
+    assert (result.status, result.error_type, result.error) == (
+        "env_error",
+        "SnapshotError",
+        "before the turn: OSError: db locked",
+    )
 
     env = FakeEnvironment()
     run_id, _ = _run(project, env, FakeAgent(env=env), grade=bad_grader)
     result = load_run(project, run_id).results[0]
-    assert (result.status, result.error) == (
+    assert (result.status, result.error_type, result.error) == (
         "harness_error",
-        "grading failed: KeyError: 'answer_facts'",
+        "GradingError",
+        "KeyError: 'answer_facts'",
     )
 
 
@@ -211,7 +214,7 @@ def test_teardown_is_called_on_failure(project: Project) -> None:
             raise OSError("port in use")
 
     env = BrokenSetupEnv()
-    with pytest.raises(RunError, match="environment setup failed: OSError: port in use"):
+    with pytest.raises(SetupError, match="environment setup failed: OSError: port in use"):
         _run(project, env, FakeAgent(env=env))
     assert env.calls == ["setup", "teardown"]
 
@@ -329,7 +332,7 @@ def test_running_environment_raises_run_error_when_setup_fails() -> None:
 
     env = BrokenSetupEnv()
     with (
-        pytest.raises(RunError, match="environment setup failed: OSError: no database"),
+        pytest.raises(SetupError, match="environment setup failed: OSError: no database"),
         running_environment(env),
     ):
         pytest.fail("the block must not run")

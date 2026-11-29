@@ -15,11 +15,8 @@ from probelauf.core.adapters import EnvironmentDescription
 from probelauf.core.scenario import Fixtures, HistoryMessage, Row
 from probelauf.core.toolcall import ToolCall
 from probelauf.drafting.constants import MIN_MATCHING_FIELDS, MIN_MATCHING_SHARE
+from probelauf.drafting.exceptions import ScaffoldError
 from probelauf.drafting.trace import Trace, TraceTurn
-
-
-class ScaffoldError(ValueError):
-    """The turn under test isn't an assistant turn preceded by a user message."""
 
 
 @dataclass(frozen=True)

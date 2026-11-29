@@ -17,25 +17,16 @@ from pydantic import AwareDatetime, ConfigDict, Field, ValidationError
 from probelauf._model import Model
 from probelauf._text import shorten, to_json
 from probelauf.core.adapters import ToolCall
-from probelauf.core.scenario import (
-    Fixtures,
-    Scenario,
-    ScenarioError,
-    dump_scenario,
-    load_scenario,
-    read_scenarios,
-)
+from probelauf.core.exceptions import ScenarioError
+from probelauf.core.scenario import Fixtures, Scenario, dump_scenario, load_scenario, read_scenarios
 from probelauf.drafting.constants import MAX_REJECTIONS_IN_PROMPT, REJECTED_FILE, REVIEW_SUFFIX
 from probelauf.drafting.draft import DraftResult, render_trace
+from probelauf.drafting.exceptions import ReviewError
 from probelauf.project.config import Project
 from probelauf.project.store import Result, Transcript
 
 ValidationStatus = Literal["pass", "fail", "error", "skipped"]
 """Outcome of a draft's validation runs against the policy config."""
-
-
-class ReviewError(ValueError):
-    """A draft is missing, invalid, or would overwrite an existing scenario."""
 
 
 @dataclass(frozen=True)

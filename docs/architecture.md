@@ -4,7 +4,7 @@ How the code in `src/probelauf/` is organised. For what the parts do, read the [
 
 ## Modules
 
-Everything lives in `src/probelauf/`, grouped into one subpackage per stage of the flow. The public API is re-exported from `probelauf`, so code that uses Probelauf never imports a subpackage. Each subpackage keeps its module-level constants (limits, file names, patterns, prompts) in its own `constants.py`.
+Everything lives in `src/probelauf/`, grouped into one subpackage per stage of the flow. The public API is re-exported from `probelauf`, so code that uses Probelauf never imports a subpackage. Each subpackage keeps its module-level constants (limits, file names, patterns, prompts) in its own `constants.py`, and its error classes in its own `exceptions.py`. Every error derives from `ProbelaufError` in `probelauf/exceptions.py`.
 
 | Module | Role |
 |---|---|

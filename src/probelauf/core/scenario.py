@@ -11,6 +11,7 @@ from pydantic import AwareDatetime, Field, ValidationError, field_validator, mod
 
 from probelauf._model import Model
 from probelauf.core.constants import SCENARIO_ID_PATTERN
+from probelauf.core.exceptions import ScenarioError
 from probelauf.core.toolcall import ToolArgs, ToolCall
 
 Scalar = str | int | float | bool | None
@@ -24,10 +25,6 @@ Row = dict[str, Any]
 
 Fixtures = dict[str, list[Row]]
 """Table name to rows, as in :attr:`Scenario.fixtures`."""
-
-
-class ScenarioError(ValueError):
-    """A scenario file could not be loaded or is invalid."""
 
 
 class HistoryMessage(Model):

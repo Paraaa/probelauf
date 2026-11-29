@@ -32,22 +32,17 @@ from probelauf.comparing.report import (
     format_run_line,
     format_run_list,
 )
-from probelauf.core.scenario import ScenarioError
 from probelauf.drafting.draft import DraftModel
 from probelauf.drafting.pipeline import draft_traces
-from probelauf.drafting.review import ReviewError, approve, list_drafts, reject
-from probelauf.drafting.trace import TraceError
-from probelauf.llm import JsonCompleter, LlmError
-from probelauf.project.config import (
-    ConfigError,
-    Project,
-    load_project,
-)
+from probelauf.drafting.review import approve, list_drafts, reject
+from probelauf.exceptions import ProbelaufError
+from probelauf.llm import JsonCompleter
+from probelauf.project.config import Project, load_project
 from probelauf.project.constants import PROJECT_DIR
+from probelauf.project.exceptions import StoreError
 from probelauf.project.init import init_project
 from probelauf.project.store import (
     Result,
-    StoreError,
     Transcript,
     list_runs,
     load_run,
@@ -56,24 +51,11 @@ from probelauf.project.store import (
     resolve_run,
 )
 from probelauf.project.validate import validate_project
-from probelauf.running.extract import ExtractionError
-from probelauf.running.run import RunError, run
+from probelauf.running.run import run
 
 app = typer.Typer(
     help="Trial runs for your agents before they meet real users.", no_args_is_help=True
 )
-
-EXPECTED_ERRORS = (
-    ConfigError,
-    ScenarioError,
-    StoreError,
-    RunError,
-    ExtractionError,
-    TraceError,
-    LlmError,
-    ReviewError,
-)
-"""Errors shown as one line instead of a traceback."""
 
 
 def _version_callback(value: bool) -> None:
@@ -108,7 +90,7 @@ def _handle_errors(exit_code: int = 1) -> Callable[[Callable[..., Any]], Callabl
         def wrapper(ctx: typer.Context, *args: Any, **kwargs: Any) -> Any:
             try:
                 return command(ctx, *args, **kwargs)
-            except EXPECTED_ERRORS as e:
+            except ProbelaufError as e:
                 if ctx.obj["debug"]:
                     raise
                 typer.echo(f"error: {e}", err=True)

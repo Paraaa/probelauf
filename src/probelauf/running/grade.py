@@ -16,7 +16,8 @@ from probelauf.core.adapters import AgentTurn, Snapshot
 from probelauf.core.scenario import Row, Scenario, StatePredicate
 from probelauf.project.store import Check
 from probelauf.running.constants import MAX_DIFF_LINES, MISSING
-from probelauf.running.extract import ExtractionError, FactExtractor, compare_facts
+from probelauf.running.exceptions import ExtractionError
+from probelauf.running.extract import FactExtractor, compare_facts
 
 
 def grade(

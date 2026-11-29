@@ -9,16 +9,17 @@ from typer.testing import CliRunner
 import probelauf.cli as cli
 from probelauf import load_scenario
 from probelauf.drafting.constants import REJECTED_FILE
+from probelauf.drafting.exceptions import ReviewError
 from probelauf.drafting.pipeline import DraftRunSummary, draft_traces
 from probelauf.drafting.review import (
-    ReviewError,
     approve,
     list_drafts,
     processed_trace_ids,
     reject,
     rejection_reasons,
 )
-from probelauf.project.config import ConfigError, Project, load_project
+from probelauf.project.config import Project, load_project
+from probelauf.project.exceptions import ConfigError
 
 TOML = """\
 [adapters]

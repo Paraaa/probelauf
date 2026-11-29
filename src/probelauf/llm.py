@@ -15,10 +15,7 @@ from openai.types.chat import (
 from openai.types.chat.completion_create_params import ResponseFormat
 
 from probelauf._model import Model
-
-
-class LlmError(RuntimeError):
-    """The model server can't be reached, rejects the request, or isn't configured."""
+from probelauf.exceptions import LlmError
 
 
 class ChatMessage(Model):

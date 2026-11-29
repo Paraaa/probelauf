@@ -45,6 +45,7 @@ from probelauf.core.adapters import (
     ToolSpec,
     Usage,
 )
+from probelauf.core.exceptions import ScenarioError
 from probelauf.core.scenario import (
     Expected,
     Fact,
@@ -55,7 +56,6 @@ from probelauf.core.scenario import (
     Row,
     Scalar,
     Scenario,
-    ScenarioError,
     ScenarioFiles,
     StatePredicate,
     UserSpec,
@@ -69,7 +69,6 @@ from probelauf.core.toolcall import ToolArgs, ToolCall
 from probelauf.drafting.cut import Cut, select_cut
 from probelauf.drafting.draft import (
     Archetype,
-    DraftError,
     DraftInputs,
     DraftModel,
     DraftProposal,
@@ -77,11 +76,17 @@ from probelauf.drafting.draft import (
     draft_scenario,
     render_trace,
 )
+from probelauf.drafting.exceptions import (
+    DraftError,
+    GroundTruthError,
+    ReviewError,
+    ScaffoldError,
+    TraceError,
+)
 from probelauf.drafting.pipeline import DraftRunSummary, draft_traces, validate_draft
 from probelauf.drafting.review import (
     DraftInfo,
     Rejection,
-    ReviewError,
     Validation,
     ValidationStatus,
     approve,
@@ -91,12 +96,11 @@ from probelauf.drafting.review import (
     reject,
     write_draft,
 )
-from probelauf.drafting.scaffold import Scaffold, ScaffoldError, build_scaffold
+from probelauf.drafting.scaffold import Scaffold, build_scaffold
 from probelauf.drafting.trace import (
     Feedback,
     Rating,
     Trace,
-    TraceError,
     TraceLoad,
     TraceSource,
     TraceTurn,
@@ -105,15 +109,14 @@ from probelauf.drafting.trace import (
 )
 from probelauf.drafting.truth import (
     GroundTruth,
-    GroundTruthError,
     check_history_calls,
     compute_ground_truth,
     state_predicates,
 )
-from probelauf.llm import ChatMessage, JsonCompleter, LlmError, as_openai_messages
+from probelauf.exceptions import LlmError, ProbelaufError
+from probelauf.llm import ChatMessage, JsonCompleter, as_openai_messages
 from probelauf.project.config import (
     AgentConfig,
-    ConfigError,
     DraftSettings,
     Price,
     Project,
@@ -122,6 +125,7 @@ from probelauf.project.config import (
     load_project,
 )
 from probelauf.project.constants import DRAFT
+from probelauf.project.exceptions import ConfigError, StoreError
 from probelauf.project.init import init_project
 from probelauf.project.store import (
     Check,
@@ -134,7 +138,6 @@ from probelauf.project.store import (
     RunWriter,
     ScenarioRef,
     Status,
-    StoreError,
     Transcript,
     latest_run,
     list_benchmarks,
@@ -147,12 +150,21 @@ from probelauf.project.store import (
     resolve_run,
 )
 from probelauf.project.validate import ProjectValidation, validate_project
-from probelauf.running.extract import ExtractionError, Extractor, FactExtractor
+from probelauf.running.exceptions import (
+    AgentError,
+    AttemptError,
+    ExtractionError,
+    GradingError,
+    ResetError,
+    RunError,
+    SetupError,
+    SnapshotError,
+)
+from probelauf.running.extract import Extractor, FactExtractor
 from probelauf.running.grade import diff_snapshots, grade
 from probelauf.running.run import (
     Grader,
     Output,
-    RunError,
     run,
     run_attempt,
     run_scenarios,
@@ -165,9 +177,11 @@ __all__ = [
     "DRAFT",
     "GATE_REPORT_VERSION",
     "AgentConfig",
+    "AgentError",
     "AgentTurn",
     "AgentUnderTest",
     "Archetype",
+    "AttemptError",
     "ChatMessage",
     "Check",
     "CheckData",
@@ -198,6 +212,7 @@ __all__ = [
     "Fixtures",
     "GateReport",
     "Grader",
+    "GradingError",
     "GroundTruth",
     "GroundTruthError",
     "HistoryMessage",
@@ -212,11 +227,13 @@ __all__ = [
     "OutcomeReport",
     "Output",
     "Price",
+    "ProbelaufError",
     "Project",
     "ProjectValidation",
     "Rating",
     "ReferenceCall",
     "Rejection",
+    "ResetError",
     "Result",
     "ReviewError",
     "Row",
@@ -235,7 +252,9 @@ __all__ = [
     "ScenarioFiles",
     "ScenarioRef",
     "ScenarioReport",
+    "SetupError",
     "Snapshot",
+    "SnapshotError",
     "StatePredicate",
     "Status",
     "StoreError",

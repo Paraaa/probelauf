@@ -5,7 +5,8 @@ import pytest
 from probelauf import parse_trace
 from probelauf.core.adapters import EnvironmentDescription, ToolSpec
 from probelauf.core.toolcall import ToolCall
-from probelauf.drafting.scaffold import ScaffoldError, build_scaffold, fixtures_from_calls
+from probelauf.drafting.exceptions import ScaffoldError
+from probelauf.drafting.scaffold import build_scaffold, fixtures_from_calls
 
 DESCRIPTION = EnvironmentDescription(
     tools=[

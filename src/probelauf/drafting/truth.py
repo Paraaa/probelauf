@@ -23,11 +23,8 @@ from pydantic import JsonValue
 from probelauf._text import shorten, to_json
 from probelauf.core.adapters import DraftingEnvironment, Snapshot, ToolCall
 from probelauf.core.scenario import Expected, Fact, Row, Scenario, StatePredicate
+from probelauf.drafting.exceptions import GroundTruthError
 from probelauf.running.grade import check_end_state, diff_snapshots, values_equal
-
-
-class GroundTruthError(ValueError):
-    """A draft's fixtures, reference calls and expectations don't fit together."""
 
 
 @dataclass(frozen=True)

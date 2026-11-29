@@ -3,8 +3,9 @@
 from importlib.resources import files
 from pathlib import Path
 
-from probelauf.project.config import ConfigError, Project, load_project
+from probelauf.project.config import Project, load_project
 from probelauf.project.constants import PROJECT_DIR, TEMPLATE_FILES
+from probelauf.project.exceptions import ConfigError
 
 
 def init_project(path: str | Path = ".") -> Project:

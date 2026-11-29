@@ -6,9 +6,9 @@ from typing import Any
 import pytest
 import yaml
 
+from probelauf.core.exceptions import ScenarioError
 from probelauf.core.scenario import (
     Scenario,
-    ScenarioError,
     content_hash,
     dump_scenario,
     load_scenario,

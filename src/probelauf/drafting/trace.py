@@ -12,13 +12,10 @@ from pydantic import AwareDatetime, Field, ValidationError, model_validator
 
 from probelauf._model import Model
 from probelauf.core.toolcall import ToolCall
+from probelauf.drafting.exceptions import TraceError
 
 Rating = Literal["positive", "negative"]
 """User feedback on a whole trace or one assistant turn."""
-
-
-class TraceError(ValueError):
-    """A trace or trace source is invalid."""
 
 
 class Feedback(Model):

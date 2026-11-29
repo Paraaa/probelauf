@@ -5,12 +5,8 @@ import pytest
 from fakes import FakeDraftingEnvironment
 
 from probelauf import DraftingEnvironment, Scenario, StatePredicate
-from probelauf.drafting.truth import (
-    GroundTruthError,
-    check_history_calls,
-    compute_ground_truth,
-    state_predicates,
-)
+from probelauf.drafting.exceptions import GroundTruthError
+from probelauf.drafting.truth import check_history_calls, compute_ground_truth, state_predicates
 
 FIXTURES = {
     "customers": [{"id": "C-1", "name": "Mark Weber"}],
