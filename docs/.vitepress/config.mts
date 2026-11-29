@@ -31,6 +31,7 @@ export default defineConfig({
     nav: [
       { text: 'Guide', link: '/concepts/01-overview' },
       { text: 'Quickstart', link: '/concepts/quickstart' },
+      { text: 'Tutorial', link: '/tutorial/' },
       { text: 'Decisions', link: '/decisions' },
       { text: 'Ideas', link: '/ideas' },
     ],
@@ -42,6 +43,22 @@ export default defineConfig({
           { text: 'Documentation', link: '/concepts/' },
           { text: 'Overview', link: '/concepts/01-overview' },
           { text: 'Quickstart', link: '/concepts/quickstart' },
+        ],
+      },
+      {
+        text: 'Tutorial',
+        collapsed: false,
+        items: [
+          { text: 'Introduction', link: '/tutorial/' },
+          { text: '1. Setup', link: '/tutorial/01-setup' },
+          { text: '2. Connect the system', link: '/tutorial/02-connect' },
+          { text: '3. A first scenario', link: '/tutorial/03-first-scenario' },
+          { text: '4. Repeats and noise', link: '/tutorial/04-repeats-and-noise' },
+          { text: '5. Scenarios from traces', link: '/tutorial/05-drafting' },
+          { text: '6. Release a benchmark', link: '/tutorial/06-release' },
+          { text: '7. Check a change', link: '/tutorial/07-check-a-change' },
+          { text: '8. Next steps', link: '/tutorial/08-next-steps' },
+          { text: '9. Integrate a system', link: '/tutorial/09-integrate' },
         ],
       },
       {
@@ -68,7 +85,10 @@ export default defineConfig({
       },
       {
         text: 'Reference',
-        items: [{ text: 'Glossary', link: '/concepts/glossary' }],
+        items: [
+          { text: 'Glossary', link: '/concepts/glossary' },
+          { text: 'References', link: '/references' },
+        ],
       },
       {
         text: 'Design',

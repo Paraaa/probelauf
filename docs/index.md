@@ -13,6 +13,9 @@ hero:
       text: Quickstart
       link: /concepts/quickstart
     - theme: alt
+      text: Tutorial
+      link: /tutorial/
+    - theme: alt
       text: Integrate your system
       link: /concepts/11-integrating
 

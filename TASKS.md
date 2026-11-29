@@ -1,8 +1,8 @@
 # Probelauf – Tasks
 
-The plan for v1: eleven steps, each building on the ones before. `[ ]` is open, `[x]` is done. Why the plan looks like this is recorded in [decisions.md](docs/decisions.md#scope-of-v1); what was cut is in [docs/ideas.md](docs/ideas.md). What is already built is listed per module at the end.
+The plan for v1: twelve steps, each building on the ones before. `[ ]` is open, `[x]` is done. Why the plan looks like this is recorded in [decisions.md](docs/decisions.md#scope-of-v1); what was cut is in [docs/ideas.md](docs/ideas.md). What is already built is listed per module at the end.
 
-**v1 is done when** the whole loop has run with a real model on the invoicing example (draft, review, release, run two configs, compare), a second example system was integrated by the skill, and Probelauf is released on PyPI with its documentation site.
+**v1 is done when** the whole loop has run with a real model on the invoicing example (draft, review, release, run two configs, compare), a second example system was integrated by the skill, and Probelauf is released on PyPI with its documentation site, whose tutorial can be followed from `pip install` on.
 
 **Effort:** S ≈ ½–1 day · M ≈ 2–4 days · L ≈ 1–2 weeks
 
@@ -16,9 +16,10 @@ The plan for v1: eleven steps, each building on the ones before. `[ ]` is open, 
 | 6 | [Built-in trace format](#6-built-in-trace-format) | drafting, project | S |
 | 7 | [The whole loop with a real model](#7-the-whole-loop-with-a-real-model) | examples/invoicing | M |
 | 8 | [Second example, integrated by the skill](#8-second-example-integrated-by-the-skill) | skills, examples | L |
-| 9 | [Documentation](#9-documentation) | docs | M |
-| 10 | [GitHub](#10-github) | release | S |
-| 11 | [Release 0.1.0](#11-release-010) | release | S |
+| 9 | [Examples ship with the package](#9-examples-ship-with-the-package) | project, examples | M |
+| 10 | [Documentation](#10-documentation) | docs | L |
+| 11 | [GitHub](#11-github) | release | S |
+| 12 | [Release 0.1.0](#12-release-010) | release | S |
 
 ---
 
@@ -99,6 +100,8 @@ A project whose export writes Probelauf's trace JSON needs no Python to draft.
 
 Shows that the core works. Uses the local model (`google/gemma-4-e4b` in LM Studio) for agent, extractor and drafter.
 
+- [x] Slim the invoicing adapter to what the tutorial teaches: starting the server, waiting for it, its log and the code version move into the system's code (e.g. `start_in_background()`, started with `python -m`); the adapter keeps `reset`, `snapshot`, `mcp_servers`, `send`, `describe`, `call_tool` and the factories
+- [x] `# region` markers in the adapter for the parts the tutorial imports
 - [ ] `probelauf draft` on the invoicing chat logs; review the drafts, approve some, reject others with a reason
 - [ ] `probelauf release v3`
 - [ ] `probelauf run -c baseline -k 3` and `-c degraded -k 3` on v3
@@ -106,7 +109,7 @@ Shows that the core works. Uses the local model (`google/gemma-4-e4b` in LM Stud
 - [ ] `show` and `compare` list tokens per attempt and their difference
 - [ ] Fix what breaks along the way; note numbers (model, date, pass rates) in the invoicing README
 
-**Done when:** all of the above ran in one go, and the commands are written down as the quickstart for step 9.
+**Done when:** all of the above ran in one go, and the commands are written down as the script for tutorial part 1 (step 10).
 
 ## 8. Second example, integrated by the skill
 
@@ -117,21 +120,38 @@ Shows that the adapters and the skill work for a system Probelauf wasn't shaped 
 - [ ] Fix what the skill gets wrong, in the skill
 - [ ] A few scenarios and traces in the built-in format (step 6)
 
-**Done when:** `probelauf run` works in `examples/ticketing/` with adapters the skill wrote.
+**Done when:** `probelauf run` works in `examples/ticketing/` with adapters the skill wrote, and the commands are written down as the script for tutorial part 2 (step 10).
 
-## 9. Documentation
+## 9. Examples ship with the package
 
-Describes the state after steps 1–8.
+`pip install 'probelauf[examples]'` and `probelauf init --example invoicing` give a working system to learn on, without cloning the repository.
+
+- [x] Extra `examples` with what the examples need beyond the core (today only `mcp`; `openai`, `pydantic-settings` and `pyyaml` are core dependencies)
+- [x] A copy of each example's system code (no adapter, no `.probelauf/` content except the traces) under `src/probelauf/project/examples/<name>/`, written by `scripts/sync-examples.py`; a test fails if the copy differs from `examples/`
+- [x] `probelauf init --example NAME` copies it next to an empty `.probelauf/`; without the extra installed it says to install it; an unknown name lists the known ones
+- [x] `scripts/check-dist.sh`: install the wheel with `[examples]`, `init --example invoicing`, copy in the solution (adapter, `probelauf.toml`, scenarios, configs) from `examples/invoicing/` and run `validate --env`
+- [ ] The ticketing example in `scripts/sync-examples.py` once it exists (step 8)
+
+**Done when:** in an empty folder, the built wheel plus the tutorial's code makes a project that passes `validate --env`.
+
+## 10. Documentation
+
+Describes the state after steps 1–9.
 
 - [ ] Every page matches the code: no gate, the built-in trace format, the `state_unchanged` rule, errors per module
 - [ ] A new page "Errors": every error class per module, what it means, typical causes
-- [ ] The quickstart walks through the loop from step 7
+- [ ] Tutorial part 1 on invoicing (drafted; output and draft ids from the step 7 run still missing), one page per chapter: setup, connect the system (adapter by hand), a first scenario by hand, repeats and noise, scenarios from traces, release a benchmark, check a change (the reader writes the degraded config), next steps
+- [ ] Tutorial part 2 on ticketing (outline written): connect a system that has no adapters, with the integration skill, and check what it wrote; ends with a pointer to "Integrating your own system"
+- [x] Code in the tutorial is imported from the examples with VitePress snippets (`<<< …#region`), never copied; command output is pasted by hand as typical output, with model and date
+- [x] Each tutorial page cites the papers behind what it shows in a "Sources" section; `docs/references.md` collects all sources (moved from `ideas.md`), each checked to exist and say what we cite it for
+- [ ] The quickstart stays short: "watch it catch a regression" on the shipped benchmark (it already uses `compare` since step 3); the full loop moves to the tutorial
+- [x] Sidebar section "Tutorial"
 - [ ] The landing page with the pitch
-- [ ] `npm run build` passes (no dead links)
+- [ ] `npm run build` passes (no dead links, no missing regions)
 
-**Done when:** someone new can follow the quickstart without reading the code.
+**Done when:** someone new can follow the tutorial without reading the code.
 
-## 10. GitHub
+## 11. GitHub
 
 - [ ] Create the repository and push `main`
 - [ ] CI runs on pull requests
@@ -141,8 +161,9 @@ Describes the state after steps 1–8.
 
 **Done when:** a pull request shows the checks, and the documentation site is online.
 
-## 11. Release 0.1.0
+## 12. Release 0.1.0
 
+- [ ] Play through the tutorial once locally, in an empty folder with the locally built wheel
 - [ ] Tag `v0.1.0`; the release workflow publishes to TestPyPI
 - [ ] Install from TestPyPI in a clean environment and run `init`, `validate`, `run`
 - [ ] Publish to PyPI

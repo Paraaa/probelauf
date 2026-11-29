@@ -1,0 +1,45 @@
+# Tutorial
+
+::: warning Draft
+Part 1 works offline up to the first run; the command output on its pages is typical, not yet measured (step 7 of the plan, [TASKS.md](../../TASKS.md)). Part 2 needs the ticketing example, which doesn't exist yet (step 8).
+:::
+
+The [quickstart](../concepts/quickstart.md) shows in ten minutes what Probelauf is good for. This tutorial teaches you how to use it, by doing every step yourself on a small invoicing system that comes with Probelauf.
+
+## What you build
+
+You start with a working system: an MCP server for customers and invoices, a support agent that uses it, and a folder of recorded conversations. Probelauf knows nothing about it yet. By the end of part 1 you have:
+
+- an adapter that lets Probelauf reset the system, look at its data and talk to the agent,
+- two scenarios you wrote by hand and more drafted from the recorded conversations, each one reviewed by you,
+- a released benchmark, and
+- a report that shows what a prompt change you made broke.
+
+Part 2 does the integration again on a second system, this time with the integration skill, and checks what it wrote.
+
+## Part 1: Probelauf on the invoicing example
+
+| # | Chapter | You do | You learn |
+|---|---|---|---|
+| 1 | [Setup](01-setup.md) | install, `init --example invoicing`, `.env` | what the system under test is |
+| 2 | [Connect the system](02-connect.md) | `probelauf.toml`, the adapter, `validate` | environment, agent, reset and snapshot |
+| 3 | [A first scenario](03-first-scenario.md) | write two scenarios, `run --only`, `show` | fixtures, clock, checks, distractors |
+| 4 | [Repeats and noise](04-repeats-and-noise.md) | `run -k 5`, read success rate and pass^k | why one run proves nothing |
+| 5 | [Scenarios from traces](05-drafting.md) | `draft`, `drafts`, `approve`, `reject` | reference calls, ground truth by execution, review |
+| 6 | [Release a benchmark](06-release.md) | `release v1`, bump a version | immutable benchmarks |
+| 7 | [Check a change](07-check-a-change.md) | write a worse config, `compare`, `show --failed` | broke, worse, fixed, noise |
+| 8 | [Next steps](08-next-steps.md) | – | where to go from here |
+
+## Part 2: integrate a system
+
+| # | Chapter | You do |
+|---|---|---|
+| 9 | [Integrate the ticketing example](09-integrate.md) | connect a system without adapters, with the integration skill, and check what it wrote |
+
+## What you need
+
+- Python 3.13 or newer, and [uv](https://docs.astral.sh/uv/) or pip.
+- An OpenAI-compatible model server with a model that can call tools. Locally, [LM Studio](https://lmstudio.ai/) with `google/gemma-4-e4b` works for everything in this tutorial. A hosted API works too.
+- About two hours for part 1, most of it waiting for the model.
+
+Each chapter builds on the one before. If you get stuck, the finished project is in the repository under [`examples/invoicing/`](../../examples/invoicing/README.md).

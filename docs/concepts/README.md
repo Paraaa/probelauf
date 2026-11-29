@@ -6,7 +6,9 @@ Probelauf turns a tool-using LLM agent's service into a benchmark and runs it ag
 |---|---|---|
 | 1 | [Overview](01-overview.md) | What does Probelauf do, how does the loop work, and what are the parts? |
 | | [Quickstart](quickstart.md) | How do I see it catch a regression, using the bundled example? |
+| | [Tutorial](../tutorial/index.md) | How do I learn every part of Probelauf, step by step? |
 | | [Glossary](glossary.md) | What does this term mean? |
+| | [References](../references.md) | Which papers does the documentation cite? |
 
 ## Concepts
 

@@ -108,6 +108,7 @@ You tested a **prompt change** without trusting anyone's opinion of the answers:
 
 ## Next steps
 
+- Learn every step yourself: the [tutorial](../tutorial/index.md) builds the adapter, writes and drafts scenarios, releases a benchmark and checks a change.
 - Understand the parts: [Overview](01-overview.md), then the concept pages from [Scenario](02-scenario.md) on.
 - Test your own agent: run `uv run probelauf init` in its repository, then follow [Integrating your own system](11-integrating.md).
 - Look up a term: [Glossary](glossary.md).
