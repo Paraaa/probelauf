@@ -25,6 +25,8 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run ty check
       - run: uv run pytest
+        env:
+          HYPOTHESIS_PROFILE: ci
 
   examples:
     # probelauf validate in every example project: scenarios, configs, factories, benchmarks

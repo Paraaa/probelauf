@@ -75,13 +75,13 @@ An agent that does nothing must fail every released scenario.
 
 Test the rules the rest of Probelauf relies on with Hypothesis, next to the existing example tests.
 
-- [ ] Hypothesis as a dev dependency, with a CI profile that runs a fixed number of examples
-- [ ] `tests/strategies.py`: strategies for valid `Scenario`, `Snapshot` and `Result` objects
-- [ ] Core: reading a written scenario gives the same scenario; the content hash ignores key order and defaults; dates in fixtures stay strings
-- [ ] Project: results written and read are the same; invalid names are always rejected
-- [ ] Running: `diff_snapshots(a, b)` is empty exactly when `a == b`; facts always match themselves, ignore list order and match within the tolerance only
-- [ ] Comparing: a run compared with itself shows no change; swapping the runs turns broke into fixed and back; errors never change a class
-- [ ] Drafting: the cut is never after the first negatively rated turn
+- [x] Hypothesis as a dev dependency, with a CI profile that runs a fixed number of examples
+- [x] `tests/strategies.py`: strategies for valid `Scenario`, `Snapshot` and `Result` objects
+- [x] Core: reading a written scenario gives the same scenario; the content hash ignores key order and defaults; dates in fixtures stay strings
+- [x] Project: results written and read are the same; invalid names are always rejected
+- [x] Running: `diff_snapshots(a, b)` is empty exactly when `a == b`; facts always match themselves, ignore list order and match within the tolerance only
+- [x] Comparing: a run compared with itself shows no change; swapping the runs turns broke into fixed and back; errors never change a class
+- [x] Drafting: the cut is never after the first negatively rated turn
 
 **Done when:** each rule above has a property test, and all of them pass in CI.
 

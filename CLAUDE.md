@@ -41,6 +41,7 @@ scripts/                release helpers (check-dist.sh), sync-examples.py for th
 ```bash
 uv sync                         # install core, examples and dev tools
 uv run pytest                   # all offline tests (core + examples); e2e is deselected by default
+HYPOTHESIS_PROFILE=ci uv run pytest   # property tests with CI's fixed examples (200 each, derandomized)
 uv run pytest -m e2e -s         # end-to-end tests against the real model from .env
 uv run --isolated --python 3.14 pytest   # the offline tests on another supported Python
 uv run ruff check . && uv run ruff format --check .
@@ -113,6 +114,7 @@ def seed(conn: sqlite3.Connection, fixtures: dict[str, list[dict[str, Any]]]) ->
 - pytest. Test file names are unique across `tests/` and `examples/*/tests/` (no `__init__.py`).
 - Tests that need a real model are marked `@pytest.mark.e2e`; everything else runs offline.
 - Test behaviour through public interfaces; examples test their MCP server through a real MCP client.
+- Rules the rest of Probelauf relies on get a property test with Hypothesis in `tests/test_properties_<stage>.py`, with strategies for valid objects in `tests/strategies.py`. A case Hypothesis found stays as an `@example`. Profiles are in `tests/conftest.py`: `dev` by default, `ci` in CI.
 
 ### Docs
 
