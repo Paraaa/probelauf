@@ -57,13 +57,7 @@ def test_every_error_is_a_probelauf_error_from_an_exceptions_module() -> None:
     assert [e.__name__ for e in errors if not e.__module__.endswith(".exceptions")] == []
 
 
-def test_attempt_errors_map_to_an_error_status() -> None:
-    errors: list[type[probelauf.AttemptError]] = [probelauf.ResetError, probelauf.SnapshotError]
+def test_attempt_errors_share_a_base() -> None:
+    errors: list[type[probelauf.ProbelaufError]] = [probelauf.ResetError, probelauf.SnapshotError]
     errors += [probelauf.AgentError, probelauf.GradingError]
-    statuses = {e.__name__: e.status for e in errors}
-    assert statuses == {
-        "ResetError": "env_error",
-        "SnapshotError": "env_error",
-        "AgentError": "harness_error",
-        "GradingError": "harness_error",
-    }
+    assert all(issubclass(e, probelauf.AttemptError) for e in errors)

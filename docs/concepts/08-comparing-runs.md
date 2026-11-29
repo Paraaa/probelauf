@@ -13,7 +13,7 @@ uv run probelauf compare baseline@v1 candidate@v1
 
 ## Classifying each scenario
 
-Errors (`env_error`, `harness_error`) are left out. Then each scenario gets one class:
+Errors (status `error`) are left out. Then each scenario gets one class:
 
 | Class | Baseline | Candidate | Meaning |
 |---|---|---|---|
@@ -34,7 +34,7 @@ Per run:
 |---|---|
 | success rate | passed attempts / valid attempts |
 | pass^k | scenarios that passed **every** repeat / scenarios. An error counts as not passed. |
-| errors | `env_error` + `harness_error` attempts |
+| errors | `error` attempts |
 | steps/attempt | tool calls per attempt, over attempts where the agent replied |
 | tokens/attempt | input plus output tokens per attempt, if the agent reports [usage](04-agent.md) |
 | time/attempt | wall time per valid attempt, in seconds |

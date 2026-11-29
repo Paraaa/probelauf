@@ -3,9 +3,6 @@
 ERROR_SHARE_LIMIT = 0.10
 """The comparison is invalid if more than this share of the candidate's results are errors."""
 
-ERROR_STATUSES = ("env_error", "harness_error")
-"""Result statuses that are errors, not agent outcomes."""
-
 GATE_NAMES = {0: "pass", 1: "review", 2: "block", 3: "invalid"}
 """Gate exit code to its name."""
 

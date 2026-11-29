@@ -91,7 +91,7 @@ def test_k_repeats_produce_k_results_per_scenario(project: Project) -> None:
     assert lines[1].startswith(f"{SCENARIO.id} #1  pass")
 
 
-def test_reset_exception_yields_env_error_and_the_run_continues(project: Project) -> None:
+def test_reset_exception_yields_an_error_and_the_run_continues(project: Project) -> None:
     class FlakyEnv(FakeEnvironment):
         def reset(self, scenario: Scenario) -> None:
             self.fail_reset = scenario.id == SCENARIO.id
@@ -102,15 +102,15 @@ def test_reset_exception_yields_env_error_and_the_run_continues(project: Project
 
     first, second = load_run(project, run_id).results
     assert (first.status, first.error_type, first.error) == (
-        "env_error",
+        "error",
         "ResetError",
         "RuntimeError: fake reset failure",
     )
     assert second.status == "pass" and second.error_type is None
-    assert "env_error" in lines[1] and "ResetError: RuntimeError: fake reset failure" in lines[1]
+    assert "error" in lines[1] and "ResetError: RuntimeError: fake reset failure" in lines[1]
 
 
-def test_send_exception_yields_harness_error(project: Project) -> None:
+def test_send_exception_yields_an_error(project: Project) -> None:
     def crash(env: FakeEnvironment) -> AgentTurn:
         raise ConnectionError("model server down")
 
@@ -118,7 +118,7 @@ def test_send_exception_yields_harness_error(project: Project) -> None:
     run_id, _ = _run(project, env, FakeAgent({MESSAGE: crash}, env=env))
 
     (result,) = load_run(project, run_id).results
-    assert result.status == "harness_error"
+    assert result.status == "error"
     assert result.error_type == "AgentError"
     assert result.error_label == "AgentError: ConnectionError: model server down"
     transcript = load_transcript(project, run_id, SCENARIO.id, 1)
@@ -138,7 +138,7 @@ def test_snapshot_and_grading_errors(project: Project) -> None:
     run_id, _ = _run(project, env, FakeAgent(env=env))
     result = load_run(project, run_id).results[0]
     assert (result.status, result.error_type, result.error) == (
-        "env_error",
+        "error",
         "SnapshotError",
         "before the turn: OSError: db locked",
     )
@@ -147,7 +147,7 @@ def test_snapshot_and_grading_errors(project: Project) -> None:
     run_id, _ = _run(project, env, FakeAgent(env=env), grade=bad_grader)
     result = load_run(project, run_id).results[0]
     assert (result.status, result.error_type, result.error) == (
-        "harness_error",
+        "error",
         "GradingError",
         "KeyError: 'answer_facts'",
     )

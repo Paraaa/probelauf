@@ -34,8 +34,12 @@ from probelauf.project.config import AgentConfig, Project
 from probelauf.project.constants import DRAFT, NAME_PATTERN
 from probelauf.project.exceptions import StoreError
 
-Status = Literal["pass", "fail", "env_error", "harness_error"]
-"""Outcome of one scenario repeat. Errors never count as agent failures."""
+Status = Literal["pass", "fail", "error"]
+"""Outcome of one scenario repeat.
+
+``error`` means an :class:`~probelauf.running.exceptions.AttemptError` ended the attempt; its
+class is in :attr:`Result.error_type`. Errors never count as agent failures.
+"""
 
 
 # --- benchmarks ------------------------------------------------------------------------
@@ -277,7 +281,7 @@ class Result(Model):
         repeat (int): 1-based repeat number.
         status (Status): See :data:`Status`.
         checks (list[Check]): Every :class:`Check`, empty for errors.
-        error (str | None): Error message for ``env_error`` and ``harness_error``.
+        error (str | None): Error message for ``error`` results.
         error_type (str | None): Name of the
             :class:`~probelauf.running.exceptions.AttemptError` subclass behind the error, e.g.
             ``AgentError``. ``None`` for results without an error, and in results written

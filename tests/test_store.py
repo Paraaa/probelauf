@@ -172,7 +172,7 @@ def test_run_written_with_run_writer_is_readable(project: Project) -> None:
                 snapshot_after=snapshot,
             ),
         )
-        writer.write(_result("s", 2, "harness_error"))
+        writer.write(_result("s", 2, "error"))
 
     assert re.fullmatch(r"\d{8}-\d{6}-baseline-[0-9a-f]{4}", writer.run_id)
     run = load_run(project, writer.run_id)
@@ -182,7 +182,7 @@ def test_run_written_with_run_writer_is_readable(project: Project) -> None:
     assert (run.info.environment_version, run.info.k) == ("env-1", 2)
     assert run.info.complete and run.info.finished_at is not None
     assert run.info.finished_at >= run.info.started_at
-    assert run.results == [_result("s", 1), _result("s", 2, "harness_error")]
+    assert run.results == [_result("s", 1), _result("s", 2, "error")]
 
     transcript = load_transcript(project, writer.run_id, "s", 1)
     assert transcript.tool_calls == [

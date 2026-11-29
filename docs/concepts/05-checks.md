@@ -144,7 +144,7 @@ It's only created if some scenario in the run uses `answer_facts`. Its model nam
 
 ### When extraction fails
 
-If the extractor can't be reached, or returns invalid output twice, the attempt becomes a `harness_error`, not a `fail`. A grading problem must never look like an agent mistake.
+If the extractor can't be reached, or returns invalid output twice, the attempt becomes an `error` (`GradingError`), not a `fail`. A grading problem must never look like an agent mistake.
 
 A scenario with `answer_facts` and no configured extractor is an error too, never a silent skip.
 

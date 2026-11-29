@@ -274,7 +274,7 @@ def validate_draft(
     results = [r for r, _ in attempts]
     statuses = {r.status for r in results}
     status: ValidationStatus
-    if statuses & {"env_error", "harness_error"}:
+    if "error" in statuses:
         status = "error"
     elif "fail" in statuses:
         status = "fail"

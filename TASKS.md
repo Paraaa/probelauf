@@ -26,12 +26,12 @@ The plan for v1: eleven steps, each building on the ones before. `[ ]` is open, 
 
 Know what led to an error, not only that one happened. First, because the later steps build on the new errors and the changed `Result`.
 
-- [ ] `ProbelaufError` in `src/probelauf/exceptions.py`, the base of every Probelauf error
-- [ ] One `exceptions.py` per subpackage; the eleven existing error classes (`ScenarioError`, `ConfigError`, `StoreError`, `RunError`, `ExtractionError`, `TraceError`, `ScaffoldError`, `GroundTruthError`, `DraftError`, `ReviewError`, `LlmError`) move there
-- [ ] Finer classes where a cause can be told apart, at least for a run: `ResetError`, `SnapshotError`, `AgentError`, `GradingError`
-- [ ] `Result.error_type`: the error class next to the message; `show` and `compare` group errors by it
-- [ ] Classification unchanged: an agent crash stays a `harness_error`
-- [ ] CLAUDE.md: the convention for `exceptions.py`, like `constants.py`
+- [x] `ProbelaufError` in `src/probelauf/exceptions.py`, the base of every Probelauf error
+- [x] One `exceptions.py` per subpackage; the eleven existing error classes (`ScenarioError`, `ConfigError`, `StoreError`, `RunError`, `ExtractionError`, `TraceError`, `ScaffoldError`, `GroundTruthError`, `DraftError`, `ReviewError`, `LlmError`) move there
+- [x] Finer classes where a cause can be told apart, at least for a run: `ResetError`, `SnapshotError`, `AgentError`, `GradingError`
+- [x] `Result.error_type`: the error class next to the message; `show` and `compare` group errors by it
+- [x] One status `error` instead of `env_error` and `harness_error`: the error class says what raised; an agent crash is an `error`, never a `fail`
+- [x] CLAUDE.md: the convention for `exceptions.py`, like `constants.py`
 
 **Done when:** every error is a `ProbelaufError` from an `exceptions.py`, and a run with a crashing agent shows `AgentError` with its cause in `show` and `compare`.
 

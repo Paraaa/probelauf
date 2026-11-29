@@ -106,7 +106,7 @@ def test_each_classification() -> None:
         "stable-fail": ["fail"] * 3,
         "noise-before": ["pass"] * 3,
         "noise-after": ["pass", "fail", "fail"],
-        "missing-errors": ["harness_error"] * 3,
+        "missing-errors": ["error"] * 3,
     }
     assert _classes(baseline, candidate) == {
         "broke": "broke",
@@ -121,9 +121,9 @@ def test_each_classification() -> None:
 
 
 def test_errors_are_excluded_from_classification() -> None:
-    assert _classes(
-        {"s": ["pass", "env_error", "pass"]}, {"s": ["fail", "harness_error", "fail"]}
-    ) == {"s": "broke"}
+    assert _classes({"s": ["pass", "error", "pass"]}, {"s": ["fail", "error", "fail"]}) == {
+        "s": "broke"
+    }
 
 
 def test_different_k_on_each_side() -> None:
@@ -133,7 +133,7 @@ def test_different_k_on_each_side() -> None:
 
 def test_outcome_counts() -> None:
     (s,) = compare(
-        _run({"s": ["pass", "fail", "env_error"]}), _run({"s": ["pass"]}, **CANDIDATE)
+        _run({"s": ["pass", "fail", "error"]}), _run({"s": ["pass"]}, **CANDIDATE)
     ).scenarios
     assert (s.baseline.passed, s.baseline.failed, s.baseline.errors, s.baseline.valid) == (
         1,
@@ -178,7 +178,7 @@ def test_comparison_needs_the_same_released_benchmark(a: str, b: str, reason: st
 
 def test_metrics() -> None:
     m = metrics(
-        _run({"a": ["pass", "pass"], "b": ["pass", "fail"], "c": ["pass", "env_error"]}).results
+        _run({"a": ["pass", "pass"], "b": ["pass", "fail"], "c": ["pass", "error"]}).results
     )
     assert m.success_rate == pytest.approx(4 / 5)
     assert m.pass_k == pytest.approx(1 / 3)
@@ -233,14 +233,14 @@ def test_gate_block_beats_review() -> None:
     ("baseline", "candidate", "kwargs", "reason"),
     [
         ({"s": ["pass"]}, {"s": ["pass"]}, {"benchmark": "v2"}, "different benchmarks"),
-        ({"s": ["pass"]}, {"s": ["harness_error"]}, {}, "1 of 1 candidate results are errors"),
+        ({"s": ["pass"]}, {"s": ["error"]}, {}, "1 of 1 candidate results are errors"),
         (
             {"s": ["pass"], "t": ["pass"]},
             {"s": ["pass"]},
             {},
             "t has no valid results in the candidate",
         ),
-        ({"s": ["harness_error"]}, {"s": ["pass"]}, {}, "s has no valid results in the baseline"),
+        ({"s": ["error"]}, {"s": ["pass"]}, {}, "s has no valid results in the baseline"),
         ({"s": ["pass"]}, {}, {}, "the candidate has no results"),
     ],
 )
@@ -259,8 +259,8 @@ def test_gate_invalid_beats_block_and_review() -> None:
 
 def test_gate_error_share_limit_is_more_than_ten_percent() -> None:
     baseline = {f"s{i}": ["pass"] for i in range(9)}
-    exactly_ten = {**baseline, "s0": ["pass", "env_error"]}  # 1 error in 10 results
-    above_ten = {**baseline, "s0": ["pass", "env_error", "env_error"]}  # 2 in 11
+    exactly_ten = {**baseline, "s0": ["pass", "error"]}  # 1 error in 10 results
+    above_ten = {**baseline, "s0": ["pass", "error", "error"]}  # 2 in 11
     assert _gate(baseline, exactly_ten)[0] == 0
     code, reasons = _gate(baseline, above_ten)
     assert code == 3
@@ -310,7 +310,7 @@ def test_report() -> None:
 
 
 def test_report_caps_failed_repeats_and_shows_errors() -> None:
-    candidate = _run({"s": ["fail"] * 11 + ["harness_error"]}, **CANDIDATE)
+    candidate = _run({"s": ["fail"] * 11 + ["error"]}, **CANDIDATE)
     comparison = compare(_run({"s": ["pass"] * 3}), candidate)
 
     lines = format_report(comparison, gate(comparison)).splitlines()
@@ -319,10 +319,10 @@ def test_report_caps_failed_repeats_and_shows_errors() -> None:
     assert len(listed) == 10
     assert "    candidate … 2 more" in lines
 
-    errors = _run({"s": ["pass", "harness_error", "fail"]}, **CANDIDATE)
+    errors = _run({"s": ["pass", "error", "fail"]}, **CANDIDATE)
     noisy = compare(_run({"s": ["pass", "pass"]}), errors)
     lines = format_report(noisy, gate(noisy)).splitlines()
-    assert "    candidate #2  harness_error  boom" in lines
+    assert "    candidate #2  error  boom" in lines
 
 
 def _with_usage(run: Run, tokens: int, steps: int, cost: float) -> Run:

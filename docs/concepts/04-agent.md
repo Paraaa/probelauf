@@ -51,7 +51,7 @@ Rules for `send`:
 - **Respect `max_steps`.** Stop calling tools once the budget is used. Giving the model one last turn without tools, so it can still answer with what it found, is a good pattern.
 - **Report every tool call**, including failed ones. `tools_forbidden` and `max_steps` are judged from this list.
 - **Pass tool errors back to the model**, the way you would in production, so it can react.
-- **Raise on infrastructure failure.** If the model server is down, raise. Probelauf records the attempt as `harness_error`, which never counts as an agent failure.
+- **Raise on infrastructure failure.** If the model server is down, raise. Probelauf records the attempt as an `error` (`AgentError`), which never counts as an agent failure.
 
 ## Agent configs
 

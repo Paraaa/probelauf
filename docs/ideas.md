@@ -95,7 +95,7 @@ Much of what a software change breaks (a renamed tool, a changed schema, an expe
 
 For the runs that do cost money:
 
-- **Budget limits** per run (cost or tokens). Hitting the limit aborts as `harness_error`, never as an agent failure.
+- **Budget limits** per run (cost or tokens). Hitting the limit aborts as an `error`, never as an agent failure.
 - **A local model** for quick iterations during development; the real model only for the run that is meant to be approved.
 - **No caching of agent replies.** It would be cheap, but nothing would be tested any more.
 

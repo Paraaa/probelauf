@@ -30,7 +30,7 @@
     },
     "FailedAttempt": {
       "additionalProperties": false,
-      "description": "One repeat that didn't pass.\n\nAttributes:\n    run (str): ``baseline`` or ``candidate``.\n    repeat (int): 1-based repeat number.\n    status (str): ``fail``, ``env_error`` or ``harness_error``.\n    failed_checks (list[str]): Names of the checks that failed.\n    error (str | None): The error message, for errors.\n    error_type (str | None): The error's type, e.g. ``AgentError``, if it was recorded.",
+      "description": "One repeat that didn't pass.\n\nAttributes:\n    run (str): ``baseline`` or ``candidate``.\n    repeat (int): 1-based repeat number.\n    status (str): ``fail`` or ``error``.\n    failed_checks (list[str]): Names of the checks that failed.\n    error (str | None): The error message, for errors.\n    error_type (str | None): The error's type, e.g. ``AgentError``, if it was recorded.",
       "properties": {
         "run": {
           "title": "Run",
@@ -87,7 +87,7 @@
     },
     "MetricsReport": {
       "additionalProperties": false,
-      "description": "Summary numbers of one run, see :class:`~probelauf.comparing.compare.Metrics`.\n\nAttributes:\n    success_rate (float | None): Passed results / valid results.\n    pass_k (float | None): Scenarios that passed every repeat / scenarios.\n    errors (int): ``env_error`` and ``harness_error`` results.\n    results (int): All results.\n    mean_steps (float | None): Tool calls per attempt.\n    mean_duration_s (float | None): Wall time per attempt in seconds.\n    mean_tokens (float | None): Input plus output tokens per attempt.\n    cost (float | None): Total cost.",
+      "description": "Summary numbers of one run, see :class:`~probelauf.comparing.compare.Metrics`.\n\nAttributes:\n    success_rate (float | None): Passed results / valid results.\n    pass_k (float | None): Scenarios that passed every repeat / scenarios.\n    errors (int): ``error`` results.\n    results (int): All results.\n    mean_steps (float | None): Tool calls per attempt.\n    mean_duration_s (float | None): Wall time per attempt in seconds.\n    mean_tokens (float | None): Input plus output tokens per attempt.\n    cost (float | None): Total cost.",
       "properties": {
         "success_rate": {
           "anyOf": [
@@ -179,7 +179,7 @@
     },
     "OutcomeReport": {
       "additionalProperties": false,
-      "description": "One scenario's results in one run.\n\nAttributes:\n    passed (int): ``pass`` results.\n    failed (int): ``fail`` results.\n    errors (int): ``env_error`` and ``harness_error`` results.",
+      "description": "One scenario's results in one run.\n\nAttributes:\n    passed (int): ``pass`` results.\n    failed (int): ``fail`` results.\n    errors (int): ``error`` results.",
       "properties": {
         "passed": {
           "title": "Passed",

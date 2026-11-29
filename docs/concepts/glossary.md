@@ -20,7 +20,7 @@ The terms used throughout these pages, in alphabetical order. Each links to the 
 | **draft** | A scenario proposed by `probelauf draft` from a trace, waiting in `.probelauf/drafts/` for a person to approve or reject it. [Drafting](12-drafting.md#review) |
 | **draft run** | A run without `--benchmark`, over the current scenarios. For writing and debugging scenarios; it can't be compared. [Benchmarks](07-benchmarks.md#draft-runs) |
 | **environment** | The system the agent works on (MCP servers and the data behind them), wrapped in an adapter that can reset, seed and snapshot it. [Environment](03-environment.md) |
-| **`env_error` / `harness_error`** | An attempt where the environment, the agent adapter or grading raised. Never counted as an agent failure. [Run](06-run.md#result-statuses) |
+| **`error`** | An attempt where the environment, the agent adapter or grading raised; the error class says which. Never counted as an agent failure. [Run](06-run.md#result-statuses) |
 | **extractor** | The one LLM in grading. It reads the facts out of the agent's free-text reply without seeing the expected values; code compares them. [Checks](05-checks.md#answer-facts) |
 | **fixtures** | The records in the system before the agent starts, table by table. [Scenario](02-scenario.md) |
 | **gate** | `probelauf gate`: the comparison report plus an exit code, `0` pass, `1` review, `2` block, `3` invalid. [Comparing runs](08-comparing-runs.md#the-gate) |

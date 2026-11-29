@@ -1,6 +1,6 @@
 """Compare two runs of the same benchmark and turn the result into a gate decision.
 
-Per scenario, ignoring ``env_error`` and ``harness_error`` results:
+Per scenario, ignoring ``error`` results:
 
 ============  ===========  ============
 class         baseline     candidate
@@ -17,7 +17,7 @@ missing       no valid results on one side
 from dataclasses import dataclass, field
 from typing import Literal
 
-from probelauf.comparing.constants import ERROR_SHARE_LIMIT, ERROR_STATUSES, GATE_NAMES
+from probelauf.comparing.constants import ERROR_SHARE_LIMIT, GATE_NAMES
 from probelauf.project.constants import DRAFT
 from probelauf.project.store import Result, Run
 
@@ -32,7 +32,7 @@ class Outcome:
     Attributes:
         passed (int): ``pass`` results.
         failed (int): ``fail`` results.
-        errors (int): ``env_error`` and ``harness_error`` results.
+        errors (int): ``error`` results.
     """
 
     passed: int = 0
@@ -71,7 +71,7 @@ class Metrics:
             valid results.
         pass_k (float | None): Scenarios that passed every repeat / scenarios. A repeat
             with an error doesn't count as passed. ``None`` without scenarios.
-        errors (int): ``env_error`` and ``harness_error`` results.
+        errors (int): ``error`` results.
         results (int): All results.
         mean_steps (float | None): Tool calls per attempt, over attempts where the agent
             replied.
@@ -270,7 +270,7 @@ def metrics(results: list[Result]) -> Metrics:
         Metrics: See :class:`Metrics`.
     """
     passed = sum(r.status == "pass" for r in results)
-    errors = sum(r.status in ERROR_STATUSES for r in results)
+    errors = sum(r.status == "error" for r in results)
     valid = len(results) - errors
     by_scenario: dict[str, list[Result]] = {}
     for r in results:
@@ -283,7 +283,7 @@ def metrics(results: list[Result]) -> Metrics:
         errors=errors,
         results=len(results),
         mean_steps=_mean([r.steps for r in results if r.steps is not None]),
-        mean_duration_s=_mean([r.duration_s for r in results if r.status not in ERROR_STATUSES]),
+        mean_duration_s=_mean([r.duration_s for r in results if r.status != "error"]),
         mean_tokens=_mean([r.usage.tokens for r in results if r.usage]),
         cost=sum(costs) if costs else None,
     )

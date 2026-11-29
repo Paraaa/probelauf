@@ -2,13 +2,13 @@
 
 Per scenario and repeat::
 
-    env.reset(scenario)          exception → env_error
-    before = env.snapshot()      exception → env_error
-    turn = agent.send(...)       exception → harness_error
-    after = env.snapshot()       exception → env_error
-    checks = grade(...)          exception → harness_error
+    env.reset(scenario)          exception → ResetError
+    before = env.snapshot()      exception → SnapshotError
+    turn = agent.send(...)       exception → AgentError
+    after = env.snapshot()       exception → SnapshotError
+    checks = grade(...)          exception → GradingError
 
-Errors are recorded and the run continues with the next repeat.
+Each becomes a result with status ``error``, and the run continues with the next repeat.
 """
 
 import fnmatch
@@ -238,9 +238,9 @@ def run_attempt(
 
     Every exception becomes an error result: it is wrapped in the
     :class:`~probelauf.running.exceptions.AttemptError` of its stage (:class:`ResetError`,
-    :class:`SnapshotError`, :class:`AgentError`, :class:`GradingError`), whose class name,
-    message and status the result records. So this never raises for a broken environment or
-    agent. Nothing is written to disk.
+    :class:`SnapshotError`, :class:`AgentError`, :class:`GradingError`), whose class name
+    and message the result records, with status ``error``. So this never raises for a broken
+    environment or agent. Nothing is written to disk.
 
     Args:
         env (Environment): Set up.
@@ -270,7 +270,7 @@ def run_attempt(
         checks: list[Check] | None = None, error: AttemptError | None = None
     ) -> tuple[Result, Transcript]:
         status: Status = (
-            error.status if error else "pass" if all(c.passed for c in checks or []) else "fail"
+            "error" if error else "pass" if all(c.passed for c in checks or []) else "fail"
         )
         result = Result(
             scenario_id=scenario.id,
@@ -334,7 +334,7 @@ def _with_cost(usage: Usage | None, pricing: dict[str, Price]) -> Usage | None:
 def _progress_line(result: Result, width: int) -> str:
     line = (
         f"{result.scenario_id:<{width}} #{result.repeat}  "
-        f"{result.status:<13} {result.duration_s:.1f}s"
+        f"{result.status:<5} {result.duration_s:.1f}s"
     )
     if result.error:
         line += f"  {result.error_label}"

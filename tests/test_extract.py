@@ -267,7 +267,7 @@ def test_compare_facts_detail_lists_every_mismatch() -> None:
 # --- runner integration ----------------------------------------------------------------
 
 
-def test_extractor_failure_is_a_harness_error(tmp_path: Path) -> None:
+def test_extractor_failure_is_an_error(tmp_path: Path) -> None:
     (tmp_path / ".probelauf").mkdir()
     (tmp_path / ".probelauf" / "probelauf.toml").write_text(
         '[adapters]\nenvironment = "fakes:make_environment"\nagent = "fakes:make_agent"\n'
@@ -292,7 +292,7 @@ def test_extractor_failure_is_a_harness_error(tmp_path: Path) -> None:
 
     run_ = load_run(project, run_id)
     (result,) = run_.results
-    assert result.status == "harness_error"
+    assert result.status == "error"
     assert result.error is not None
     assert result.error_type == "GradingError"
     assert result.error.startswith("ExtractionError: extractor request failed")

@@ -27,7 +27,7 @@ class MetricsReport(Model):
     Attributes:
         success_rate (float | None): Passed results / valid results.
         pass_k (float | None): Scenarios that passed every repeat / scenarios.
-        errors (int): ``env_error`` and ``harness_error`` results.
+        errors (int): ``error`` results.
         results (int): All results.
         mean_steps (float | None): Tool calls per attempt.
         mean_duration_s (float | None): Wall time per attempt in seconds.
@@ -73,7 +73,7 @@ class OutcomeReport(Model):
     Attributes:
         passed (int): ``pass`` results.
         failed (int): ``fail`` results.
-        errors (int): ``env_error`` and ``harness_error`` results.
+        errors (int): ``error`` results.
     """
 
     passed: int
@@ -87,7 +87,7 @@ class FailedAttempt(Model):
     Attributes:
         run (str): ``baseline`` or ``candidate``.
         repeat (int): 1-based repeat number.
-        status (str): ``fail``, ``env_error`` or ``harness_error``.
+        status (str): ``fail`` or ``error``.
         failed_checks (list[str]): Names of the checks that failed.
         error (str | None): The error message, for errors.
         error_type (str | None): The error's type, e.g. ``AgentError``, if it was recorded.

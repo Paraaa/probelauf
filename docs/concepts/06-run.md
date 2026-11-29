@@ -25,11 +25,11 @@ agent = make_agent(config)
 env.setup()
 for each scenario:
     for repeat in 1..k:
-        env.reset(scenario)                                 # exception → ResetError, env_error
-        before = env.snapshot()                             # exception → SnapshotError, env_error
-        turn = agent.send(message, env.mcp_servers(), max_steps, history)  # → AgentError, harness_error
-        after = env.snapshot()                              # exception → SnapshotError, env_error
-        checks = grade(scenario, turn, before, after)       # exception → GradingError, harness_error
+        env.reset(scenario)                                 # exception → ResetError
+        before = env.snapshot()                             # exception → SnapshotError
+        turn = agent.send(message, env.mcp_servers(), max_steps, history)  # → AgentError
+        after = env.snapshot()                              # exception → SnapshotError
+        checks = grade(scenario, turn, before, after)       # exception → GradingError
         store result and transcript
 env.teardown()                                              # always
 ```
@@ -44,10 +44,9 @@ Every attempt gets one status:
 |---|---|
 | `pass` | every check passed |
 | `fail` | at least one check failed: the agent got it wrong |
-| `env_error` | the environment failed: reset or snapshot raised |
-| `harness_error` | the agent adapter or grading raised, e.g. the model server or the extractor was unreachable |
+| `error` | the environment, the agent adapter or grading raised, e.g. the model server or the extractor was unreachable |
 
-**Errors never count as agent failures.** They're recorded and the run continues with the next attempt. The result keeps the error's type next to its message: `ResetError` or `SnapshotError` for `env_error`, `AgentError` or `GradingError` for `harness_error`, and the message names the exception behind it (`AgentError: JSONDecodeError: …`). `probelauf show` and `compare` count errors by type. An agent that crashes is an `AgentError`, not a `fail`: the adapter can't reliably tell a bug in the agent from a failing model server. When comparing runs, errors are left out of the classification. Too many of them make the comparison invalid.
+**Errors never count as agent failures.** They're recorded and the run continues with the next attempt. The result keeps the error's type next to its message, and the type says what raised: `ResetError` or `SnapshotError` for the environment, `AgentError` for the agent adapter, `GradingError` for grading. The message names the exception behind it (`AgentError: JSONDecodeError: …`). `probelauf show` and `compare` count errors by type. An agent that crashes is an `AgentError`, not a `fail`: the adapter can't reliably tell a bug in the agent from a failing model server. When comparing runs, errors are left out of the classification. Too many of them make the comparison invalid.
 
 If `env.setup()` itself fails, the run stops with a `SetupError`, and teardown still runs.
 
@@ -57,12 +56,12 @@ One line per attempt:
 
 ```
 run 20260312-100000-baseline-6f95: 3 scenario(s) × 2, config baseline
-cancel-order-001                #1  pass          8.1s
-cancel-order-001                #2  pass          7.4s
-unshipped-orders-last-week-001  #1  fail          12.3s  failed: answer_facts
-unshipped-orders-last-week-001  #2  pass          11.8s
-unknown-customer-001            #1  pass          5.2s
-unknown-customer-001            #2  harness_error 0.4s   AgentError: APIConnectionError: Connection error.
+cancel-order-001                #1  pass  8.1s
+cancel-order-001                #2  pass  7.4s
+unshipped-orders-last-week-001  #1  fail  12.3s  failed: answer_facts
+unshipped-orders-last-week-001  #2  pass  11.8s
+unknown-customer-001            #1  pass  5.2s
+unknown-customer-001            #2  error 0.4s  AgentError: APIConnectionError: Connection error.
 
 20260312-100000-baseline-6f95: success rate 80%, pass^k 33%, 1 error(s)
 ```

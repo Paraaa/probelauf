@@ -5,7 +5,7 @@ description: Connects a system under test to Probelauf, the regression-testing h
 
 # Integrate a system with Probelauf
 
-Goal: `probelauf run -c baseline` works against the user's real system, with no `env_error` or `harness_error`. Whether the agent passes is not your goal: failures are findings.
+Goal: `probelauf run -c baseline` works against the user's real system, with no `error` results. Whether the agent passes is not your goal: failures are findings.
 
 ## Rules
 
@@ -43,7 +43,7 @@ Copy this checklist and tick it off:
    uv run probelauf show RUN --failed   # RUN: the id printed at the end of the run
    ```
 
-   `env_error` and `harness_error` are adapter or setup bugs: fix them. `fail` is the agent's behaviour: read the transcript, and change the scenario only if it's wrong about the system. Then run with the default k.
+   `error` results are adapter or setup bugs, the error type says where (`ResetError`, `SnapshotError`, `AgentError`, `GradingError`): fix them. `fail` is the agent's behaviour: read the transcript, and change the scenario only if it's wrong about the system. Then run with the default k.
 8. **Hand over.** Summarize what you built, which hooks you added, every remaining `TODO`, and each scenario's result. Suggest the next steps without running them: review the scenarios, `probelauf release v1`, record a baseline run, and compare changes with `probelauf gate baseline@v1 candidate@v1`.
 
 ## When something doesn't fit

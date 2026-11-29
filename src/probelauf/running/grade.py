@@ -45,7 +45,7 @@ def grade(
 
     Raises:
         ExtractionError: The scenario has ``answer_facts`` but there's no extractor, or
-            extraction failed. The runner records this as ``harness_error``.
+            extraction failed. The runner records this as an ``error``.
     """
     expected = scenario.expected
     checks: list[Check] = []

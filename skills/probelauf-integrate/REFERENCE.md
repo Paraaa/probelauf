@@ -45,7 +45,7 @@ class Agent:
 - **Fresh context every call.** Nothing carries over between attempts.
 - **History first.** `history` alternates user and assistant messages, oldest first. An assistant message may carry `tool_calls` (`name`, `args`, `result`, `error`), made before its text: pass them as calls the agent made and results it got, in the agent's own format.
 - **Step budget.** At most `max_steps` tool calls; then let the model answer without tools.
-- **Return everything.** `AgentTurn(reply=..., tool_calls=[ToolCall(name=..., args=..., result=..., error=...)], usage=...)`, every call in order, failed ones with `error`. An exception becomes a `harness_error`, never a `fail`.
+- **Return everything.** `AgentTurn(reply=..., tool_calls=[ToolCall(name=..., args=..., result=..., error=...)], usage=...)`, every call in order, failed ones with `error`. An exception becomes an `error` (`AgentError`), never a `fail`.
 - **Usage, optional.** `Usage(input_tokens=..., output_tokens=..., model_calls=..., model="...")` summed over the turn; `compare` then shows tokens per attempt.
 
 `make_agent(config)` gets the parsed YAML of `.probelauf/configs/<name>.yaml`.

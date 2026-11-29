@@ -92,7 +92,7 @@ def test_format_attempt_shows_checks_and_transcript(project: Project) -> None:
 
 def test_error_types_counts_errors_most_frequent_first() -> None:
     def result(repeat: int, error: str | None, error_type: str | None) -> Result:
-        status = "pass" if error is None else "harness_error"
+        status = "pass" if error is None else "error"
         return Result(
             scenario_id=SCENARIO_ID,
             scenario_version=1,
