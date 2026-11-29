@@ -16,7 +16,7 @@ Global options go before the command: `probelauf --debug run -c baseline`.
 
 | Command | Does |
 |---|---|
-| `init [PATH]` | Creates `.probelauf/` in `PATH` (default: the current directory) with `probelauf.toml`, a `baseline` config, an example scenario and adapter templates to fill in. Refuses to overwrite an existing project. |
+| `init [PATH] [--example NAME]` | Creates `.probelauf/` in `PATH` (default: the current directory) with `probelauf.toml`, a `baseline` config, an example scenario and adapter templates to fill in. With `--example invoicing` it copies a bundled example system instead, next to an empty `.probelauf/`, to follow the [tutorial](../tutorial/index.md) with; that needs `pip install 'probelauf[examples]'`. Refuses to overwrite existing files. |
 | `validate [--env]` | Checks scenarios, configs, adapter factories, the policy config and benchmarks, and warns about drafts that don't load. With `--env` it also starts the environment and re-runs the tool calls in each scenario's history against its fixtures (needs a [`DraftingEnvironment`](12-drafting.md)). Exit `1` on any error. |
 | `release NAME` | Freezes the current scenarios as benchmark `NAME`, recording the environment version. |
 | `run -c CONFIG [-b BENCHMARK] [-k N] [--only GLOB]` | Runs the scenarios and prints one line per attempt, then a summary. Without `-b` it's a draft run. |

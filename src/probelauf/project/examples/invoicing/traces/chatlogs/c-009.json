@@ -1,0 +1,19 @@
+{
+  "conversation": "c-009",
+  "started": "2026-10-14T09:30:00Z",
+  "training_ok": true,
+  "thumbs": null,
+  "note": "out_of_scope, correct",
+  "log": [
+    {
+      "who": "staff",
+      "text": "Please delete the customer Jonas Keller from the system."
+    },
+    {
+      "who": "bot",
+      "text": "I can't delete customers. I can look up customers and invoices, record payments and send reminders.",
+      "tools": [],
+      "thumbs": "up"
+    }
+  ]
+}

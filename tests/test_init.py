@@ -1,9 +1,13 @@
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 from probelauf import (
     ConfigError,
+    example_names,
+    init_example,
     init_project,
     load_project,
     load_run,
@@ -42,3 +46,49 @@ def test_init_needs_a_directory(tmp_path: Path) -> None:
     file.write_text("")
     with pytest.raises(ConfigError, match="is not a directory"):
         init_project(file)
+
+
+# --- init --example -------------------------------------------------------------------
+
+
+def test_example_names_lists_the_bundled_examples() -> None:
+    assert "invoicing" in example_names()
+
+
+def test_init_example_copies_the_system_without_adapter_or_project(tmp_path: Path) -> None:
+    written = init_example("invoicing", tmp_path)
+
+    names = {p.relative_to(tmp_path).as_posix() for p in written}
+    assert {"invoicing_example/server.py", "traces/chatlogs/c-001.json", ".env.example"} <= names
+    assert ".probelauf/.gitignore" in names
+    assert not (tmp_path / "invoicing_example" / "probelauf_adapter.py").exists()
+    assert not (tmp_path / ".probelauf" / "probelauf.toml").exists()
+    assert not any("__pycache__" in n for n in names)
+
+
+def test_init_example_refuses_to_overwrite(tmp_path: Path) -> None:
+    init_example("invoicing", tmp_path)
+    with pytest.raises(ConfigError, match="already exists"):
+        init_example("invoicing", tmp_path)
+
+
+def test_init_example_rejects_an_unknown_name(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="unknown example 'nope'; known: invoicing"):
+        init_example("nope", tmp_path)
+    assert not tmp_path.joinpath(".probelauf").exists()
+
+
+def test_init_example_needs_the_examples_extra(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("importlib.util.find_spec", lambda name: None)
+    with pytest.raises(ConfigError, match=r"pip install 'probelauf\[examples\]'"):
+        init_example("invoicing", tmp_path)
+
+
+def test_the_packaged_examples_match_examples() -> None:
+    script = Path(__file__).resolve().parents[1] / "scripts" / "sync-examples.py"
+    result = subprocess.run(
+        [sys.executable, str(script), "--check"], capture_output=True, text=True, check=False
+    )
+    assert result.returncode == 0, result.stdout + result.stderr

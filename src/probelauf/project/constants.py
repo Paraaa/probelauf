@@ -28,3 +28,9 @@ TEMPLATE_FILES = {
     "scenarios/example-read-only-001.yaml": "example-read-only-001.yaml",
 }
 """Path inside ``.probelauf/`` to its template in ``probelauf/project/templates/``."""
+
+EXAMPLE_RENAMES = {"env.example": ".env.example"}
+"""File names in the packaged examples that are written under another name."""
+
+EXAMPLE_REQUIREMENTS = ("mcp",)
+"""Modules the examples import beyond the core, installed by the ``examples`` extra."""

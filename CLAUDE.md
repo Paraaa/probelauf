@@ -32,7 +32,7 @@ examples/<name>/        one system under test per folder, each its own uv worksp
   .probelauf/           probelauf.toml, scenarios/, configs/, benchmarks/ (committed), runs/ (gitignored)
 docs/                   VitePress site (config in docs/.vitepress/, own package.json)
 skills/<name>/          Claude Code skills for Probelauf users, versioned with the CLI they call
-scripts/                release helpers (check-dist.sh)
+scripts/                release helpers (check-dist.sh), sync-examples.py for the example copies in the package
 .github/workflows/      CI and release
 ```
 
@@ -56,6 +56,7 @@ uv run probelauf drafts | approve ID | reject ID --reason '...'
 
 # distribution: build, then twine check and a clean install that runs init, validate, run
 uv build --package probelauf -o dist && scripts/check-dist.sh dist
+uv run python scripts/sync-examples.py   # after changing an example's system code or traces
 
 # documentation site (inside docs/, needs Node)
 npm install && npm run dev      # local preview

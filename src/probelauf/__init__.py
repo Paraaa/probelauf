@@ -125,7 +125,7 @@ from probelauf.project.config import (
 )
 from probelauf.project.constants import DRAFT
 from probelauf.project.exceptions import ConfigError, StoreError
-from probelauf.project.init import init_project
+from probelauf.project.init import example_names, init_example, init_project
 from probelauf.project.settings import (
     DrafterEndpoint,
     ExtractorEndpoint,
@@ -293,6 +293,7 @@ __all__ = [
     "draft_scenario",
     "draft_traces",
     "dump_scenario",
+    "example_names",
     "find_env_file",
     "format_attempt",
     "format_attempts_json",
@@ -303,6 +304,7 @@ __all__ = [
     "format_run_line",
     "format_run_list",
     "grade",
+    "init_example",
     "init_project",
     "latest_run",
     "list_benchmarks",

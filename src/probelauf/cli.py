@@ -38,7 +38,7 @@ from probelauf.llm import JsonCompleter
 from probelauf.project.config import Project, load_project
 from probelauf.project.constants import PROJECT_DIR
 from probelauf.project.exceptions import StoreError
-from probelauf.project.init import init_project
+from probelauf.project.init import init_example, init_project
 from probelauf.project.settings import DrafterEndpoint, find_env_file
 from probelauf.project.store import (
     Result,
@@ -115,8 +115,20 @@ def init_command(
     path: Annotated[
         Path, typer.Argument(help="Root of the system under test. Default: current directory.")
     ] = Path(),
+    example: Annotated[
+        str | None,
+        typer.Option(
+            "--example",
+            help="Copy a bundled example system to learn on, e.g. invoicing (see the tutorial).",
+        ),
+    ] = None,
 ) -> None:
     """Create .probelauf/ with a config, an example scenario and adapter templates."""
+    if example is not None:
+        written = init_example(example, path)
+        typer.echo(f"copied example {example}: {len(written)} file(s) into {path.resolve()}")
+        typer.echo("next: follow the tutorial, starting with .probelauf/probelauf.toml")
+        return
     project = init_project(path)
     typer.echo(f"created {project.root}")
     for line in (

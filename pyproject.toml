@@ -27,6 +27,10 @@ dependencies = [
     "typer>=0.12",
 ]
 
+[project.optional-dependencies]
+# What the example systems copied by `probelauf init --example` need beyond the core.
+examples = ["mcp>=2.3"]
+
 [project.scripts]
 probelauf = "probelauf.cli:app"
 
@@ -51,7 +55,8 @@ members = ["examples/*"]
 
 [tool.ruff]
 line-length = 100
-extend-exclude = ["*.md"]
+# The example copies are generated from examples/ by scripts/sync-examples.py.
+extend-exclude = ["*.md", "src/probelauf/project/examples"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "ANN", "D", "RUF", "SIM", "C4", "PERF", "PT"]
@@ -79,6 +84,7 @@ python-version = "3.13"
 
 [tool.ty.src]
 include = ["src", "examples", "tests"]
+exclude = ["src/probelauf/project/examples"]
 
 [tool.ty.rules]
 # Opt-in rules closest to pyright's strict mode: an `Any` must not leak into a typed value.

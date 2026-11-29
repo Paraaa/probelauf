@@ -14,7 +14,7 @@ your-system/
     └── runs/                     run results                      (gitignored)
 ```
 
-`probelauf init [PATH]` creates the folder with a `probelauf.toml`, a `baseline` config, an example scenario, adapter templates in `probelauf_adapters.py` and a `.gitignore` for `runs/`. It refuses to overwrite an existing `.probelauf/`.
+`probelauf init [PATH]` creates the folder with a `probelauf.toml`, a `baseline` config, an example scenario, adapter templates in `probelauf_adapters.py` and a `.gitignore` for `runs/`. It refuses to overwrite an existing `.probelauf/`. `probelauf init --example invoicing` instead copies the invoicing example system to learn on, see the [tutorial](../tutorial/index.md).
 
 Add this to your `.gitignore` as well:
 
@@ -59,7 +59,7 @@ output = 10.0                 # per million output tokens
 
 `benchmarks/` and `runs/` are always inside `.probelauf/`. Unknown keys are rejected.
 
-**Factories** are imported by name. Your adapter module can be part of an installed package, or a plain file inside `.probelauf/`: that folder is put on `sys.path` while the module is imported, so `.probelauf/my_adapters.py` can be referenced as `my_adapters:make_environment`. Probelauf checks that the factories return objects implementing the protocols, and reports clearly if they don't.
+**Factories** are imported by name. Your adapter module can be part of an installed package, a plain file inside `.probelauf/`, or a module in the project folder: both `.probelauf/` and the folder that contains it are put on `sys.path` while the module is imported. So `.probelauf/my_adapters.py` can be referenced as `my_adapters:make_environment`, and `my_shop/probelauf_adapter.py` next to `.probelauf/` as `my_shop.probelauf_adapter:make_environment`, without installing `my_shop`. Probelauf checks that the factories return objects implementing the protocols, and reports clearly if they don't.
 
 ## Agent configs
 
