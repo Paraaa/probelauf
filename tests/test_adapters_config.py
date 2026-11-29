@@ -104,6 +104,15 @@ def test_import_factory_uses_project_root(tmp_path: Path) -> None:
     assert import_factory("local_adapter_xyz:make", tmp_path)() == "local"
 
 
+def test_import_factory_finds_a_package_in_the_project_folder(tmp_path: Path) -> None:
+    package = tmp_path / "local_system_xyz"
+    package.mkdir()
+    (package / "__init__.py").write_text("")
+    (package / "adapter.py").write_text("def make():\n    return 'package'\n")
+    (tmp_path / ".probelauf").mkdir()
+    assert import_factory("local_system_xyz.adapter:make", tmp_path / ".probelauf")() == "package"
+
+
 # --- load_project ------------------------------------------------------------------------
 
 

@@ -124,7 +124,8 @@ class Project:
 
     Attributes:
         root (Path): The ``.probelauf/`` directory. Relative paths in ``probelauf.toml``
-            resolve from here, and it's put on ``sys.path`` for factory imports.
+            resolve from here. It and its parent, the project folder, are put on
+            ``sys.path`` for factory imports.
         environment_factory (str): ``module:function`` that returns an
             :class:`~probelauf.core.adapters.Environment`.
         agent_factory (str): ``module:function`` that takes a config dict and returns an
@@ -279,9 +280,10 @@ def import_factory(spec: str, root: Path | None = None) -> Callable[..., Any]:
 
     Args:
         spec (str): The ``module:function`` reference.
-        root (Path | None): Put on ``sys.path`` while importing, so an adapter module next
-            to ``probelauf.toml`` can be referenced without installing it. ``sys.path`` is
-            restored afterwards.
+        root (Path | None): The ``.probelauf/`` directory. It and its parent are put on
+            ``sys.path`` while importing, so an adapter module next to ``probelauf.toml``, or
+            a package in the project folder, can be referenced without installing it.
+            ``sys.path`` is restored afterwards.
 
     Returns:
         Callable[..., Any]: The factory.
@@ -293,16 +295,17 @@ def import_factory(spec: str, root: Path | None = None) -> Callable[..., Any]:
     module_name, sep, attr = spec.partition(":")
     if not sep or not module_name or not attr:
         raise ConfigError(f"invalid factory {spec!r}, expected 'module:function'")
-    added = root is not None and str(root) not in sys.path
-    if added:
-        sys.path.insert(0, str(root))
+    added = [
+        str(d) for d in ((root, root.parent) if root is not None else ()) if str(d) not in sys.path
+    ]
+    sys.path[:0] = added
     try:
         module = importlib.import_module(module_name)
     except ModuleNotFoundError as e:
         raise ConfigError(f"cannot import module {module_name!r} for factory {spec!r}: {e}") from e
     finally:
-        if added:
-            sys.path.remove(str(root))
+        for d in added:
+            sys.path.remove(d)
     try:
         factory = getattr(module, attr)
     except AttributeError as e:
