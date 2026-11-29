@@ -10,7 +10,7 @@ import yaml
 from pydantic import AwareDatetime, Field, ValidationError, field_validator, model_validator
 
 from probelauf._model import Model
-from probelauf.core.constants import SCENARIO_ID_MAX_LENGTH, SCENARIO_ID_PATTERN
+from probelauf.core.constants import SCENARIO_ID_MAX_LENGTH, SCENARIO_ID_PATTERN, YAML_LINE_BREAKS
 from probelauf.core.exceptions import ScenarioError
 from probelauf.core.toolcall import ToolArgs, ToolCall
 from probelauf.core.values import values_equal
@@ -381,8 +381,15 @@ def _represent_list(dumper: yaml.SafeDumper, data: list[Any]) -> yaml.SequenceNo
     return dumper.represent_sequence("tag:yaml.org,2002:seq", data, flow_style=bool(short))
 
 
+def _represent_str(dumper: yaml.SafeDumper, data: str) -> yaml.ScalarNode:
+    if any(c in data for c in YAML_LINE_BREAKS):
+        return dumper.represent_scalar("tag:yaml.org,2002:str", data, style='"')
+    return dumper.represent_str(data)
+
+
 _Dumper.add_representer(dict, _represent_dict)
 _Dumper.add_representer(list, _represent_list)
+_Dumper.add_representer(str, _represent_str)
 
 
 def dump_scenario(scenario: Scenario) -> str:
