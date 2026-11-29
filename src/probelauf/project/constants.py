@@ -17,8 +17,8 @@ DEFAULT_MAX_STEPS = 10
 DRAFT = "draft"
 """Benchmark name of a run over the current scenarios instead of a release."""
 
-NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
-"""Allowed names of agent configs, benchmarks and runs."""
+NAME_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+"""Allowed names of agent configs, benchmarks and runs; use it with ``fullmatch``."""
 
 TEMPLATE_FILES = {
     "probelauf.toml": "probelauf.toml",

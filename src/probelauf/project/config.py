@@ -328,7 +328,7 @@ def load_agent_config(project: Project, name: str) -> AgentConfig:
     Raises:
         ConfigError: The name is invalid, the file is missing or isn't a YAML mapping.
     """
-    if not NAME_PATTERN.match(name):
+    if not NAME_PATTERN.fullmatch(name):
         raise ConfigError(f"invalid config name {name!r}")
     candidates = [project.configs_dir / f"{name}.yaml", project.configs_dir / f"{name}.yml"]
     file = next((c for c in candidates if c.is_file()), None)

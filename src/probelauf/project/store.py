@@ -605,7 +605,7 @@ def _write_atomic(path: Path, text: str) -> None:
 
 
 def _check_name(name: str, what: str) -> None:
-    if not NAME_PATTERN.match(name):
+    if not NAME_PATTERN.fullmatch(name):
         raise StoreError(f"invalid {what} {name!r}")
 
 
