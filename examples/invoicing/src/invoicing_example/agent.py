@@ -27,11 +27,13 @@ from openai.types.chat import (
 from pydantic import HttpUrl, SecretStr, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from invoicing_example.paths import example_dir
+
 MAX_STEPS_REACHED = "[max_steps reached]"
 """Reply when the step budget is used up and the model gave no text."""
 
-DEFAULT_CONFIG = Path(__file__).resolve().parents[2] / ".probelauf" / "configs" / "baseline.yaml"
-"""``examples/invoicing/.probelauf/configs/baseline.yaml``, used by the CLI without ``--config``."""
+DEFAULT_CONFIG = example_dir() / ".probelauf" / "configs" / "baseline.yaml"
+"""``.probelauf/configs/baseline.yaml`` of the example, used by the CLI without ``--config``."""
 
 
 class AgentConfigError(ValueError):

@@ -5,10 +5,18 @@ Every tool call opens its own database connection, so a reset done by another pr
 """
 
 import argparse
+import hashlib
 import json
+import shutil
+import socket
 import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
 from collections.abc import Generator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -18,6 +26,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import ToolAnnotations
 
 from invoicing_example import db
+from invoicing_example.paths import PACKAGE_DIR
 
 READ_ONLY = ToolAnnotations(read_only_hint=True)
 """Annotations for lookup tools."""
@@ -201,6 +210,135 @@ DEMO_FIXTURES: dict[str, list[dict[str, Any]]] = {
 }  # fmt: skip
 """Demo data for ``--demo``, with distractors: a similar customer name, out-of-window
 invoices and every status."""
+
+
+class ServerStartError(RuntimeError):
+    """The server process exited or didn't accept connections in time."""
+
+
+@dataclass(frozen=True)
+class RunningServer:
+    """A server started by :func:`start_in_background`.
+
+    Attributes:
+        url (str): The streamable HTTP endpoint.
+        db_path (Path): The server's SQLite file.
+        process (subprocess.Popen[bytes]): The server process.
+        work_dir (Path): Temporary folder with the database and ``server.log``.
+    """
+
+    url: str
+    db_path: Path
+    process: subprocess.Popen[bytes]
+    work_dir: Path
+
+    def stop(self) -> None:
+        """Stop the server and delete its temporary folder. Safe to call twice."""
+        if self.process.poll() is None:
+            self.process.terminate()
+            try:
+                self.process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                self.process.kill()
+                self.process.wait()
+        shutil.rmtree(self.work_dir, ignore_errors=True)
+
+
+def start_in_background(startup_timeout: float = 15.0) -> RunningServer:
+    """Start a server on a new, empty database and a free port, and wait until it listens.
+
+    Args:
+        startup_timeout (float): Seconds to wait for the server to accept connections.
+
+    Returns:
+        RunningServer: The server; call :meth:`RunningServer.stop` when done.
+
+    Raises:
+        ServerStartError: The server exited, or didn't listen within ``startup_timeout``.
+            The message ends with the tail of its log.
+    """
+    work_dir = Path(tempfile.mkdtemp(prefix="invoicing-"))
+    db_path = work_dir / "invoicing.db"
+    conn = db.connect(db_path)
+    try:
+        db.create_schema(conn)
+    finally:
+        conn.close()
+    port = _free_port()
+    with (work_dir / "server.log").open("wb") as log:
+        process = subprocess.Popen(
+            [sys.executable, "-m", "invoicing_example.server", "--db", str(db_path),
+             "--port", str(port)],
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            cwd=PACKAGE_DIR.parent,
+        )  # fmt: skip
+    server = RunningServer(f"http://127.0.0.1:{port}/mcp", db_path, process, work_dir)
+    try:
+        _wait_until_listening(server, port, startup_timeout)
+    except ServerStartError:
+        server.stop()
+        raise
+    return server
+
+
+def code_version() -> str:
+    """Return the version of the code that runs: the package's source files.
+
+    Returns:
+        str: The last git commit that touched the package, plus ``-dirty`` if it has
+        uncommitted changes. Outside a git checkout, ``src-`` and a hash of the source files.
+    """
+    try:
+        sha = _git("log", "-1", "--format=%H", "--", ".")
+        dirty = _git("status", "--porcelain", "--", ".")
+    except (OSError, subprocess.CalledProcessError):
+        sha = dirty = ""
+    if sha:
+        return f"{sha}-dirty" if dirty else sha
+    digest = hashlib.sha256()
+    for path in sorted(PACKAGE_DIR.glob("*.py")):
+        digest.update(path.name.encode() + b"\0" + path.read_bytes())
+    return f"src-{digest.hexdigest()[:12]}"
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+def _wait_until_listening(server: RunningServer, port: int, timeout: float) -> None:
+    """Poll the port until the server accepts connections."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if server.process.poll() is not None:
+            raise ServerStartError(
+                f"invoicing-server exited with code {server.process.returncode}:\n"
+                + _log_tail(server)
+            )
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=0.2):
+                return
+        except OSError:
+            time.sleep(0.05)
+    raise ServerStartError(
+        f"invoicing-server not reachable on port {port} after {timeout}s:\n{_log_tail(server)}"
+    )
+
+
+def _log_tail(server: RunningServer, lines: int = 20) -> str:
+    try:
+        text = (server.work_dir / "server.log").read_text(errors="replace")
+    except OSError:
+        return ""
+    return "\n".join(text.splitlines()[-lines:])
+
+
+def _git(*args: str) -> str:
+    return subprocess.run(
+        ["git", *args], cwd=PACKAGE_DIR, capture_output=True, text=True, check=True
+    ).stdout.strip()
 
 
 def main(argv: list[str] | None = None) -> None:

@@ -10,8 +10,8 @@ from openai import AsyncOpenAI
 
 from invoicing_example.agent import AgentConfig
 from invoicing_example.db import SeedError
+from invoicing_example.paths import example_dir
 from invoicing_example.probelauf_adapter import (
-    EXAMPLE_DIR,
     InvoicingAgent,
     InvoicingEnvironment,
     InvoicingEnvironmentError,
@@ -30,6 +30,7 @@ from probelauf import (
     load_scenario,
 )
 
+EXAMPLE_DIR = example_dir()
 SCENARIO_FILE = EXAMPLE_DIR / ".probelauf" / "scenarios" / "payment-check-distractor-001.yaml"
 
 

@@ -26,10 +26,11 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, cast
 
+from invoicing_example.paths import example_dir
 from probelauf import Trace, TraceError, parse_trace
 
-CHATLOG_DIR = Path(__file__).resolve().parents[2] / "traces" / "chatlogs"
-"""``examples/invoicing/traces/chatlogs/``, the example's recorded conversations."""
+CHATLOG_DIR = example_dir() / "traces" / "chatlogs"
+"""``traces/chatlogs/`` of the example, its recorded conversations."""
 
 _THUMBS = {"up": "positive", "down": "negative"}
 _ROLES = {"staff": "user", "bot": "assistant"}

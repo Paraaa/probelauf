@@ -5,11 +5,7 @@ A real server subprocess, a seeded database and an OpenAI stub.
 
 import asyncio
 import json
-import socket
 import sqlite3
-import subprocess
-import sys
-import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -21,6 +17,7 @@ from mcp_types import CallToolResult, TextContent, Tool
 from openai.types.chat import ChatCompletion
 
 from invoicing_example import db
+from invoicing_example.server import start_in_background
 
 FIXTURES: dict[str, list[dict[str, Any]]] = {
     "customers": [
@@ -103,48 +100,14 @@ class RunningServer:
         return asyncio.run(go())
 
 
-def _free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
-
-
-def _wait_until_listening(proc: subprocess.Popen[bytes], port: int, timeout: float = 15.0) -> None:
-    """Poll the port until the server accepts connections; fail if the process exits."""
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        if proc.poll() is not None:
-            raise RuntimeError(f"invoicing-server exited with code {proc.returncode}")
-        try:
-            with socket.create_connection(("127.0.0.1", port), timeout=0.2):
-                return
-        except OSError:
-            time.sleep(0.05)
-    raise TimeoutError(f"invoicing-server not reachable on port {port}")
-
-
 @pytest.fixture(scope="module")
-def running_server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[RunningServer]:
+def running_server() -> Iterator[RunningServer]:
     """Start one server per test module. Tests reset its database in place."""
-    db_path = tmp_path_factory.mktemp("invoicing") / "invoicing.db"
-    port = _free_port()
-    proc = subprocess.Popen(
-        [
-            sys.executable,
-            "-m",
-            "invoicing_example.server",
-            "--db",
-            str(db_path),
-            "--port",
-            str(port),
-        ]
-    )
+    started = start_in_background()
     try:
-        _wait_until_listening(proc, port)
-        yield RunningServer(url=f"http://127.0.0.1:{port}/mcp", db_path=db_path)
+        yield RunningServer(url=started.url, db_path=started.db_path)
     finally:
-        proc.terminate()
-        proc.wait(timeout=10)
+        started.stop()
 
 
 @pytest.fixture

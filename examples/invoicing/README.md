@@ -111,7 +111,8 @@ traces      = "invoicing_example.traces:make_trace_source"
 policy_config = "baseline"
 ```
 
-- **`InvoicingEnvironment`** starts one `invoicing-server` on a temporary database and a free port for the whole run. Between scenarios it resets the database in place: `clear`, then `seed(scenario.fixtures)`, then `set_clock(scenario.clock)`. Its snapshot holds `customers`, `invoices` and `outbox`, sorted by id, with `outbox.id` left out and the JSON `outbox.payload` flattened into the row, so a reminder shows up as `{kind: reminder, invoice_id, customer_id, created_at}` and `end_state` can match on `invoice_id`. Its version is the last git commit that touched the code that runs (`src/` and `pyproject.toml`), with `-dirty` if that code has uncommitted changes. Scenario, config and benchmark changes are separate axes, and tests and docs don't change behaviour, so none of them change the environment version.
+- **`InvoicingEnvironment`** starts one server for the whole run with `start_in_background()` from [`server.py`](src/invoicing_example/server.py), on a temporary database and a free port. Between scenarios it resets the database in place: `clear`, then `seed(scenario.fixtures)`, then `set_clock(scenario.clock)`. Its snapshot holds `customers`, `invoices` and `outbox`, sorted by id, with `outbox.id` left out and the JSON `outbox.payload` flattened into the row, so a reminder shows up as `{kind: reminder, invoice_id, customer_id, created_at}` and `end_state` can match on `invoice_id`. Its version comes from `code_version()`: the last git commit that touched the `invoicing_example` package, with `-dirty` if it has uncommitted changes, or a hash of its source files outside a git checkout (as in a copy from `probelauf init --example`). Scenario, config and benchmark changes are separate axes, and tests and docs don't change behaviour, so none of them change the environment version.
+- The adapter is what [tutorial](../../docs/tutorial/index.md) part 1 builds; its `# region` markers name the parts the tutorial imports.
 - **`InvoicingAgent`** wraps `run_agent` and converts each `Step` into a Probelauf `ToolCall`. `make_agent(config)` takes the YAML from `.probelauf/configs/` as a dict.
 - **`ChatLogSource`** ([`traces.py`](src/invoicing_example/traces.py)) reads the chat logs in `traces/chatlogs/` and converts them to Probelauf traces, leaving out logs without consent (`training_ok: false`). A real system would read from its logging backend here.
 
@@ -218,4 +219,4 @@ uv run pytest -m e2e -s        # needs the model from .env; prints the reply and
 uv run pytest examples/invoicing/tests
 ```
 
-The server tests start `invoicing-server` on a free port and call every tool through a real MCP client.
+The server tests start the server with `start_in_background()` and call every tool through a real MCP client.

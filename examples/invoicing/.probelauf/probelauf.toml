@@ -1,5 +1,5 @@
 # Probelauf project for the invoicing example. Paths are relative to this .probelauf/ folder.
-# Probelauf finds it from anywhere inside examples/invoicing/.
+# Probelauf finds it from anywhere inside the folder that contains .probelauf/.
 
 [adapters]
 environment = "invoicing_example.probelauf_adapter:make_environment"
