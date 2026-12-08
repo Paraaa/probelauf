@@ -18,6 +18,7 @@ class Environment:
 
 | Need | Typical implementation |
 |---|---|
+| Start | If the system has no helper to start it in the background: a subprocess on a free port, with its own database and side-effect settings in its environment; wait until the port accepts connections, and put the end of its log into the error if it doesn't. |
 | Empty and seed | Truncate the tables, insert `scenario.fixtures` (table name to rows) in foreign-key order. Reject unknown tables or columns with a clear error. |
 | Frozen clock | Set every source of "now" from `scenario.clock` (an aware datetime): an env var, a clock table, or a setting the server reads per request. |
 | Captured side effects | Emails, payments and external calls go to an `outbox` table instead of out; `snapshot` includes it, so `end_state` and `state_unchanged` see them. |
