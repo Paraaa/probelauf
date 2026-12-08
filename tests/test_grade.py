@@ -204,6 +204,10 @@ def test_end_state_hints_unknown_columns_and_tables() -> None:
     typo = _predicate(table="invoices", where={"invoice_id": "INV-1"}, equals={"status": "open"})
     assert "(unknown column(s): invoice_id)" in _detail(check_end_state(typo, BEFORE, "x"))
 
+    empty = _predicate(table="outbox", where={"invoice_id": "INV-1"}, equals={})
+    detail = _detail(check_end_state(empty, {**BEFORE, "outbox": []}, "x"))
+    assert detail.endswith("found 0 (the table is empty)") and "unknown" not in detail
+
     missing_column = _predicate(table="invoices", where={"id": "INV-1"}, equals={"total": 5})
     assert "total: expected 5, got <missing>" in _detail(
         check_end_state(missing_column, BEFORE, "x")

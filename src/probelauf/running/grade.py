@@ -117,8 +117,13 @@ def check_end_state(predicate: StatePredicate, after: Snapshot, name: str) -> Ch
     assert predicate.equals is not None
     if len(rows) != 1:
         found = f": {'; '.join(_fmt(r) for r in rows)}" if rows else ""
-        unknown = sorted(set(predicate.where) - _columns(after[predicate.table]))
-        hint = f" (unknown column(s): {', '.join(unknown)})" if unknown else ""
+        table = after[predicate.table]
+        unknown = sorted(set(predicate.where) - _columns(table))
+        hint = ""
+        if not table:  # no rows, so no columns to compare with
+            hint = " (the table is empty)"
+        elif unknown:
+            hint = f" (unknown column(s): {', '.join(unknown)})"
         return Check(
             name=name,
             passed=False,
