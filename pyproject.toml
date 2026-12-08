@@ -40,12 +40,14 @@ dev = [
     "invoicing-example",
     "pytest>=8.0",
     "ruff>=0.6",
+    "ticketing-example",
     "ty>=0.0.110",
     "types-pyyaml>=6.0.12.20261113",
 ]
 
 [tool.uv.sources]
 invoicing-example = { workspace = true }
+ticketing-example = { workspace = true }
 
 [build-system]
 requires = ["uv_build>=0.9.9,<0.10.0"]
@@ -101,6 +103,6 @@ error-on-warning = true
 respect-type-ignore-comments = false
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "examples/invoicing/tests"]
+testpaths = ["tests", "examples/invoicing/tests", "examples/ticketing/tests"]
 addopts = "-m 'not e2e'"
 markers = ["e2e: needs a real model (run with `pytest -m e2e`)"]
