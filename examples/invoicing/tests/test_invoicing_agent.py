@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from conftest import RunningServer, StubOpenAI, completion
+from invoicing_helpers import RunningServer, StubOpenAI, completion
 from openai import AsyncOpenAI
 from openai.types.chat import ChatCompletion
 

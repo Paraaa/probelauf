@@ -4,7 +4,7 @@ from collections.abc import Iterator
 from typing import Any, cast
 
 import pytest
-from conftest import StubOpenAI, completion
+from invoicing_helpers import StubOpenAI, completion
 from mcp import Client
 from openai import AsyncOpenAI
 
