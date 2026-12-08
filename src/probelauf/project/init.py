@@ -19,9 +19,10 @@ def init_project(path: str | Path = ".") -> Project:
     """Create ``.probelauf/`` in a directory, ready to run.
 
     Writes ``probelauf.toml``, ``probelauf_adapters.py`` with an in-memory environment and a
-    fixed-reply agent to replace, ``configs/baseline.yaml``, one example scenario, and a
-    ``.gitignore`` for ``runs/``. ``probelauf validate`` and ``probelauf run -c baseline``
-    work right away.
+    fixed-reply agent to replace, ``configs/baseline.yaml``, one example scenario, one example
+    trace in ``traces/``, and a ``.gitignore`` for ``runs/``. ``probelauf validate`` and
+    ``probelauf run -c baseline`` work right away, ``probelauf draft`` once a drafter model
+    is configured.
 
     Args:
         path (str | Path): The root of the system under test. Created if it doesn't exist.

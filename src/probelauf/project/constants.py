@@ -26,6 +26,7 @@ TEMPLATE_FILES = {
     ".gitignore": "gitignore",
     "configs/baseline.yaml": "baseline.yaml",
     "scenarios/example-read-only-001.yaml": "example-read-only-001.yaml",
+    "traces/example-001.json": "example-trace.json",
 }
 """Path inside ``.probelauf/`` to its template in ``probelauf/project/templates/``."""
 

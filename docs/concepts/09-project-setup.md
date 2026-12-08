@@ -14,7 +14,7 @@ your-system/
     └── runs/                     run results                      (gitignored)
 ```
 
-`probelauf init [PATH]` creates the folder with a `probelauf.toml`, a `baseline` config, an example scenario, adapter templates in `probelauf_adapters.py` and a `.gitignore` for `runs/`. It refuses to overwrite an existing `.probelauf/`. `probelauf init --example invoicing` instead copies the invoicing example system to learn on, see the [tutorial](../tutorial/index.md).
+`probelauf init [PATH]` creates the folder with a `probelauf.toml`, a `baseline` config, an example scenario, an example trace in `traces/`, adapter templates in `probelauf_adapters.py` and a `.gitignore` for `runs/`. It refuses to overwrite an existing `.probelauf/`. `probelauf init --example invoicing` instead copies the invoicing example system to learn on, see the [tutorial](../tutorial/index.md).
 
 Add this to your `.gitignore` as well:
 
@@ -42,6 +42,10 @@ max_steps_default = 10     # step budget for scenarios without max_steps (defaul
 scenarios_dir = "scenarios"   # default
 configs_dir = "configs"       # default
 
+[draft]                       # optional, for `probelauf draft`
+traces_dir = "traces"         # traces in Probelauf's JSON format
+policy_config = "baseline"
+
 [pricing."gpt-5.1"]           # optional, per model the agent reports in its usage
 input = 1.25                  # per million input tokens
 output = 10.0                 # per million output tokens
@@ -51,7 +55,8 @@ output = 10.0                 # per million output tokens
 |---|---|
 | `adapters.environment` | `module:function` that returns your environment adapter. Called with no arguments. |
 | `adapters.agent` | `module:function` that takes the agent config as a dict and returns your agent adapter. |
-| `adapters.traces` | Optional. `module:function` that returns a `TraceSource`, which reads your production traces. Only needed for drafting scenarios, see [Drafting from traces](12-drafting.md). |
+| `adapters.traces` | Optional. `module:function` that returns a `TraceSource`, which reads your production traces in your own format. Only needed for drafting scenarios, and only if you don't use `draft.traces_dir`, see [Drafting from traces](12-drafting.md). |
+| `draft.*` | Optional. Settings for drafting: `traces_dir` (traces in the built-in format, relative to `.probelauf/`), `policy_config` and more, see [Drafting from traces](12-drafting.md#settings). |
 | `run.k` | Default repeats per scenario, overridden by `-k`. |
 | `run.max_steps_default` | Tool call budget for scenarios that don't set `expected.max_steps`. |
 | `run.scenarios_dir`, `run.configs_dir` | Relative to `.probelauf/`. |

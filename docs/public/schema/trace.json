@@ -1,0 +1,166 @@
+{
+  "$defs": {
+    "Feedback": {
+      "additionalProperties": false,
+      "description": "User feedback, e.g. a thumbs up or down.\n\nAttributes:\n    rating (Rating): ``positive`` or ``negative``.\n    comment (str | None): Free text the user gave with it.",
+      "properties": {
+        "rating": {
+          "enum": [
+            "positive",
+            "negative"
+          ],
+          "title": "Rating",
+          "type": "string"
+        },
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comment"
+        }
+      },
+      "required": [
+        "rating"
+      ],
+      "title": "Feedback",
+      "type": "object"
+    },
+    "ToolCall": {
+      "additionalProperties": false,
+      "description": "One tool call and what it returned.\n\nAttributes:\n    name (str): Tool name.\n    args (ToolArgs): Arguments as sent.\n    result (Any): JSON-serializable tool result, ``None`` on error.\n    error (str | None): Error message if the call failed.",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "args": {
+          "additionalProperties": true,
+          "default": {},
+          "title": "Args",
+          "type": "object"
+        },
+        "result": {
+          "default": null,
+          "title": "Result"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "ToolCall",
+      "type": "object"
+    },
+    "TraceTurn": {
+      "additionalProperties": false,
+      "description": "One message of a trace.\n\nAttributes:\n    role (Literal[\"user\", \"assistant\"]): Who wrote it.\n    content (str): The message text.\n    tool_calls (list[ToolCall]): Tool calls the agent made before this reply, in order.\n        Assistant turns only.\n    feedback (Feedback | None): Feedback on this reply. Assistant turns only.",
+      "properties": {
+        "role": {
+          "enum": [
+            "user",
+            "assistant"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "content": {
+          "title": "Content",
+          "type": "string"
+        },
+        "tool_calls": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ToolCall"
+          },
+          "title": "Tool Calls",
+          "type": "array"
+        },
+        "feedback": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Feedback"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "role",
+        "content"
+      ],
+      "title": "TraceTurn",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A recorded conversation.\n\nAttributes:\n    id (str): Stable id from the production system.\n    timestamp (datetime): When the conversation started. Timezone-aware; it becomes the\n        frozen clock of scenarios drafted from it.\n    consent (bool): Whether the user agreed that the trace may be used for testing. A\n        safety net: sources should leave such traces out, and Probelauf skips any that\n        still arrive.\n    turns (list[TraceTurn]): The messages, oldest first. Starts with a user turn and has\n        at least one assistant turn.\n    feedback (Feedback | None): Feedback on the conversation as a whole.\n    metadata (dict[str, Any]): Anything else the source wants to keep, e.g. a channel.",
+  "properties": {
+    "id": {
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "timestamp": {
+      "format": "date-time",
+      "title": "Timestamp",
+      "type": "string"
+    },
+    "consent": {
+      "title": "Consent",
+      "type": "boolean"
+    },
+    "turns": {
+      "items": {
+        "$ref": "#/$defs/TraceTurn"
+      },
+      "minItems": 1,
+      "title": "Turns",
+      "type": "array"
+    },
+    "feedback": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Feedback"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "metadata": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Metadata",
+      "type": "object"
+    }
+  },
+  "required": [
+    "id",
+    "timestamp",
+    "consent",
+    "turns"
+  ],
+  "title": "Trace",
+  "type": "object"
+}

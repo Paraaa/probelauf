@@ -4,11 +4,12 @@
 # module:function, imported from this folder or any installed package
 environment = "probelauf_adapters:make_environment"
 agent = "probelauf_adapters:make_agent"
-# traces = "probelauf_adapters:make_trace_source"   # for `probelauf draft`
+# traces = "my_module:make_trace_source"   # only for traces in your own format, see [draft]
 
 [run]
 k = 3                    # repeats per scenario
 max_steps_default = 10   # tool calls allowed when a scenario doesn't set max_steps
 
-# [draft]
-# policy_config = "baseline"   # the reference config whose behaviour drafts expect
+[draft]                    # for `probelauf draft`, which needs PROBELAUF_DRAFTER_* in .env
+traces_dir = "traces"      # one JSON file per trace in Probelauf's format, see /schema/trace.json
+policy_config = "baseline" # the reference config whose behaviour drafts expect

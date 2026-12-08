@@ -34,7 +34,7 @@ Everything lives in `src/probelauf/`, grouped into one subpackage per stage of t
 | `comparing/exceptions.py` | `CompareError` |
 | `comparing/constants.py` | The error share limit, the compare report version, report limits |
 | **`drafting/`** | **Drafting scenarios from traces**, see [Drafting from traces](concepts/12-drafting.md#in-the-code) |
-| `drafting/trace.py` | Traces and the `TraceSource` protocol |
+| `drafting/trace.py` | Traces, the `TraceSource` protocol and `JsonTraceSource` for the built-in format |
 | `drafting/cut.py` | Choosing the turn under test |
 | `drafting/scaffold.py` | The mechanical part of a draft, built without the LLM |
 | `drafting/draft.py` | Building the drafter prompt and the retry loop |

@@ -98,6 +98,7 @@ from probelauf.drafting.review import (
 from probelauf.drafting.scaffold import Scaffold, build_scaffold
 from probelauf.drafting.trace import (
     Feedback,
+    JsonTraceSource,
     Rating,
     Trace,
     TraceLoad,
@@ -105,6 +106,7 @@ from probelauf.drafting.trace import (
     TraceTurn,
     load_traces,
     parse_trace,
+    read_trace_file,
 )
 from probelauf.drafting.truth import (
     GroundTruth,
@@ -225,6 +227,7 @@ __all__ = [
     "GroundTruthError",
     "HistoryMessage",
     "JsonCompleter",
+    "JsonTraceSource",
     "LlmError",
     "Manifest",
     "McpServer",
@@ -324,6 +327,7 @@ __all__ = [
     "parse_trace",
     "processed_trace_ids",
     "read_scenarios",
+    "read_trace_file",
     "reject",
     "release",
     "render_trace",

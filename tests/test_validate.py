@@ -75,3 +75,18 @@ def test_a_scenario_that_inaction_passes_is_a_warning(project: Project) -> None:
         "a.yaml: an agent that does nothing passes; add answer_facts (e.g. declined: true), "
         "or an end_state the agent has to bring about"
     ]
+
+
+def test_trace_files_in_traces_dir_are_checked(project: Project) -> None:
+    toml = project.root / "probelauf.toml"
+    toml.write_text(TOML + '[draft]\ntraces_dir = "traces"\n')
+    report = validate_project(load_project(project.root))
+    assert report.errors == [
+        ".probelauf/probelauf.toml: [draft] traces_dir "
+        f"{project.root / 'traces'} is not a directory"
+    ]
+
+    (project.root / "traces").mkdir()
+    (project.root / "traces" / "t-1.json").write_text('{"id": "t-1"}')
+    report = validate_project(load_project(project.root))
+    assert len(report.errors) == 1 and "t-1.json" in report.errors[0]

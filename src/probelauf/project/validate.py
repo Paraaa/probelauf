@@ -6,7 +6,9 @@ from pathlib import Path
 from probelauf.core.adapters import DraftingEnvironment
 from probelauf.core.constants import INACTION_WARNING
 from probelauf.core.scenario import Scenario, read_scenarios
+from probelauf.drafting.exceptions import TraceError
 from probelauf.drafting.review import list_drafts
+from probelauf.drafting.trace import JsonTraceSource, read_trace_file
 from probelauf.drafting.truth import check_history_calls
 from probelauf.project.config import Project, import_factory, load_agent_config
 from probelauf.project.constants import PROJECT_DIR
@@ -43,7 +45,8 @@ def validate_project(project: Project, *, env: bool = False) -> ProjectValidatio
     """Check everything in a project that can be checked without a model.
 
     Errors: invalid or duplicate scenarios, invalid agent configs, adapter factories that
-    can't be imported, and a ``[draft] policy_config`` that isn't a config. Warnings: drafts
+    can't be imported, a ``[draft] policy_config`` that isn't a config, and a
+    ``[draft] traces_dir`` that is missing or holds invalid traces. Warnings: drafts
     that don't load, and benchmarks that no longer match their scenarios.
 
     Args:
@@ -89,6 +92,8 @@ def validate_project(project: Project, *, env: bool = False) -> ProjectValidatio
             f"{PROJECT_DIR}/probelauf.toml: [draft] policy_config "
             f"{project.draft.policy_config!r} is not a config in {project.configs_dir}"
         )
+    if project.draft.traces_dir is not None:
+        errors += _check_trace_files(JsonTraceSource(project.draft.traces_dir))
     warnings += [f"{path.name}: {INACTION_WARNING}" for path, s in loaded if s.passes_inaction]
     warnings += [
         f"draft {draft.path} doesn't load; fix or reject it"
@@ -135,4 +140,19 @@ def _check_histories(
             except Exception as e:
                 problems = [f"history can't be checked: {type(e).__name__}: {e}"]
             errors += [f"{path}: {line}" for line in problems]
+    return errors
+
+
+def _check_trace_files(source: JsonTraceSource) -> list[str]:
+    """Read every trace file and return one error per file that isn't a valid trace."""
+    try:
+        files = source.files()
+    except TraceError as e:
+        return [f"{PROJECT_DIR}/probelauf.toml: [draft] {e}"]
+    errors: list[str] = []
+    for path in files:
+        try:
+            read_trace_file(path)
+        except TraceError as e:
+            errors.append(str(e))
     return errors

@@ -25,7 +25,7 @@ from pydantic import Field, ValidationError
 
 from probelauf._model import Model
 from probelauf.core.adapters import AgentUnderTest, Environment, Usage
-from probelauf.drafting.trace import TraceSource
+from probelauf.drafting.trace import JsonTraceSource, TraceSource
 from probelauf.project.constants import (
     DEFAULT_MAX_STEPS,
     NAME_PATTERN,
@@ -50,6 +50,7 @@ class _Run(Model):
 
 class _Draft(Model):
     policy_config: str | None = None
+    traces_dir: str | None = None
     drafts_dir: str = "drafts"
     max_retries: int = Field(default=2, ge=0)
     validation_k: int = Field(default=1, ge=1)
@@ -92,12 +93,16 @@ class DraftSettings:
     Attributes:
         policy_config (str | None): Agent config whose content defines the expected
             behaviour for drafted scenarios. Never the config under test.
+        traces_dir (Path | None): Absolute path of a directory with traces in Probelauf's
+            JSON format, read by :class:`~probelauf.drafting.trace.JsonTraceSource`. Never
+            set together with ``[adapters] traces``.
         drafts_dir (Path): Absolute path of the drafts directory.
         max_retries (int): Drafter retries per trace after an invalid draft.
         validation_k (int): Runs of each draft against the policy config.
     """
 
     policy_config: str | None
+    traces_dir: Path | None
     drafts_dir: Path
     max_retries: int
     validation_k: int
@@ -131,7 +136,8 @@ class Project:
         agent_factory (str): ``module:function`` that takes a config dict and returns an
             :class:`~probelauf.core.adapters.AgentUnderTest`.
         trace_source_factory (str | None): ``module:function`` that returns a
-            :class:`~probelauf.drafting.trace.TraceSource`. Only needed for drafting.
+            :class:`~probelauf.drafting.trace.TraceSource`. Only needed for drafting, and
+            only for formats other than Probelauf's own, see :attr:`DraftSettings.traces_dir`.
         k (int): Runs per scenario.
         max_steps_default (int): Step budget for scenarios that don't set ``max_steps``.
         scenarios_dir (Path): Absolute path of the scenarios directory.
@@ -179,19 +185,23 @@ class Project:
         return env
 
     def make_trace_source(self) -> TraceSource:
-        """Call the trace source factory.
+        """Return the trace source: the built-in one for ``traces_dir``, or the factory's.
 
         Returns:
-            TraceSource: The new :class:`~probelauf.drafting.trace.TraceSource`.
+            TraceSource: A :class:`~probelauf.drafting.trace.JsonTraceSource` if
+            ``[draft] traces_dir`` is set, else what the ``[adapters] traces`` factory returns.
 
         Raises:
-            ConfigError: ``[adapters] traces`` isn't set, or the factory can't be imported or
-                returns a non-implementation.
+            ConfigError: Neither is set, or the factory can't be imported or returns a
+                non-implementation.
         """
+        if self.draft.traces_dir is not None:
+            return JsonTraceSource(self.draft.traces_dir)
         if self.trace_source_factory is None:
             raise ConfigError(
-                'no trace source: set `traces = "module:function"` under [adapters] '
-                "in probelauf.toml"
+                'no trace source: set `traces_dir = "<folder>"` under [draft] for traces in '
+                'Probelauf\'s JSON format, or `traces = "module:function"` under [adapters] '
+                "for your own TraceSource, in probelauf.toml"
             )
         source = import_factory(self.trace_source_factory, self.root)()
         if not isinstance(source, TraceSource):
@@ -242,7 +252,10 @@ def load_project(path: str | Path = ".") -> Project:
         raise ConfigError(f"{file}: {e}") from e
     except ValidationError as e:
         raise ConfigError(f"{file}: {e}") from e
+    if parsed.adapters.traces is not None and parsed.draft.traces_dir is not None:
+        raise ConfigError(f"{file}: set either [adapters] traces or [draft] traces_dir, not both")
     root = file.parent
+    traces_dir = parsed.draft.traces_dir
     return Project(
         root=root,
         environment_factory=parsed.adapters.environment,
@@ -254,6 +267,7 @@ def load_project(path: str | Path = ".") -> Project:
         configs_dir=root / parsed.run.configs_dir,
         draft=DraftSettings(
             policy_config=parsed.draft.policy_config,
+            traces_dir=root / traces_dir if traces_dir is not None else None,
             drafts_dir=root / parsed.draft.drafts_dir,
             max_retries=parsed.draft.max_retries,
             validation_k=parsed.draft.validation_k,

@@ -89,10 +89,10 @@ Test the rules the rest of Probelauf relies on with Hypothesis, next to the exis
 
 A project whose export writes Probelauf's trace JSON needs no Python to draft.
 
-- [ ] `[draft] traces_dir`: read every `*.json` in it as a `Trace`; setting both `traces_dir` and `adapters.traces` is a `ConfigError`
-- [ ] Publish the format as `docs/public/schema/trace.json`, checked against the model by a test
-- [ ] `probelauf init` sets up `traces_dir` with one example trace
-- [ ] The invoicing example keeps its own `TraceSource`, as the example for other formats
+- [x] `[draft] traces_dir`: read every `*.json` in it as a `Trace`; setting both `traces_dir` and `adapters.traces` is a `ConfigError`
+- [x] Publish the format as `docs/public/schema/trace.json`, checked against the model by a test
+- [x] `probelauf init` sets up `traces_dir` with one example trace
+- [x] The invoicing example keeps its own `TraceSource`, as the example for other formats
 
 **Done when:** a project created with `init` drafts from a JSON file without any trace code.
 

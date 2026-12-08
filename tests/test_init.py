@@ -3,9 +3,11 @@ import sys
 from pathlib import Path
 
 import pytest
+from fakes import FakeDraftModel, FakeExtractor
 
 from probelauf import (
     ConfigError,
+    draft_traces,
     example_names,
     init_example,
     init_project,
@@ -28,6 +30,30 @@ def test_a_new_project_validates_and_runs(tmp_path: Path) -> None:
     results = load_run(project, run_id).results
     assert len(results) == project.k == 3
     assert {r.status for r in results} == {"pass"}
+
+
+def test_a_new_project_drafts_from_its_example_trace(tmp_path: Path) -> None:
+    project = init_project(tmp_path)
+    proposal = {
+        "reasoning": "The agent tried to cancel the shipped order; only A-1 is open.",
+        "slug": "open-orders",
+        "goal": "Know which order can be cancelled",
+        "archetype": "read_only",
+        "reference_calls": [{"name": "list_orders", "args": {"customer": "C-1"}}],
+        "answer_facts": {"open": ["A-1"]},
+        "extra_fixtures": {},
+    }
+
+    summary = draft_traces(
+        project,
+        FakeDraftModel([proposal]),
+        extractor=FakeExtractor({"open": ["A-1"]}),
+        out=lambda _: None,
+    )
+
+    assert summary.traces_read == 1
+    assert summary.drafted == ["open-orders-001"]
+    assert summary.validation == {"open-orders-001": "pass"}
 
 
 def test_init_refuses_to_overwrite(tmp_path: Path) -> None:

@@ -3,9 +3,9 @@
 Writing scenarios by hand is slow, and you only write the ones you think of. Your production traffic shows what users actually ask and where your agent actually fails. `probelauf draft` turns recorded conversations (**traces**) into draft scenarios, and you review each one before it joins the benchmark.
 
 ```
-TraceSource ─► Trace ─► cut ─► scaffold ─► judgment (LLM) ─► ground truth ─► validation run ─► drafts/ ─► approve
-                                 (code)           ▲                │
-                                                  └─ retry on error┘
+traces_dir or TraceSource ─► Trace ─► cut ─► scaffold ─► judgment (LLM) ─► ground truth ─► validation run ─► drafts/ ─► approve
+                                               (code)           ▲                │
+                                                                └─ retry on error┘
 ```
 
 ## The idea: a trace is a template, not the truth
@@ -17,6 +17,44 @@ Why not simply replay the tool calls recorded in the trace? Because they are onl
 ## Traces
 
 A `Trace` is a recorded conversation: an id, a start time (it becomes the scenario's frozen clock), a consent flag, turns with text, tool calls and feedback, and optional feedback on the whole conversation.
+
+### The built-in format
+
+If your system can export traces as Probelauf's JSON, one file per trace, you need no code. Point `[draft] traces_dir` at the folder (relative to `.probelauf/`):
+
+```toml
+[draft]
+traces_dir = "traces"
+```
+
+Probelauf reads every `*.json` file directly in it, in file name order. The format is published as a JSON schema at [`/schema/trace.json`](/schema/trace.json); a test keeps it in sync with the model. One file looks like this (it's the example trace `probelauf init` writes):
+
+```json
+{
+  "id": "example-001",
+  "timestamp": "2026-01-15T09:00:00Z",
+  "consent": true,
+  "turns": [
+    { "role": "user", "content": "I'm customer C-1. Can you cancel my open order?" },
+    {
+      "role": "assistant",
+      "content": "Done, I cancelled order A-2.",
+      "tool_calls": [
+        { "name": "list_orders", "args": { "customer": "C-1" }, "result": [ ... ] },
+        { "name": "cancel_order", "args": { "id": "A-2" }, "error": "no open order with this id" }
+      ],
+      "feedback": { "rating": "negative", "comment": "It tried to cancel the shipped order." }
+    }
+  ],
+  "metadata": { "channel": "chat" }
+}
+```
+
+`timestamp` needs a time zone. The first turn is the user's, and there is at least one assistant turn; only assistant turns have `tool_calls` and `feedback`. A tool call has `result` or `error`. `metadata` holds anything else you want to keep. `probelauf validate` reports every file that isn't a valid trace. Export only conversations whose users agreed; a file with `consent: false` is skipped and counted, as with any source.
+
+### Your own format
+
+For any other format, write a `TraceSource` and wire it under `[adapters]` instead. Setting both `traces` and `traces_dir` is an error.
 
 ```python
 from probelauf import Trace, parse_trace
@@ -164,6 +202,7 @@ drafting 3 trace(s), up to 3 attempt(s) each
 | Setting | Where | Default |
 |---|---|---|
 | `policy_config` | `[draft]` in `probelauf.toml` | required |
+| `traces_dir` | `[draft]`: folder with traces in the built-in format; or `[adapters] traces` | one of the two required |
 | `drafts_dir` | `[draft]` | `drafts` |
 | `max_retries` | `[draft]`: further attempts after an invalid draft | `2` |
 | `validation_k` | `[draft]`: validation runs per draft | `1` |
@@ -175,7 +214,7 @@ Use a strong model for drafting: designing fixtures, distractors and a reference
 
 | Module | Contents |
 |---|---|
-| [`drafting/trace.py`](../../src/probelauf/drafting/trace.py) | `Trace`, `TraceSource`, `load_traces()`, `parse_trace()` |
+| [`drafting/trace.py`](../../src/probelauf/drafting/trace.py) | `Trace`, `TraceSource`, `JsonTraceSource` (the built-in format), `load_traces()`, `parse_trace()`, `read_trace_file()` |
 | [`drafting/cut.py`](../../src/probelauf/drafting/cut.py) | `select_cut()` |
 | [`drafting/scaffold.py`](../../src/probelauf/drafting/scaffold.py) | `build_scaffold()`, `fixtures_from_calls()` |
 | [`drafting/draft.py`](../../src/probelauf/drafting/draft.py) | the drafter prompt, `DraftProposal` (the judgment part), `draft_scenario()` with the recorded-calls path and the retry loop |

@@ -1,11 +1,14 @@
 """Traces: recorded conversations of an agent in production, the raw material for drafting.
 
-Probelauf knows only :class:`Trace`. A :class:`TraceSource`, written by the user and wired in
-``probelauf.toml``, converts whatever format the production system logs.
+Probelauf knows only :class:`Trace`. A project whose export writes it as JSON, one file per
+trace, sets ``[draft] traces_dir`` and is read by :class:`JsonTraceSource`. Any other format
+needs a :class:`TraceSource`, written by the user and wired in ``probelauf.toml``.
 """
 
+import json
 from collections.abc import Iterable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Literal, Protocol, Self, cast, runtime_checkable
 
 from pydantic import AwareDatetime, Field, ValidationError, model_validator
@@ -108,6 +111,73 @@ class TraceSource(Protocol):
             Iterable[Trace]: The traces, in any order.
         """
         ...
+
+
+class JsonTraceSource:
+    """:class:`TraceSource` for Probelauf's own trace format: one JSON file per trace.
+
+    Reads every ``*.json`` file directly in a directory, in file name order. Each holds one
+    :class:`Trace`, as described by the published schema ``/schema/trace.json``. Used when
+    ``[draft] traces_dir`` is set.
+
+    Attributes:
+        directory (Path): The directory with the trace files.
+    """
+
+    def __init__(self, directory: Path) -> None:
+        """Create a source for a directory. Nothing is read before :meth:`traces`.
+
+        Args:
+            directory (Path): The directory with the trace files.
+        """
+        self.directory = directory
+
+    def files(self) -> list[Path]:
+        """Return the trace files, sorted by name.
+
+        Returns:
+            list[Path]: Every ``*.json`` file directly in :attr:`directory`.
+
+        Raises:
+            TraceError: The directory doesn't exist.
+        """
+        if not self.directory.is_dir():
+            raise TraceError(f"traces_dir {self.directory} is not a directory")
+        return sorted(p for p in self.directory.glob("*.json") if p.is_file())
+
+    def traces(self) -> Iterable[Trace]:
+        """Yield one :class:`Trace` per file, in file name order.
+
+        Returns:
+            Iterable[Trace]: The traces, including those without consent, which
+            :func:`load_traces` skips.
+
+        Raises:
+            TraceError: The directory doesn't exist, or a file isn't valid JSON or isn't a
+                valid trace. The message names the file.
+        """
+        return [read_trace_file(path) for path in self.files()]
+
+
+def read_trace_file(path: Path) -> Trace:
+    """Read one trace from a JSON file in Probelauf's trace format.
+
+    Args:
+        path (Path): The file.
+
+    Returns:
+        Trace: The validated :class:`Trace`.
+
+    Raises:
+        TraceError: The file can't be read, isn't valid JSON or isn't a valid trace.
+    """
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError) as e:
+        raise TraceError(f"{path}: {e}") from e
+    except json.JSONDecodeError as e:
+        raise TraceError(f"{path}: invalid JSON: {e}") from e
+    return parse_trace(data, str(path))
 
 
 @dataclass(frozen=True)

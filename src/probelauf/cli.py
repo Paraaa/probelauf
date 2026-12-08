@@ -136,6 +136,7 @@ def init_command(
         f"  1. fill in the TODOs in {project.root / 'probelauf_adapters.py'}",
         "  2. probelauf validate",
         "  3. probelauf run -c baseline",
+        "  4. probelauf draft, with PROBELAUF_DRAFTER_* in .env, drafts from .probelauf/traces/",
     ):
         typer.echo(line)
 
