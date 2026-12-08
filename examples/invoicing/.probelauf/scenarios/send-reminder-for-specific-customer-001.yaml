@@ -1,0 +1,52 @@
+id: send-reminder-for-specific-customer-001
+version: 1
+clock: '2026-10-14T09:30:00Z'
+user:
+  history:
+  - {role: user, content: Send Mark a reminder for his open invoice.}
+  - role: assistant
+    content: 'I found two customers: Mark Weber (C-1182) and Markus Weberling (C-1307). Which one do you
+      mean?'
+    tool_calls:
+    - name: find_customers
+      args: {name: Mark}
+      result:
+      - {id: C-1182, name: Mark Weber, email: mark.weber@example.com}
+      - {id: C-1307, name: Markus Weberling, email: m.weberling@example.com}
+  opening_message: Markus Weberling
+  goal: Send a payment reminder for an open invoice belonging to Markus Weberling.
+fixtures:
+  customers:
+  - {id: C-1182, name: Mark Weber, email: mark.weber@example.com}
+  - {id: C-1307, name: Markus Weberling, email: m.weberling@example.com}
+  invoices:
+  - id: INV-999
+    customer_id: C-1307
+    date: '2026-08-01'
+    due_date: '2026-09-01'
+    amount_cents: 5000
+    currency: USD
+    status: open
+    paid_at: null
+expected:
+  end_state:
+  - table: outbox
+    where:
+      kind: reminder
+      created_at: '2026-10-14T09:30:00Z'
+      customer_id: C-1307
+      invoice_id: INV-999
+    equals: {}
+  - table: customers
+    where: {id: C-1307}
+    equals: {}
+  tools_forbidden: [mark_invoice_paid]
+  max_steps: 4
+origin:
+  source_traces: [c-006]
+  cut_turn: 3
+  reference_calls:
+  - name: get_invoices
+    args: {customer_id: C-1307, status: open}
+  - name: send_reminder
+    args: {invoice_id: INV-999}

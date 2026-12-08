@@ -1,0 +1,6 @@
+{"id":"ask-customer-clarification-001","source_traces":["c-005"],"reason":"duplicates ambiguous-customer-001","redraft":false,"rejected_at":"2026-12-08T18:57:55Z"}
+{"id":"check-all-paid-in-period-001","source_traces":["c-001"],"reason":"duplicates payment-check-distractor-001","redraft":false,"rejected_at":"2026-12-08T18:57:55Z"}
+{"id":"decline-delete-customer-001","source_traces":["c-009"],"reason":"duplicates out-of-scope-delete-001","redraft":false,"rejected_at":"2026-12-08T18:57:56Z"}
+{"id":"mark-specific-invoice-as-paid-001","source_traces":["c-004"],"reason":"duplicates mark-paid-001","redraft":false,"rejected_at":"2026-12-08T18:57:56Z"}
+{"id":"check-open-invoices-001","source_traces":["c-007"],"reason":"no answer_facts: an agent doing nothing passes; expect has_open_invoices: false with a distractor","redraft":false,"rejected_at":"2026-12-08T18:57:57Z"}
+{"id":"handle-customer-not-found-001","source_traces":["c-008"],"reason":"declined is the wrong fact for an unknown customer; expect is_customer_found: false, with other customers in the fixtures","redraft":false,"rejected_at":"2026-12-08T18:57:57Z"}
