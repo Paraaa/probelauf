@@ -150,6 +150,7 @@ def test_errors_go_back_to_the_model_until_the_draft_is_valid() -> None:
         ),
         ({"slug": "x"}, "doesn't match the schema"),
         (_with(answer_facts={"unpaid": {"id": "INV-1"}}), "doesn't match the schema"),
+        (_with(answer_facts=None), "an agent that does nothing passes"),
     ],
 )
 def test_invalid_proposals_are_rejected_with_a_reason(proposal: Any, message: str) -> None:

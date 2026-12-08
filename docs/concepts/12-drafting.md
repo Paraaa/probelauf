@@ -158,7 +158,7 @@ For each draft, Probelauf seeds the fixtures, freezes the clock and runs `origin
 - **Facts:** every expected string in `answer_facts` must appear in a call result, otherwise the agent couldn't know it. Booleans, and numbers that aren't a value in any result (totals, counts), are marked **confirm by hand** for the reviewer.
 - A call that's supposed to fail, such as looking up an unknown id, is marked `expect_error: true`.
 
-Any inconsistency (fixtures that don't seed, a failing call, a forbidden tool in the reference solution, a fact missing from the results) goes back to the drafter with the error, up to `max_retries` times.
+Any inconsistency (fixtures that don't seed, a failing call, a forbidden tool in the reference solution, a fact missing from the results, or an expected outcome that an agent doing nothing would meet) goes back to the drafter with the error, up to `max_retries` times. The last one is the rule that an agent doing nothing must fail (see [Checks](05-checks.md#which-checks-run)), applied while drafting: a draft without answer facts whose expected state is the start state would be refused at release anyway.
 
 ## Validation run
 

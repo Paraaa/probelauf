@@ -26,6 +26,7 @@ from pydantic import Field, ValidationError
 from probelauf._model import Model
 from probelauf._text import to_json
 from probelauf.core.adapters import DraftingEnvironment, EnvironmentDescription
+from probelauf.core.constants import INACTION_WARNING
 from probelauf.core.scenario import Expected, Fact, Fixtures, Scenario, StatePredicate
 from probelauf.drafting.constants import (
     DRAFTER_SYSTEM_PROMPT,
@@ -336,8 +337,11 @@ def _finish(
             "max_steps": len(proposal.reference_calls) + STEP_SLACK,
         }
     )
+    drafted = truth.scenario.model_copy(update={"expected": final})
+    if drafted.passes_inaction:
+        raise DraftError(INACTION_WARNING)
     return GroundTruth(
-        scenario=truth.scenario.model_copy(update={"expected": final}),
+        scenario=drafted,
         calls=truth.calls,
         diff=truth.diff,
         checked_facts=truth.checked_facts,
