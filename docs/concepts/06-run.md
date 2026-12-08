@@ -63,7 +63,7 @@ unshipped-orders-last-week-001  #2  pass  11.8s
 unknown-customer-001            #1  pass  5.2s
 unknown-customer-001            #2  error 0.4s  AgentError: APIConnectionError: Connection error.
 
-20260312-100000-baseline-6f95: success rate 80%, pass^k 33%, 1 error(s)
+20260312-100000-baseline-6f95: success rate 80%, pass^k 50%, 1 error(s)
 ```
 
 ## Ctrl-C

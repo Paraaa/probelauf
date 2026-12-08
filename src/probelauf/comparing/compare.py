@@ -99,8 +99,9 @@ class Metrics:
     Attributes:
         success_rate (float | None): Passed results / valid results. ``None`` without
             valid results.
-        pass_k (float | None): Scenarios that passed every repeat / scenarios. A repeat
-            with an error doesn't count as passed. ``None`` without scenarios.
+        pass_k (float | None): Scenarios that passed every repeat / scenarios. A scenario
+            with an ``error`` in any repeat is left out of both, like errors in the success
+            rate: whether it passes reliably is unknown. ``None`` without such scenarios.
         errors (int): ``error`` results.
         results (int): All results.
         mean_steps (float | None): Tool calls per attempt, over attempts where the agent
@@ -247,11 +248,12 @@ def metrics(results: list[Result]) -> Metrics:
     by_scenario: dict[str, list[Result]] = {}
     for r in results:
         by_scenario.setdefault(r.scenario_id, []).append(r)
-    all_passed = sum(all(r.status == "pass" for r in rs) for rs in by_scenario.values())
+    complete = [rs for rs in by_scenario.values() if all(r.status != "error" for r in rs)]
+    all_passed = sum(all(r.status == "pass" for r in rs) for rs in complete)
     costs = [r.usage.cost for r in results if r.usage and r.usage.cost is not None]
     return Metrics(
         success_rate=passed / valid if valid else None,
-        pass_k=all_passed / len(by_scenario) if by_scenario else None,
+        pass_k=all_passed / len(complete) if complete else None,
         errors=errors,
         results=len(results),
         mean_steps=_mean([r.steps for r in results if r.steps is not None]),

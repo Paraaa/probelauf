@@ -196,8 +196,10 @@ def test_metrics() -> None:
         _run({"a": ["pass", "pass"], "b": ["pass", "fail"], "c": ["pass", "error"]}).results
     )
     assert m.success_rate == pytest.approx(4 / 5)
-    assert m.pass_k == pytest.approx(1 / 3)
+    assert m.pass_k == pytest.approx(1 / 2)  # c has an error: unknown, left out
     assert (m.errors, m.results) == (1, 6)
+    only_errors = metrics(_run({"a": ["error"], "b": ["pass", "error"]}).results)
+    assert (only_errors.success_rate, only_errors.pass_k) == (1.0, None)
     empty = metrics([])
     assert (empty.success_rate, empty.pass_k) == (None, None)
 

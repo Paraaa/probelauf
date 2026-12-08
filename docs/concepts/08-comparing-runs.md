@@ -36,7 +36,7 @@ Per run:
 | Metric | Definition |
 |---|---|
 | success rate | passed attempts / valid attempts |
-| pass^k | scenarios that passed **every** repeat / scenarios. An error counts as not passed. |
+| pass^k | scenarios that passed **every** repeat / scenarios. A scenario with an error in any repeat is left out, as errors are in the success rate. |
 | errors | `error` attempts |
 | steps/attempt | tool calls per attempt, over attempts where the agent replied |
 | tokens/attempt | input plus output tokens per attempt, if the agent reports [usage](04-agent.md) |
