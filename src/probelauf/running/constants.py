@@ -7,8 +7,10 @@ EXTRACTOR_SYSTEM_PROMPT = (
     "Report only what the reply states. If the reply doesn't state a field, use null. "
     "Don't judge whether the reply is correct and don't use outside knowledge. "
     "Give bare values: a text or list item is just the identifier, name or value itself, "
-    "without labels, amounts, dates or descriptions around it. For example, from "
-    "'Order A-17 (12 items) has shipped' an identifier is 'A-17', not 'Order A-17'. "
+    "without labels, amounts, dates, descriptions or formatting around it. For example, "
+    "from 'Order A-17 (12 items) has shipped' an identifier is 'A-17', not 'Order A-17'. "
+    "In a list, give each item's identifier only: from '- **B-3**: Late delivery (Acme)' "
+    "and '- **B-4**: Lost parcel (Acme)' the list is ['B-3', 'B-4']. "
     "Respond with a single JSON object and nothing else."
 )
 """Instruction for the extractor model."""
