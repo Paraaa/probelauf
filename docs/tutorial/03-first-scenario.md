@@ -1,7 +1,7 @@
 # 3. A first scenario
 
-::: warning Draft
-The output is typical, not measured for this page yet.
+::: info Measured output
+The output on this page is from a real run on 2026-12-08 with `google/gemma-4-e4b` in LM Studio. Your run ids, timings and the agent's wording will differ.
 :::
 
 A **scenario** is one test case: what the world looks like, what the user asks, and what must be true afterwards. If you know unit tests, it's *arrange, act, assert*. You write two now: a question and an action.
@@ -53,11 +53,11 @@ uv run probelauf run -c baseline -k 1
 Without `-b`, this is a **draft run** over the current scenarios: the way to try scenarios while you write them. Probelauf starts the server, resets it before each attempt and prints one line per attempt:
 
 ```
-run 20261129-101500-baseline-3f2a: 2 scenario(s) × 1, config baseline
-mark-paid-001                 #1  pass  8.7s
-payment-check-distractor-001  #1  pass  11.2s
+run 20261208-193325-baseline-ac39: 2 scenario(s) × 1, config baseline
+mark-paid-001                #1  pass  9.1s
+payment-check-distractor-001 #1  pass  27.6s
 
-20261129-101500-baseline-3f2a: success rate 100%, pass^k 100%, 0 error(s)
+20261208-193325-baseline-ac39: success rate 100%, pass^k 100%, 0 error(s)
 ```
 
 ## Look inside
@@ -68,7 +68,24 @@ A pass tells you little. Look at what happened:
 uv run probelauf show baseline@draft payment-check-distractor-001
 ```
 
-`baseline@draft` means "the newest draft run of config `baseline`". `show` prints each check with its reason, every tool call with arguments and result, the reply, the facts the extractor read, and the change in the data. Check that the agent called `get_current_date` and filtered by date, and that the extractor read `unpaid: [INV-1043]`.
+```
+=== payment-check-distractor-001 #1  pass  27.6s
+usage: 2,485 in, 1,069 out, 4 model call(s)
+  pass  answer_facts
+  pass  state_unchanged
+  pass  tools_forbidden
+  pass  max_steps: 3 ≤ 6
+
+  user:  Did Mark Weber pay all his invoices from the past three months?
+  tool:  get_current_date({}) → "2026-10-14"
+  tool:  find_customers({"name": "Mark Weber"}) → [{"id": "C-1182", "name": "Mark Weber", ...}]
+  tool:  get_invoices({"customer_id": "C-1182", "date_from": "2026-07-15", "date_to": "2026-10-14"}) → [{"id": "INV-1031", ...
+  reply: No, Mark Weber has an outstanding invoice. Invoice **INV-1043** is currently open.
+  facts: {"unpaid": ["INV-1043"], "all_paid": false}
+  state: unchanged
+```
+
+`baseline@draft` means "the newest draft run of config `baseline`". `show` prints each check with its reason, the tokens the agent used, every tool call with arguments and result, the reply, the facts the extractor read, and the change in the data. Here the agent called `get_current_date`, filtered by date and so never saw INV-1022, and the extractor read `unpaid: [INV-1043]` from a reply that doesn't contain the word "unpaid" at all.
 
 Now break the scenario on purpose, to see what a failure looks like. Change `unpaid: [INV-1043]` to `unpaid: [INV-1043, INV-1022]` and run again:
 
@@ -77,10 +94,16 @@ uv run probelauf run -c baseline -k 1 --only payment-check-distractor-001
 ```
 
 ```
-payment-check-distractor-001  #1  fail  10.9s  failed: answer_facts
+payment-check-distractor-001 #1  fail  27.6s  failed: answer_facts
 ```
 
-`show` now gives the reason: `unpaid: expected {INV-1022, INV-1043}, got {INV-1043}`. Undo the change.
+`show baseline@draft payment-check-distractor-001 --failed` now gives the reason:
+
+```
+  FAIL  answer_facts: unpaid: expected {INV-1022, INV-1043}, got {INV-1043}
+```
+
+The agent did exactly the same as before; only your expectation changed. Undo the change.
 
 ::: tip When a scenario fails
 Decide which side is wrong before you change anything. If the agent made a mistake, the scenario did its job: keep it. If the scenario expects something the user didn't ask for, fix the scenario. Never weaken a scenario just to make the agent pass.

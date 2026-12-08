@@ -1,7 +1,7 @@
 # 5. Scenarios from traces
 
-::: warning Draft
-Draft ids and the drafter's output depend on the model; the ids below are placeholders until step 7 has run.
+::: info Measured output
+The output on this page is from a real run on 2026-12-08 with `google/gemma-4-e4b` in LM Studio as agent, extractor and drafter. The draft from `c-002` shown in the review is from a second run of the same version. Draft ids and contents depend on the drafter: yours will differ, and that's the point of the review.
 :::
 
 You wrote two scenarios and thought of the traps yourself. That works, but you only write the cases you think of. Your agent's real conversations show what users actually ask, and where the agent actually went wrong. `probelauf draft` turns recorded conversations, **traces**, into draft scenarios. You review every one before it counts.
@@ -34,7 +34,7 @@ Replace `.probelauf/probelauf.toml` with its final version:
 
 <<< @/../examples/invoicing/.probelauf/probelauf.toml
 
-- **`traces`** names a function that returns the recorded conversations. The example ships one that reads its JSON chat logs; for your own system you'd read your logging backend, or export to Probelauf's own trace format.
+- **`traces`** names a function that returns the recorded conversations. The example ships one that reads its JSON chat logs; for your own system you'd read your logging backend, or export to Probelauf's own trace format and set `traces_dir` instead, see [Drafting from traces](../concepts/12-drafting.md#the-built-in-format).
 - **`policy_config`** names the config whose prompt defines correct behaviour. The drafter reads its rules ("ask when a name matches several customers"), never the config under test. Otherwise a worse prompt would draft scenarios that expect the worse behaviour.
 
 Set the drafter endpoint in `.env` (`PROBELAUF_DRAFTER_MODEL`, `_BASE_URL`, `_API_KEY`). Drafting is harder than extracting facts, so use the strongest model you have.
@@ -43,11 +43,15 @@ Set the drafter endpoint in `.env` (`PROBELAUF_DRAFTER_MODEL`, `_BASE_URL`, `_AP
 uv run probelauf validate --env
 ```
 
+```
+2 scenario(s), 1 config(s), 0 benchmark(s): ok
+```
+
 With `--env`, `validate` starts the system and checks that `describe()` and `call_tool()` work.
 
 ## Draft
 
-Start with three traces; each takes a minute or two with a small local model. `c-002` is the wrong thumbs-up from above, `c-004` a correctly recorded payment (its recorded calls are the reference solution, so it needs no drafter model at all), `c-005` a reminder for "Mark" when two customers match:
+Start with three traces; each takes under a minute with a small local model. `c-002` is the wrong thumbs-up from above, `c-004` a correctly recorded payment, `c-005` a reminder for "Mark" when two customers match:
 
 ```bash
 uv run probelauf draft --only 'c-00[245]'
@@ -57,18 +61,41 @@ uv run probelauf draft --only 'c-00[245]'
 drafting 3 trace(s), up to 3 attempt(s) each
 [1/3] c-002  drafting (turn 1, positive feedback)
 [1/3] c-002  validating against baseline
-[1/3] c-002  → unpaid-invoices-no-date-filter-001.yaml  (1 attempt(s), validation pass), 1m 48s, about 3m 36s left
+[1/3] c-002  → check-customer-unpaid-invoices-001.yaml  (1 attempt(s), validation pass), 38s, about 1m 17s left
 [2/3] c-004  drafting (turn 1, positive feedback)
-...
+[2/3] c-004  attempt 1 rejected: reference call 0 mark_invoice_paid({"invoice_id": "INV-1043"}) failed on the fixtures: Error executing tool mark_invoic…
+[2/3] c-004  attempt 2 rejected: fixtures can't be seeded: IntegrityError: FOREIGN KEY constraint failed
+[2/3] c-004  validating against baseline
+[2/3] c-004  → mark-specific-invoice-as-paid-001.yaml  (3 attempt(s), validation pass), 52s, about 45s left
+[3/3] c-005  drafting (turn 1, negative feedback)
+[3/3] c-005  validating against baseline
+[3/3] c-005  → ask-for-customer-clarification-001.yaml  (1 attempt(s), validation pass), 29s
+
+traces read        11
+not selected       8 (8 not matching --only c-00[245])
+skipped            0 already processed, 0 without feedback, 0 without consent
+drafts written     3 (3 pass validation)
+failed             0
+drafter calls      5
 ```
 
 For each trace, Probelauf picks the turn to test (the first one with negative feedback, or the last positive one), builds the scenario's skeleton from the trace without any model, asks the drafter for the parts that need judgment, runs the reference calls, and finally runs the draft once against your baseline agent. If anything doesn't fit together, the draft goes back to the drafter with the error.
+
+`c-004` shows both. A positively rated turn that changed data is first tried without the drafter: its recorded calls are the reference solution. That fails here, because the trace only holds the write, `mark_invoice_paid`, and its result is the invoice *after* the payment. The open invoice before it isn't in the trace, so the call finds nothing. The drafter takes over, forgets the customer the invoice belongs to (the foreign key error), and gets it right on the third attempt.
 
 ```bash
 uv run probelauf drafts
 ```
 
-lists what's waiting for you, with the kind of situation (`read_only`, `mutation`, `ambiguity`, ...) and whether the baseline agent passed it.
+lists what's waiting for you, with the kind of situation (`read_only`, `mutation`, `ambiguity`, ...) and whether the baseline agent passed it:
+
+```
+ask-for-customer-clarification-001  ambiguity      validation pass    from c-005
+check-customer-unpaid-invoices-001  read_only      validation pass    from c-002
+mark-specific-invoice-as-paid-001   read_only      validation pass    from c-004
+```
+
+The kind is the drafter's guess, and not always right: marking an invoice paid is a mutation.
 
 ## Review
 
@@ -80,18 +107,45 @@ This is the step Probelauf can't do for you. Open `.probelauf/drafts/<id>.review
 - the expected outcome, with facts marked **confirm by hand** where code couldn't check them,
 - the validation run against your baseline agent.
 
-Ask three questions. Does the scenario test what the user actually wanted? Would a correct agent pass it? Would the agent from the trace fail it? For the draft from `c-002`, the answer to the last one should be yes: it expects INV-1070 among the unpaid invoices.
+Ask three questions. Does the scenario test what the user actually wanted? Would a correct agent pass it? Would the agent from the trace fail it?
 
-Then decide:
+For the drafts from `c-004` and `c-005`, all three answers are yes. The draft from `c-002` fails the last question. Its fixtures and expected outcome:
+
+```yaml
+fixtures:
+  customers:
+  - {id: C-1502, name: Lena Vogel, email: lena.vogel@example.com}
+expected:
+  answer_facts: {has_unpaid_invoices: false}
+  state_unchanged: true
+```
+
+It expects exactly the answer the trace's agent gave, the one that was wrong. The drafter didn't notice the date filter nobody asked for, so it never added the open invoice that the filter hid. Every automatic check passed: the facts match what the reference calls return, and the baseline agent passed the validation run. Only a person who reads the trace sees that the scenario certifies the mistake.
+
+Fix it by hand. Add the hidden invoice, and a paid one so that "all paid" isn't the right answer by accident, and expect the open one:
+
+```yaml
+fixtures:
+  customers:
+  - {id: C-1502, name: Lena Vogel, email: lena.vogel@example.com}
+  invoices:
+  - {id: INV-1070, customer_id: C-1502, date: '2026-08-12', due_date: '2026-09-11', amount_cents: 32000, currency: EUR, status: open, paid_at: null}
+  - {id: INV-1088, customer_id: C-1502, date: '2026-09-15', due_date: '2026-10-15', amount_cents: 21000, currency: EUR, status: paid, paid_at: '2026-09-30T10:00:00Z'}
+expected:
+  answer_facts: {unpaid: [INV-1070]}
+  state_unchanged: true
+```
+
+Then decide, with the ids `probelauf drafts` showed you:
 
 ```bash
-uv run probelauf approve unpaid-invoices-no-date-filter-001
+uv run probelauf approve check-customer-unpaid-invoices-001
 uv run probelauf reject <id> --reason "Expects facts the user didn't ask for."
 ```
 
 `approve` validates the draft and moves it to `scenarios/`. `reject` deletes it and records the reason; the drafter sees it the next time. Add `--redraft` to try the same trace again. A draft that's almost right is often faster to fix by hand in its YAML before you approve it.
 
-Approve the drafts from `c-002` and `c-005` (after reading them!), and fix or reject the third, so you've seen both. The next chapters assume the ambiguity scenario from `c-005` is in your benchmark. `draft` skips traces it has already handled, so you can run it again when new conversations arrive.
+Approve all three, the one from `c-002` after your fix. The next chapters assume they are in your benchmark, five scenarios with the two from chapter 3. If one of your drafts can't be saved by an edit, reject it with a reason; you've then seen both. `draft` skips traces it has already handled, so you can run it again when new conversations arrive.
 
 ::: tip Why a person decides
 A drafter that writes its own tests and grades against them can be confidently wrong in both places. Audits of agent benchmarks keep finding tasks whose checks reward the wrong behaviour; one found that τ-bench counted empty responses as successful [[ABC]](#sources). Your review is what keeps a mistake in a draft from becoming the standard your agent is measured against.

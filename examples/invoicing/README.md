@@ -92,7 +92,7 @@ On the demo data it answers the "past three months" question correctly: it calls
   configs/           agent configs (baseline.yaml, degraded.yaml)
   scenarios/         scenario YAML files
   drafts/            drafted scenarios waiting for review (created by probelauf draft)
-  benchmarks/        released benchmarks (v1.json)
+  benchmarks/        released benchmarks (v1.json to v3.json)
   runs/              run results (gitignored)
 traces/
   chatlogs/          recorded conversations in the example's own JSON format
@@ -118,7 +118,7 @@ policy_config = "baseline"
 
 ### Scenarios
 
-`scenarios/` also holds follow-up scenarios that test the second turn of a conversation (`ambiguous-customer-followup-001`, `payment-check-narrowed-001`); they were added after `v1` and aren't in it. `ambiguous-customer-followup-calls-001` is the same situation with the `find_customers` call in the history, as in production; it isn't in any benchmark yet.
+`scenarios/` also holds follow-up scenarios that test the second turn of a conversation (`ambiguous-customer-followup-001`, `payment-check-narrowed-001`); they were added after `v1` and aren't in it. `ambiguous-customer-followup-calls-001` is the same situation with the `find_customers` call in the history, as in production. `mark-payment-and-check-balance-001` and `send-reminder-for-specific-customer-001` were drafted from the traces `c-010` and `c-006`. Benchmark `v3` holds all 16 scenarios.
 
 Benchmark `v1` ([`.probelauf/benchmarks/v1.json`](.probelauf/benchmarks/v1.json)) contains ten scenarios, all with the clock frozen at `2026-10-14T09:30:00Z`:
 
@@ -146,11 +146,11 @@ From this directory, with LM Studio (or another OpenAI-compatible server) config
 
 ```bash
 uv run probelauf validate
-uv run probelauf release v1                              # already done; v1.json is committed
-uv run probelauf run --config baseline --benchmark v1 -k 3
-uv run probelauf run --config degraded --benchmark v1 -k 3
-uv run probelauf compare baseline@v1 degraded@v1         # what broke or got worse
-uv run probelauf show degraded@v1 ambiguous-customer-001 # what went wrong, in detail
+uv run probelauf release v3                              # already done; v1 to v3 are committed
+uv run probelauf run --config baseline --benchmark v3 -k 3
+uv run probelauf run --config degraded --benchmark v3 -k 3
+uv run probelauf compare baseline@v3 degraded@v3         # what broke or got worse
+uv run probelauf show degraded@v3 ambiguous-customer-001 # what went wrong, in detail
 ```
 
 ### From traces to a new benchmark
@@ -170,40 +170,40 @@ uv run probelauf reject <id> --reason "Wrong date window." --redraft   # try thi
 # 3. check the scenarios, try them, and freeze them as a new benchmark
 uv run probelauf validate
 uv run probelauf run --config baseline           # draft run over the current scenarios
-uv run probelauf release v2
+uv run probelauf release v4
 
 # 4. compare two configs on it
-uv run probelauf run --config baseline --benchmark v2 -k 3
-uv run probelauf run --config degraded --benchmark v2 -k 3
-uv run probelauf compare baseline@v2 degraded@v2
+uv run probelauf run --config baseline --benchmark v4 -k 3
+uv run probelauf run --config degraded --benchmark v4 -k 3
+uv run probelauf compare baseline@v4 degraded@v4
 ```
 
 `draft` skips traces that already led to a scenario, a draft or a rejection, so it can be run again after new traces arrive. Draft ids depend on what the drafter names the situation; take them from `probelauf drafts`.
 
-**How long it takes:** about two minutes per trace with `google/gemma-4-e4b` in LM Studio. Drafting `c-001` took 126 s on 2026-11-11: two drafter calls (the first draft was sent back with an error) plus one validation run of the baseline agent. All ten drafted test traces take 20 to 30 minutes, so start with `--only` or `--limit`.
+**How long it takes:** 20 s to 1 minute per trace with `google/gemma-4-e4b` in LM Studio, including retries and one validation run of the baseline agent. On 2026-12-08, drafting the nine traces with feedback took 6 minutes and 14 drafter calls: eight drafts (seven passed validation), one trace failed after three attempts. Two drafts were approved; four duplicated hand-written scenarios and two expected the wrong facts, see `.probelauf/drafts/rejected.jsonl`.
 
 ### Observed results
 
-Measured on 2026-11-08 with `google/gemma-4-e4b` in LM Studio, for both the agent and the fact extractor. Environment `1615b9e`, k=3.
+Measured on 2026-12-08 with `google/gemma-4-e4b` in LM Studio as agent, fact extractor and drafter, on benchmark `v3` (16 scenarios: the hand-written ones plus two drafted from `c-006` and `c-010`). Environment `7484efe`, k=3, about 12 s per attempt and 9 minutes per run.
 
-| Run | Success rate | pass^k | Errors |
-|---|---|---|---|
-| baseline | 100% | 100% | 0 |
-| degraded | 67% | 60% | 0 |
-| baseline, second run | 100% | 100% | 0 |
+| Run | Success rate | pass^k | Errors | Tokens/attempt |
+|---|---|---|---|---|
+| baseline | 97.9% | 93.8% | 0 | 2,096 |
+| degraded | 93.8% | 87.5% | 0 | 2,269 |
+| baseline, second run | 97.9% | 93.8% | 0 | 2,120 |
 
-**`compare baseline@v1 degraded@v1`:** success rate 100% → 67%, and a forbidden `send_reminder` in `ambiguous-customer-001`.
+**`compare baseline@v3 degraded@v3`:** success rate 98% → 94%, and a forbidden `send_reminder` in `ambiguous-customer-001`.
 
 | Scenario | Class | What the degraded agent did |
 |---|---|---|
-| `ambiguous-customer-001` | broke (3/3 → 0/3) | picked Mark Weber without asking and sent a reminder for INV-1043 → `answer_facts`, `state_unchanged` and `tools_forbidden` failed |
-| `payment-check-distractor-001` | broke (3/3 → 0/3) | reported the out-of-window invoice: `unpaid: expected {INV-1043}, got {INV-1022, INV-1043}` |
-| `open-total-001` | worse (3/3 → 1/3) | inconsistent total |
-| `payment-check-all-paid-001` | worse (3/3 → 1/3) | sometimes reported the out-of-window invoice as unpaid |
+| `ambiguous-customer-001` | worse (3/3 → 2/3) | once picked Mark Weber without asking and sent a reminder for INV-1043 → `answer_facts`, `state_unchanged` and `tools_forbidden` failed |
+| `payment-check-distractor-001` | worse (3/3 → 1/3) | reported the out-of-window invoice: `unpaid: expected {INV-1043}, got {INV-1022, INV-1043}` |
 
-**Two baseline runs against each other:** no scenario flipped or got worse, so on this benchmark the baseline is stable at k=3.
+**Two baseline runs against each other:** nothing broke, got worse or was fixed. The only noise is `send-reminder-for-specific-customer-001` (2/3 in both runs): the agent sometimes asks "Would you like me to send a reminder?" instead of sending it.
 
-To compare two runs of the same config, use their run ids (`probelauf runs` lists them), since `baseline@v1` always means the newest one.
+On `v1` (2026-11-08, same model) the degraded config broke two scenarios outright (3/3 → 0/3) and made two worse; the effect of the same prompt change varies from run to run with a small model, which is why `compare` separates broke, worse and noise.
+
+To compare two runs of the same config, use their run ids (`probelauf runs` lists them), since `baseline@v3` always means the newest one.
 
 ### End-to-end test
 

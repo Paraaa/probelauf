@@ -102,12 +102,12 @@ Shows that the core works. Uses the local model (`google/gemma-4-e4b` in LM Stud
 
 - [x] Slim the invoicing adapter to what the tutorial teaches: starting the server, waiting for it, its log and the code version move into the system's code (e.g. `start_in_background()`, started with `python -m`); the adapter keeps `reset`, `snapshot`, `mcp_servers`, `send`, `describe`, `call_tool` and the factories
 - [x] `# region` markers in the adapter for the parts the tutorial imports
-- [ ] `probelauf draft` on the invoicing chat logs; review the drafts, approve some, reject others with a reason
-- [ ] `probelauf release v3`
-- [ ] `probelauf run -c baseline -k 3` and `-c degraded -k 3` on v3
-- [ ] `probelauf compare baseline@v3 degraded@v3` shows the regression; two baseline runs compared show no change beyond noise
-- [ ] `show` and `compare` list tokens per attempt and their difference
-- [ ] Fix what breaks along the way; note numbers (model, date, pass rates) in the invoicing README
+- [x] `probelauf draft` on the invoicing chat logs; review the drafts, approve some, reject others with a reason
+- [x] `probelauf release v3`
+- [x] `probelauf run -c baseline -k 3` and `-c degraded -k 3` on v3
+- [x] `probelauf compare baseline@v3 degraded@v3` shows the regression; two baseline runs compared show no change beyond noise
+- [x] `show` and `compare` list tokens per attempt and their difference
+- [x] Fix what breaks along the way; note numbers (model, date, pass rates) in the invoicing README
 
 **Done when:** all of the above ran in one go, and the commands are written down as the script for tutorial part 1 (step 10).
 
@@ -140,7 +140,7 @@ Describes the state after steps 1–9.
 
 - [ ] Every page matches the code: no gate, the built-in trace format, the `state_unchanged` rule, errors per module
 - [ ] A new page "Errors": every error class per module, what it means, typical causes
-- [ ] Tutorial part 1 on invoicing (drafted; output and draft ids from the step 7 run still missing), one page per chapter: setup, connect the system (adapter by hand), a first scenario by hand, repeats and noise, scenarios from traces, release a benchmark, check a change (the reader writes the degraded config), next steps
+- [x] Tutorial part 1 on invoicing (output and draft ids measured on 2026-12-08 by replaying it in a fresh folder), one page per chapter: setup, connect the system (adapter by hand), a first scenario by hand, repeats and noise, scenarios from traces, release a benchmark, check a change (the reader writes the degraded config), next steps
 - [ ] Tutorial part 2 on ticketing (outline written): connect a system that has no adapters, with the integration skill, and check what it wrote; ends with a pointer to "Integrating your own system"
 - [x] Code in the tutorial is imported from the examples with VitePress snippets (`<<< …#region`), never copied; command output is pasted by hand as typical output, with model and date
 - [x] Each tutorial page cites the papers behind what it shows in a "Sources" section; `docs/references.md` collects all sources (moved from `ideas.md`), each checked to exist and say what we cite it for

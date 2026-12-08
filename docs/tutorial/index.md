@@ -1,7 +1,7 @@
 # Tutorial
 
 ::: warning Draft
-Part 1 works offline up to the first run; the command output on its pages is typical, not yet measured (step 7 of the plan, [TASKS.md](../../TASKS.md)). Part 2 needs the ticketing example, which doesn't exist yet (step 8).
+Part 1 is complete: its command output was measured on 2026-12-08 with `google/gemma-4-e4b` in LM Studio. Part 2 needs the ticketing example, which doesn't exist yet (step 8 of the plan, [TASKS.md](../../TASKS.md)).
 :::
 
 The [quickstart](../concepts/quickstart.md) shows in ten minutes what Probelauf is good for. This tutorial teaches you how to use it, by doing every step yourself on a small invoicing system that comes with Probelauf.
