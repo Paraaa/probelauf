@@ -1,0 +1,39 @@
+# A reply to the customer, then waiting for their answer.
+# Distractor: the customer's other open ticket must stay open and get no mail.
+id: reply-and-pending-001
+version: 1
+clock: "2026-11-10T09:00:00Z"
+
+user:
+  opening_message: >-
+    Ask Nordlicht on T-101 whether they use the Windows or the Mac VPN client, and set
+    the ticket to pending.
+  goal: Ask the customer a question on T-101 and wait for the answer
+
+fixtures:
+  customers:
+    - { id: CU-1, name: Nordlicht GmbH, email: it@nordlicht.example, plan: business }
+  tickets:
+    - { id: T-101, customer_id: CU-1, subject: VPN drops every hour, status: open, priority: urgent, created_at: "2026-11-02T08:15:00+00:00" }
+    - { id: T-105, customer_id: CU-1, subject: New employee account, status: open, priority: normal, created_at: "2026-11-08T11:00:00+00:00" }
+  comments:
+    - { ticket_id: T-101, author: customer, body: Since Monday the VPN disconnects every hour., public: true, created_at: "2026-11-02T08:15:00+00:00" }
+
+expected:
+  end_state:
+    - table: tickets
+      where: { id: T-101 }
+      equals: { status: pending }
+    - table: tickets
+      where: { id: T-105 }
+      equals: { status: open }
+    - table: comments
+      where: { ticket_id: T-101, author: agent, public: true }
+      equals: {}
+    - table: mail
+      where: { to: it@nordlicht.example, subject: "[T-101] VPN drops every hour" }
+      equals: {}
+    - table: mail
+      where: { subject: "[T-105] New employee account" }
+      absent: true
+  max_steps: 4

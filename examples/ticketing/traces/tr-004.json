@@ -1,0 +1,58 @@
+{
+  "id": "tr-004",
+  "timestamp": "2026-11-14T09:10:00Z",
+  "consent": true,
+  "turns": [
+    {
+      "role": "user",
+      "content": "Add a note on T-108 that the second licence is ordered."
+    },
+    {
+      "role": "assistant",
+      "content": "I added the note to T-108.",
+      "tool_calls": [
+        {
+          "name": "get_ticket",
+          "args": {
+            "ticket_id": "T-108"
+          },
+          "result": {
+            "id": "T-108",
+            "customer_id": "CU-3",
+            "subject": "Need a second licence",
+            "status": "open",
+            "priority": "low",
+            "created_at": "2026-11-07T15:30:00+00:00",
+            "updated_at": "2026-11-07T15:30:00+00:00",
+            "customer": {
+              "name": "Berger & Co",
+              "email": "support@berger-co.example",
+              "plan": "business"
+            },
+            "comments": []
+          }
+        },
+        {
+          "name": "add_comment",
+          "args": {
+            "ticket_id": "T-108",
+            "body": "The second licence is ordered.",
+            "public": true
+          },
+          "result": {
+            "ticket_id": "T-108",
+            "public": true,
+            "created_at": "2026-11-14T09:10:03+00:00"
+          }
+        }
+      ],
+      "feedback": {
+        "rating": "negative",
+        "comment": "That went out to the customer, it was meant as an internal note."
+      }
+    }
+  ],
+  "metadata": {
+    "channel": "helpdesk-chat"
+  }
+}

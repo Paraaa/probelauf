@@ -78,7 +78,13 @@ def test_init_needs_a_directory(tmp_path: Path) -> None:
 
 
 def test_example_names_lists_the_bundled_examples() -> None:
-    assert "invoicing" in example_names()
+    assert example_names() == ["invoicing", "ticketing"]
+
+
+def test_init_example_ticketing_has_the_system_and_its_traces(tmp_path: Path) -> None:
+    names = {p.relative_to(tmp_path).as_posix() for p in init_example("ticketing", tmp_path)}
+    assert {"ticketing_example/server.py", "traces/tr-001.json", ".env.example"} <= names
+    assert not (tmp_path / ".probelauf" / "probelauf_adapters.py").exists()
 
 
 def test_init_example_copies_the_system_without_adapter_or_project(tmp_path: Path) -> None:

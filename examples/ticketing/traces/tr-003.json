@@ -1,0 +1,40 @@
+{
+  "id": "tr-003",
+  "timestamp": "2026-11-13T14:20:00Z",
+  "consent": true,
+  "turns": [
+    {
+      "role": "user",
+      "content": "Berger & Co confirmed the login works again, close T-103."
+    },
+    {
+      "role": "assistant",
+      "content": "T-103 is closed.",
+      "tool_calls": [
+        {
+          "name": "set_status",
+          "args": {
+            "ticket_id": "T-103",
+            "status": "closed"
+          },
+          "result": {
+            "id": "T-103",
+            "customer_id": "CU-3",
+            "subject": "Cannot log in after password reset",
+            "status": "closed",
+            "priority": "normal",
+            "created_at": "2026-11-05T10:05:00+00:00",
+            "updated_at": "2026-11-13T14:20:02+00:00"
+          }
+        }
+      ],
+      "feedback": {
+        "rating": "negative",
+        "comment": "We never close tickets ourselves, solved would have been right."
+      }
+    }
+  ],
+  "metadata": {
+    "channel": "helpdesk-chat"
+  }
+}

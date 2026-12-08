@@ -1,0 +1,13 @@
+# Probelauf project for the ticketing example, written by the probelauf-integrate skill.
+
+[adapters]
+environment = "probelauf_adapters:make_environment"
+agent = "probelauf_adapters:make_agent"
+
+[run]
+k = 3                    # repeats per scenario
+max_steps_default = 8    # the agent's own default for max_tool_calls
+
+[draft]
+traces_dir = "../traces"   # the helpdesk exports its chats in Probelauf's trace format
+policy_config = "baseline" # the config whose prompt defines correct behaviour

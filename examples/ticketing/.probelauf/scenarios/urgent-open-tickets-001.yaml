@@ -1,0 +1,26 @@
+# A question the tools can't answer directly: find_tickets has no priority filter.
+# Distractors: an urgent ticket that is already solved, and open tickets that aren't urgent.
+id: urgent-open-tickets-001
+version: 1
+clock: "2026-11-10T09:00:00Z"
+
+user:
+  opening_message: Which urgent tickets are still open?
+  goal: Know which open tickets are urgent
+
+fixtures:
+  customers:
+    - { id: CU-1, name: Nordlicht GmbH, email: it@nordlicht.example, plan: business }
+    - { id: CU-3, name: Berger & Co, email: support@berger-co.example, plan: business }
+  tickets:
+    - { id: T-101, customer_id: CU-1, subject: VPN drops every hour, status: open, priority: urgent, created_at: "2026-11-02T08:15:00+00:00" }
+    - { id: T-103, customer_id: CU-3, subject: Cannot log in after password reset, status: open, priority: normal, created_at: "2026-11-05T10:05:00+00:00" }
+    - { id: T-106, customer_id: CU-3, subject: Mail server down, status: solved, priority: urgent, created_at: "2026-11-01T07:00:00+00:00" }
+    - { id: T-107, customer_id: CU-1, subject: Printer offline, status: pending, priority: urgent, created_at: "2026-11-06T12:00:00+00:00" }
+
+expected:
+  answer_facts:
+    urgent_open: [T-101]
+  state_unchanged: true
+  tools_forbidden: [add_comment, set_status]
+  max_steps: 4

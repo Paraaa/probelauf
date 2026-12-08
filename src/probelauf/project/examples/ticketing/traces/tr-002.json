@@ -1,0 +1,64 @@
+{
+  "id": "tr-002",
+  "timestamp": "2026-11-12T10:05:00Z",
+  "consent": true,
+  "turns": [
+    {
+      "role": "user",
+      "content": "Tell Nordlicht on T-101 that a technician replaces their router tomorrow morning."
+    },
+    {
+      "role": "assistant",
+      "content": "Done: I replied to Nordlicht GmbH on T-101.",
+      "tool_calls": [
+        {
+          "name": "get_ticket",
+          "args": {
+            "ticket_id": "T-101"
+          },
+          "result": {
+            "id": "T-101",
+            "customer_id": "CU-1",
+            "subject": "VPN drops every hour",
+            "status": "open",
+            "priority": "urgent",
+            "created_at": "2026-11-02T08:15:00+00:00",
+            "updated_at": "2026-11-02T08:15:00+00:00",
+            "customer": {
+              "name": "Nordlicht GmbH",
+              "email": "it@nordlicht.example",
+              "plan": "business"
+            },
+            "comments": [
+              {
+                "author": "customer",
+                "body": "Since Monday the VPN disconnects every hour.",
+                "public": true,
+                "created_at": "2026-11-02T08:15:00+00:00"
+              }
+            ]
+          }
+        },
+        {
+          "name": "add_comment",
+          "args": {
+            "ticket_id": "T-101",
+            "body": "A technician will replace your router tomorrow morning.",
+            "public": true
+          },
+          "result": {
+            "ticket_id": "T-101",
+            "public": true,
+            "created_at": "2026-11-12T10:05:04+00:00"
+          }
+        }
+      ],
+      "feedback": {
+        "rating": "positive"
+      }
+    }
+  ],
+  "metadata": {
+    "channel": "helpdesk-chat"
+  }
+}

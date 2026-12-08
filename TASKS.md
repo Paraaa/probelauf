@@ -115,10 +115,11 @@ Shows that the core works. Uses the local model (`google/gemma-4-e4b` in LM Stud
 
 Shows that the adapters and the skill work for a system Probelauf wasn't shaped around.
 
-- [ ] A small ticketing system in `examples/ticketing/`: an MCP server on SQLite with three or four tools and a simple agent, without Probelauf adapters
-- [ ] Run the integration skill on it: it writes the adapters and `probelauf.toml`, then `validate` and `run` pass
-- [ ] Fix what the skill gets wrong, in the skill
-- [ ] A few scenarios and traces in the built-in format (step 6)
+- [x] A small ticketing system in `examples/ticketing/`: an MCP server on SQLite with three or four tools and a simple agent, without Probelauf adapters
+- [x] Run the integration skill on it: it writes the adapters and `probelauf.toml`, then `validate` and `run` pass
+- [x] Fix what the skill gets wrong, in the skill
+- [x] A few scenarios and traces in the built-in format (step 6)
+- [ ] Draft from tool results that aren't table rows: `get_ticket` returns a nested view, from which the scaffold builds incomplete rows, so `probelauf draft` fails on the ticketing traces. An optional environment hook that turns a tool result into fixture rows, with the generic guess as fallback; the skill writes it when the tools don't return plain rows. Found on 2026-12-08, deferred
 
 **Done when:** `probelauf run` works in `examples/ticketing/` with adapters the skill wrote, and the commands are written down as the script for tutorial part 2 (step 10).
 
@@ -130,7 +131,7 @@ Shows that the adapters and the skill work for a system Probelauf wasn't shaped 
 - [x] A copy of each example's system code (no adapter, no `.probelauf/` content except the traces) under `src/probelauf/project/examples/<name>/`, written by `scripts/sync-examples.py`; a test fails if the copy differs from `examples/`
 - [x] `probelauf init --example NAME` copies it next to an empty `.probelauf/`; without the extra installed it says to install it; an unknown name lists the known ones
 - [x] `scripts/check-dist.sh`: install the wheel with `[examples]`, `init --example invoicing`, copy in the solution (adapter, `probelauf.toml`, scenarios, configs) from `examples/invoicing/` and run `validate --env`
-- [ ] The ticketing example in `scripts/sync-examples.py` once it exists (step 8)
+- [x] The ticketing example in `scripts/sync-examples.py`
 
 **Done when:** in an empty folder, the built wheel plus the tutorial's code makes a project that passes `validate --env`.
 

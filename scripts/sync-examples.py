@@ -25,6 +25,11 @@ EXAMPLES = {
         "examples/invoicing/traces/chatlogs/*.json": "traces/chatlogs",
         ".env.example": ".",
     },
+    "ticketing": {
+        "examples/ticketing/src/ticketing_example/*.py": "ticketing_example",
+        "examples/ticketing/traces/*.json": "traces",
+        ".env.example": ".",
+    },
 }
 """Example name to source glob (relative to the repository) to folder inside the copy."""
 
