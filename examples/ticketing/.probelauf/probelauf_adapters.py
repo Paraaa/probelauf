@@ -130,6 +130,7 @@ class Environment:
         self.teardown()
         raise TicketingEnvironmentError(f"ticketing-server didn't start:\n{tail}")
 
+    # region reset
     def reset(self, scenario: Scenario) -> None:
         """Empty the tables and the mail folder, then insert the scenario's fixtures.
 
@@ -178,6 +179,8 @@ class Environment:
         for mail in self._mail_dir.glob("*.json"):
             mail.unlink()
 
+    # endregion reset
+
     def mcp_servers(self) -> list[McpServer]:
         """Return the helpdesk server.
 
@@ -186,6 +189,7 @@ class Environment:
         """
         return [McpServer("helpdesk", self._running_url())]
 
+    # region snapshot
     def snapshot(self) -> Snapshot:
         """Read every table and the sent emails, without volatile columns.
 
@@ -212,6 +216,8 @@ class Environment:
             key=lambda m: (m["to"], m["subject"], m["body"]),
         )
         return result
+
+    # endregion snapshot
 
     def teardown(self) -> None:
         """Stop the server and delete its files. Safe to call more than once."""
@@ -288,6 +294,7 @@ class Environment:
     def _mail_dir(self) -> Path:
         return self._running_dir() / "mail"
 
+    # region fixtures-from-calls
     def fixtures_from_calls(self, calls: list[ToolCall]) -> Fixtures | None:
         """Rebuild customers, tickets and comments from recorded tool results.
 
@@ -343,6 +350,8 @@ class Environment:
             "tickets": list(tickets.values()),
             "comments": [c for rows in comments.values() for c in rows],
         }
+
+    # endregion fixtures-from-calls
 
     def _running_dir(self) -> Path:
         if self._dir is None:
@@ -421,6 +430,7 @@ def _free_port() -> int:
         return cast(int, s.getsockname()[1])
 
 
+# region customer-id
 def _customer_id(name: str, taken: set[str]) -> str:
     """A customer id made from the name, e.g. ``CU-berger-co``, not in ``taken``."""
     base = "CU-" + (re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "customer")
@@ -428,6 +438,9 @@ def _customer_id(name: str, taken: set[str]) -> str:
     while candidate in taken:
         candidate, n = f"{base}-{n}", n + 1
     return candidate
+
+
+# endregion customer-id
 
 
 def _columns(conn: sqlite3.Connection, table: str) -> set[str]:

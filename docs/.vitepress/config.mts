@@ -56,6 +56,7 @@ export default defineConfig({
           { text: '7. Check a change', link: '/tutorial/07-check-a-change' },
           { text: '8. Next steps', link: '/tutorial/08-next-steps' },
           { text: '9. Integrate a system', link: '/tutorial/09-integrate' },
+          { text: '10. Draft from its chats', link: '/tutorial/10-draft-ticketing' },
         ],
       },
       {

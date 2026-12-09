@@ -1,7 +1,7 @@
 # Tutorial
 
-::: warning Draft
-Part 1 is complete: its command output was measured on 2026-12-08 with `google/gemma-4-e4b` in LM Studio. Part 2 needs the ticketing example, which doesn't exist yet (step 8 of the plan, [TASKS.md](../../TASKS.md)).
+::: info Measured output
+The command output in this tutorial is real: part 1 was measured on 2026-12-08, part 2 on 2026-12-09, both with `google/gemma-4-e4b` in LM Studio. Your model will answer differently, and each page says what to expect.
 :::
 
 The [quickstart](../concepts/quickstart.md) shows in ten minutes what Probelauf is good for. This tutorial teaches you how to use it, by doing every step yourself on a small invoicing system that comes with Probelauf.
@@ -15,7 +15,7 @@ You start with a working system: an MCP server for customers and invoices, a sup
 - a released benchmark, and
 - a report that shows what a prompt change you made broke.
 
-Part 2 does the integration again on a second system, this time with the integration skill, and checks what it wrote.
+Part 2 does the integration again on a helpdesk that wasn't built to be tested, this time with the integration skill. You check what it wrote, and teach the adapter to draft from tool results that aren't table rows.
 
 ## Part 1: Probelauf on the invoicing example
 
@@ -32,14 +32,15 @@ Part 2 does the integration again on a second system, this time with the integra
 
 ## Part 2: integrate a system
 
-| # | Chapter | You do |
-|---|---|---|
-| 9 | [Integrate the ticketing example](09-integrate.md) | connect a system without adapters, with the integration skill, and check what it wrote |
+| # | Chapter | You do | You learn |
+|---|---|---|---|
+| 9 | [Integrate the ticketing example](09-integrate.md) | let the skill write the adapters, check them, `run`, `show` | reset and snapshot without test hooks, extractor slips |
+| 10 | [Draft from the helpdesk's chats](10-draft-ticketing.md) | `fixtures_from_calls`, `draft`, fix and approve drafts | fixtures from joined views, drafts that are too strict |
 
 ## What you need
 
 - Python 3.13 or newer, and [uv](https://docs.astral.sh/uv/) or pip.
 - An OpenAI-compatible model server with a model that can call tools. Locally, [LM Studio](https://lmstudio.ai/) with `google/gemma-4-e4b` works for everything in this tutorial. A hosted API works too.
-- About two hours for part 1, most of it waiting for the model.
+- About two hours for part 1 and one for part 2, most of it waiting for the model. Part 2 uses Claude Code for the skill; without it, you copy the skill's result from the repository.
 
-Each chapter builds on the one before. If you get stuck, the finished project is in the repository under [`examples/invoicing/`](../../examples/invoicing/README.md).
+Each chapter builds on the one before. If you get stuck, the finished projects are in the repository under [`examples/invoicing/`](../../examples/invoicing/README.md) and [`examples/ticketing/`](../../examples/ticketing/README.md).

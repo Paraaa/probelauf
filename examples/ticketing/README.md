@@ -1,6 +1,6 @@
 # Ticketing example
 
-A small helpdesk: an MCP server for support tickets and a support agent that the support team chats with. It's the second example system of Probelauf, and unlike the [invoicing example](../invoicing/README.md) it wasn't built to be tested: no reset hook, no settable clock, real timestamps and autoincrement ids, and emails that leave the system. The Probelauf adapter was written by the [`probelauf-integrate`](../../skills/probelauf-integrate/SKILL.md) skill; tutorial part 2 retraces that.
+A small helpdesk: an MCP server for support tickets and a support agent that the support team chats with. It's the second example system of Probelauf, and unlike the [invoicing example](../invoicing/README.md) it wasn't built to be tested: no reset hook, no settable clock, real timestamps and autoincrement ids, and emails that leave the system. The Probelauf adapter was written by the [`probelauf-integrate`](../../skills/probelauf-integrate/SKILL.md) skill on 2026-12-08; `fixtures_from_calls`, for drafting, was added by hand on 2026-12-09, following the rule the skill now has. Tutorial part 2 ([chapter 9](../../docs/tutorial/09-integrate.md) and [10](../../docs/tutorial/10-draft-ticketing.md)) retraces both.
 
 ## Data model
 
