@@ -13,9 +13,6 @@ export default defineConfig({
   cleanUrls: true,
   lastUpdated: true,
 
-  // The paper is LaTeX with its own build.
-  srcExclude: ['paper/**'],
-
   // concepts/README.md stays the entry page on GitHub and becomes /concepts/ on the site.
   rewrites: {
     'concepts/README.md': 'concepts/index.md',

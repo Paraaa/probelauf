@@ -139,7 +139,7 @@ Shows that the adapters and the skill work for a system Probelauf wasn't shaped 
 
 Describes the state after steps 1–9.
 
-- [x] Every page matches the code: no gate, the built-in trace format, the `state_unchanged` rule, errors per module (the paper too)
+- [x] Every page matches the code: no gate, the built-in trace format, the `state_unchanged` rule, errors per module
 - [x] A new page "Errors": every error class per module, what it means, typical causes
 - [x] Tutorial part 1 on invoicing (output and draft ids measured on 2026-12-08 by replaying it in a fresh folder), one page per chapter: setup, connect the system (adapter by hand), a first scenario by hand, repeats and noise, scenarios from traces, release a benchmark, check a change (the reader writes the degraded config), next steps
 - [ ] Tutorial part 2 on ticketing (outline written): connect a system that has no adapters, with the integration skill, and check what it wrote; ends with a pointer to "Integrating your own system". Written after the fixture hook (step 8, last item), because the hook changes what the skill writes and makes drafting part of it

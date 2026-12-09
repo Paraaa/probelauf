@@ -297,7 +297,7 @@ The sources are listed in [References](references.md).
 
 **Optional, for fun, not on the roadmap.** Tracked here so the thought isn't lost; nothing in v1 depends on it, and no feature should be built for the paper's sake.
 
-A first draft exists: [docs/paper/probelauf.pdf](paper/probelauf.pdf) (source: `probelauf.tex`, build with `latexmk -pdf probelauf.tex`). As it stands it is a system description with a small case study: one system, one 4B model, ten scenarios, no comparison with an alternative. That is a technical report, not a main-track conference paper.
+A first draft was removed from the repository on 2026-12-09 (see [Decisions](decisions.md#documentation)); its last version is `docs/paper/probelauf.tex` in commit `962ee63`. It was a system description with a small case study: one system, one 4B model, ten scenarios, no comparison with an alternative. That is a technical report, not a main-track conference paper.
 
 **Two routes:**
 
