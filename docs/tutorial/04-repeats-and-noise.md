@@ -14,18 +14,7 @@ uv run probelauf run -c baseline -k 5
 
 Before each of the five attempts per scenario, the environment is reset, so every attempt starts from the same world. The summary at the end has the two numbers that matter, in the `result` line:
 
-```
-╭─ run ─────────────────────────────────────────────────────────────────────╮
-│ run        20261209-194706-baseline-fcef  complete                        │
-│ config     baseline@1aa0195                                               │
-│ benchmark  draft                                                          │
-│ env        src-b60328abec97                                               │
-│ extractor  google/gemma-4-e4b                                             │
-│ k          5                                                              │
-│ result     success rate 100%  pass^k 100%  errors 0                       │
-│ usage      steps/attempt 2.0  tokens/attempt 2,347  time/attempt (s) 20.6 │
-╰───────────────────────────────────────────────────────────────────────────╯
-```
+![Ten attempts pass; result success rate 100%, pass^k 100%](/images/ch4-run5.svg)
 
 | Metric | Means |
 |---|---|
@@ -68,22 +57,7 @@ Stop your model server and run again:
 uv run probelauf run -c baseline -k 1
 ```
 
-```
-run 20261209-195203-baseline-c1f8  2 scenario(s) × 1, config baseline
-⚠ error  mark-paid-001 #1  1.3s  AgentError: APIConnectionError: Connection error.
-⚠ error  payment-check-distractor-001 #1  1.4s  AgentError: APIConnectionError: Connection error.
-╭─ run ──────────────────────────────────────────────╮
-│ run        20261209-195203-baseline-c1f8  complete │
-│ config     baseline@1aa0195                        │
-│ benchmark  draft                                   │
-│ env        src-b60328abec97                        │
-│ extractor  google/gemma-4-e4b                      │
-│ k          1                                       │
-│ result     success rate –  pass^k –  errors 2      │
-│ errors     2× AgentError                           │
-╰────────────────────────────────────────────────────╯
-details: probelauf show 20261209-195203-baseline-c1f8 --failed
-```
+![Both attempts are errors, AgentError: APIConnectionError; success rate and pass^k are –, errors 2](/images/ch4-errors.svg)
 
 The attempts are `error`, not `fail`. Both numbers are `–`: errors are left out of them, and there is nothing else to count. Probelauf separates "the agent got it wrong" from "something around the agent broke": an unreachable model, a database that didn't reset, an extractor that returned garbage. Errors never count against the agent, and `compare` warns when there are so many that a comparison doesn't hold. Start the server again.
 

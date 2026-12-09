@@ -44,23 +44,7 @@ Now run the benchmark, with `-b`:
 uv run probelauf run -c baseline -b v1 -k 3
 ```
 
-```
-run 20261209-203759-baseline-5932  5 scenario(s) × 3, config baseline
-✓ pass   ask-customer-clarification-001 #1  15.8s
-...
-✓ pass   payment-check-distractor-001 #3  24.9s
-╭─ run ─────────────────────────────────────────────────────────────────────╮
-│ run        20261209-203759-baseline-5932  complete                        │
-│ config     baseline@1aa0195                                               │
-│ benchmark  v1                                                             │
-│ env        src-b60328abec97                                               │
-│ extractor  google/gemma-4-e4b                                             │
-│ k          3                                                              │
-│ result     success rate 100%  pass^k 100%  errors 0                       │
-│ usage      steps/attempt 1.6  tokens/attempt 1,941  time/attempt (s) 13.5 │
-╰───────────────────────────────────────────────────────────────────────────╯
-details: probelauf show 20261209-203759-baseline-5932 --failed
-```
+![All fifteen attempts pass; success rate 100%, pass^k 100%](/images/ch6-run.svg)
 
 This run is `baseline@v1`, the reference everything else is compared against in the next chapter.
 

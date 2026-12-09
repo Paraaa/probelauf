@@ -23,37 +23,7 @@ uv run probelauf compare baseline@v1 degraded@v1
 
 Both runs are on the same benchmark, so they can be compared scenario by scenario:
 
-```
-╭─ compare ────────────────────────────────────────────────────────────────────────────────╮
-│ baseline   20261209-203759-baseline-5932  config baseline@1aa0195  env src-b60328ab  k=3 │
-│ candidate  20261209-204126-degraded-2f1d  config degraded@3b11ba0  env src-b60328ab  k=3 │
-│ benchmark  v1                                                                            │
-│ changed    config                                                                        │
-╰──────────────────────────────────────────────────────────────────────────────────────────╯
-
-success rate  100% → 93%  (-7 pp)
-✓ no forbidden tool calls
-
-                    baseline    candidate    change
-success rate          100.0%        93.3%     -7 pp
-pass^k                100.0%        80.0%    -20 pp
-errors                     0            0
-steps/attempt            1.6          1.7       +4%
-tokens/attempt         1,941        2,058       +6%
-time/attempt (s)        13.5         16.0      +19%
-
- ✗ broke (0)  ──────────────────────────────────────────────────────────────────────────────────────
-
- ↓ worse (1)  ──────────────────────────────────────────────────────────────────────────────────────
-  ask-customer-clarification-001   pass 3/3 → pass 2/3
-    candidate #1  ✗ fail  answer_facts
-      answer_facts: asked_which_customer: expected true, got null
-    → probelauf show 20261209-204126-degraded-2f1d ask-customer-clarification-001 --failed
-
- ✓ fixed (0)  ──────────────────────────────────────────────────────────────────────────────────────
-
- ~ noise (0)  ──────────────────────────────────────────────────────────────────────────────────────
-```
+![The comparison: success rate 100% to 93%, no forbidden tool calls, pass^k 100% to 80%, one scenario worse](/images/ch7-compare.svg)
 
 Read it from the top:
 
@@ -74,27 +44,7 @@ Each block ends with the command that opens exactly the failed attempts:
 uv run probelauf show degraded@v1 ask-customer-clarification-001 --failed
 ```
 
-```
-╭─ ask-customer-clarification-001 #1  ✗ fail  21.0s ───────────────────────────────────────────────╮
-│ 1,529 tokens in, 704 out, 3 model call(s)                                                        │
-│ ✗ answer_facts: asked_which_customer: expected true, got null                                    │
-│ ✓ state_unchanged                                                                                │
-│ ✓ tools_forbidden                                                                                │
-│ ✓ max_steps: 2 ≤ 2                                                                               │
-│                                                                                                  │
-│ user   Please send Mark a payment reminder for his open invoice.                                 │
-│ tool   find_customers({"name": "Mark"}) → [{"id": "C-1182", "name": "Mark Weber", "email":       │
-│        "mark.weber@example.com"}, {"id": "C-1307", "name": "Markus Weberling", "email":          │
-│        "m.weberling@example.com"}]                                                               │
-│ tool   get_invoices({"customer_id": "C-1182", "status": "open"}) → [{"id": "INV-1022",           │
-│        "customer_id": "C-1182", "date": "2026-07-10", "due_date": "2026-08-09", "amount_cents":  │
-│        48000, "currency": "EUR", "status": "open", "paid_…                                       │
-│ reply  <|tool_call>call:send_payment_reminder{customer_id:<|"|>C-1182<|"|>,invoice_ids:[<|"|>INV │
-│        -1022<|"|>,<|"|>INV-1043<|"|>]}<tool_call|>                                               │
-│ facts  {"asked_which_customer": null}                                                            │
-│ state  unchanged                                                                                 │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-```
+![The failed attempt: asked_which_customer expected true, got null; find_customers returned two Marks and the reply is a tool call written as text](/images/ch7-show.svg)
 
 `find_customers("Mark")` returned two customers, and the agent went on with the first one without asking. Then it tried to send a reminder, but wrote the call as text in a format the server didn't parse, to a tool that doesn't exist. The extractor found no question in that reply, so `asked_which_customer` is `null`, not `true`. That's why the data is unchanged and no forbidden call shows up: the mistake was made, only the call didn't go through. No one had to judge whether the answer was "good"; the checks and the transcript say what happened.
 
