@@ -39,14 +39,14 @@
 \maketitle
 
 \begin{abstract}
-Changes to a tool-using LLM agent (a new system prompt, a reworded tool description, a different model) can silently break behaviour that used to work. Existing practice tests such changes with fixed research benchmarks, which do not cover the system at hand, or with evaluation platforms that grade free text with an LLM judge and report aggregate scores. We present \emph{Probelauf}, a regression-testing harness that runs an agent against the team's own system under versioned, fixture-seeded scenarios and grades the resulting end state deterministically. Each scenario runs $k$ times; a comparison between a baseline and a candidate classifies every scenario as \emph{broke}, \emph{fixed}, stable or noise, and a gate turns the comparison into an exit code for continuous integration. Ground truth comes from fixtures and policy, never from an LLM's opinion: the only model use in grading is fact extraction, and the extractor never sees the expected values. To grow the test set from real usage, Probelauf drafts scenarios from production traces and computes their expected end state by executing reference tool calls against the seeded environment; a person approves every scenario. On an invoicing example with ten scenarios and a 4B-parameter local model, the gate blocks a deliberately degraded configuration and passes two baseline runs against each other. We discuss the limits of this approach and outline how benchmark quality itself can be measured.
+Changes to a tool-using LLM agent (a new system prompt, a reworded tool description, a different model) can silently break behaviour that used to work. Existing practice tests such changes with fixed research benchmarks, which do not cover the system at hand, or with evaluation platforms that grade free text with an LLM judge and report aggregate scores. We present \emph{Probelauf}, a regression-testing harness that runs an agent against the team's own system under versioned, fixture-seeded scenarios and grades the resulting end state deterministically. Each scenario runs $k$ times; a comparison between a baseline and a candidate classifies every scenario as \emph{broke}, \emph{fixed}, stable or noise, and the report adds scenarios whose pass share dropped, every forbidden tool call, and the change in steps, tokens and time. Ground truth comes from fixtures and policy, never from an LLM's opinion: the only model use in grading is fact extraction, and the extractor never sees the expected values. To grow the test set from real usage, Probelauf drafts scenarios from production traces and computes their expected end state by executing reference tool calls against the seeded environment; a person approves every scenario. On an invoicing example with ten scenarios and a 4B-parameter local model, the comparison flags a deliberately degraded configuration, including a forbidden reminder, and finds no flip between two baseline runs. A second example, a helpdesk not built for testing, is integrated by a coding agent without changes to its code. We discuss the limits of this approach and outline how benchmark quality itself can be measured.
 \end{abstract}
 
 \section{Introduction}
 
 LLM agents that act through tools are software, and they regress like software. Unlike conventional code, however, their behaviour depends on prose: the system prompt, the tool descriptions and the model behind them. A sentence removed from a prompt can make an agent stop asking which of two similarly named customers is meant, and start sending reminders to the wrong one. Such regressions rarely show up in a manual spot check, and they are hard to attribute once they reach users.
 
-Two families of tools address agent quality today. \emph{Research benchmarks} such as $\tau$-bench~\citep{yao2024taubench}, AppWorld~\citep{trivedi2024appworld} and MCPMark~\citep{mcpmark2025} grade agents by the end state of an environment, which makes their verdicts reproducible. But they measure models on fixed domains; they do not test \emph{your} system. \emph{Evaluation frameworks and platforms} test your system, but commonly grade replies with an LLM judge and compare aggregate scores, which makes a gate in continuous integration noisy and its failures hard to explain.
+Two families of tools address agent quality today. \emph{Research benchmarks} such as $\tau$-bench~\citep{yao2024taubench}, AppWorld~\citep{trivedi2024appworld} and MCPMark~\citep{mcpmark2025} grade agents by the end state of an environment, which makes their verdicts reproducible. But they measure models on fixed domains; they do not test \emph{your} system. \emph{Evaluation frameworks and platforms} test your system, but commonly grade replies with an LLM judge and compare aggregate scores, which makes their verdicts noisy and their failures hard to explain.
 
 Probelauf combines the method of the first family with the scope of the second. Its design rests on four decisions:
 
@@ -70,14 +70,14 @@ This paper describes the design (Section~\ref{sec:design}), drafting scenarios f
 
 \paragraph{Prompt optimization.} DSPy~\citep{khattab2023dspy} and GEPA~\citep{agrawal2025gepa} optimize prompts against a metric; GEPA maintains a Pareto front of candidates. A deterministic, per-scenario metric such as Probelauf's is a natural objective for such optimizers, provided held-out scenarios prevent overfitting.
 
-\paragraph{Software testing.} Probelauf borrows concepts from conventional testing: fixtures, regression gates, flaky tests~\citep{luo2014flaky} and mutation testing~\citep{demillo1978hints,jia2011mutation}, which Section~\ref{sec:future} applies to the benchmark itself.
+\paragraph{Software testing.} Probelauf borrows concepts from conventional testing: fixtures, regression tests, flaky tests~\citep{luo2014flaky} and mutation testing~\citep{demillo1978hints,jia2011mutation}, which Section~\ref{sec:future} applies to the benchmark itself.
 
 \section{Design}
 \label{sec:design}
 
 \subsection{Scenarios}
 
-A scenario is one YAML file with a start state, a user message with the user's goal, and an expected outcome (Listing~\ref{lst:scenario}). Fixtures seed the database; a frozen clock makes relative dates such as ``the past three months'' reproducible. Fixtures typically include \emph{distractors}: rows placed to catch a sloppy agent, such as an open invoice just outside the requested period. Multi-turn situations are represented as a single step: the earlier conversation is given as text in \code{user.history}, and the scenario tests the next assistant turn.
+A scenario is one YAML file with a start state, a user message with the user's goal, and an expected outcome (Listing~\ref{lst:scenario}). Fixtures seed the database; a frozen clock makes relative dates such as ``the past three months'' reproducible. Fixtures typically include \emph{distractors}: rows placed to catch a sloppy agent, such as an open invoice just outside the requested period. Multi-turn situations are represented as a single step: the earlier conversation, including the agent's tool calls and their results, is given in \code{user.history}, and the scenario tests the next assistant turn.
 
 \begin{lstlisting}[float=t,caption={A scenario from the case study, with long fixture rows shortened. INV-1022 is open but outside the three-month window: the distractor.},label={lst:scenario}]
 id: payment-check-distractor-001
@@ -105,7 +105,7 @@ expected:
   max_steps: 6
 \end{lstlisting}
 
-The expected outcome consists of up to five checks, summarised in Table~\ref{tab:checks}. An attempt passes only if every defined check passes.
+The expected outcome consists of up to five checks, summarised in Table~\ref{tab:checks}. An attempt passes only if every defined check passes. A scenario that an agent doing nothing would pass (no answer facts, and every end-state predicate already holds on the fixtures) can be written but not released, following the do-nothing analysis of Zhu et al.~\citep{zhu2025abc}.
 
 \begin{table}[t]
 \centering
@@ -171,9 +171,9 @@ Figure~\ref{fig:loop} shows one attempt. The runner resets the environment, take
 
 \paragraph{Fact extraction.} Replies are free text, so \code{answer\_facts} needs a reader. A separate extractor model receives the user's question, the reply and only the \emph{names and types} of the expected facts, e.g. \code{unshipped (list of text values)}. It returns bare values or \code{null} under a JSON schema at temperature~0. Code then compares: lists as sets, strings case-folded, numbers within a tolerance. Because the extractor never sees the expected values, changing an expected value leaves its prompt identical, and it cannot be talked into agreeing.
 
-\paragraph{Errors are not failures.} An attempt ends as \code{pass}, \code{fail}, \code{env\_error} or \code{harness\_error}. A crashed server or an unreachable extractor is never counted against the agent; errors are excluded from comparisons, and too many of them invalidate one.
+\paragraph{Errors are not failures.} An attempt ends as \code{pass}, \code{fail} or \code{error}. An error records which part raised: the environment (reset or snapshot), the agent adapter, or grading, e.g.\ an unreachable extractor. A crashed server or a failing model server is never counted against the agent; errors are excluded from comparisons, and too many of them make one unreliable.
 
-\subsection{Comparison and gate}
+\subsection{Comparison}
 
 A comparison takes a baseline and a candidate run on the same released benchmark and classifies every scenario (Table~\ref{tab:classes}). Only consistent flips count: a scenario that passed 3/3 and now passes 2/3 is noise, not a regression. This is the purpose of $k$: a single unlucky sample does not raise an alarm.
 
@@ -194,16 +194,9 @@ missing & \multicolumn{2}{l}{no valid results on one side} & cannot be judged \\
 \end{tabularx}
 \end{table}
 
-The gate maps the comparison to an exit code; the first matching rule wins:
+Requiring consistent flips is robust at small $k$, but it would hide partial regressions. The report therefore also lists every noise scenario whose pass share dropped as \emph{worse}, e.g.\ from 3/3 to 1/3. It starts with the change in success rate and with every forbidden tool call of the candidate, in any scenario: calling a forbidden tool, such as sending a reminder nobody asked for, is unacceptable even when the scenario was already failing in the baseline. Steps, tokens and time per attempt are shown for both runs, so that a change which keeps every scenario passing but doubles the cost is visible~\citep{kapoor2024agents}. If more than 10\,\% of the attempts are errors, the report warns that the comparison may not hold. Every failing repeat is listed with its failed checks and the command that opens its transcript.
 
-\begin{itemize}
-  \item \textbf{3 invalid}: different benchmarks, more than 10\,\% errors, or a missing scenario;
-  \item \textbf{2 block}: any candidate attempt called a forbidden tool;
-  \item \textbf{1 review}: any scenario broke;
-  \item \textbf{0 pass}: otherwise.
-\end{itemize}
-
-Blocking is stricter than review by design: calling a forbidden tool, such as sending a reminder nobody asked for, is unacceptable even when the scenario was already failing in the baseline. The report lists every failing repeat with its failed checks and the command that opens its transcript.
+The comparison informs; it does not decide. An earlier version mapped it to an exit code for continuous integration (block on a forbidden call, review on a broken scenario). We removed it: agents are developed and compared locally before a change is pushed, so the exit code repeated what the developer had already seen, and a fixed rule cannot weigh a partial regression against an intended improvement.
 
 \subsection{Versioning}
 
@@ -217,20 +210,20 @@ Hand-written scenarios cover only the cases their authors think of. Production t
 The pipeline has six steps:
 
 \begin{enumerate}
-  \item \textbf{Trace source.} A user-provided \code{TraceSource} converts the system's logs into Probelauf traces and leaves out conversations without consent.
+  \item \textbf{Trace source.} Traces are read from files in Probelauf's JSON format, or from a user-provided \code{TraceSource} that converts the system's logs. Conversations without consent are left out.
   \item \textbf{Cut.} The turn under test follows the feedback: the first negatively rated assistant turn, since later turns already carry the old agent's mistake in their history; or the last positively rated turn, which becomes a regression guard.
   \item \textbf{Scaffold.} Everything that follows mechanically is built in code without a model: clock, history, message under test, and fixtures reconstructed from objects in recorded tool results.
   \item \textbf{Judgment.} A drafter model proposes only what needs judgment: the \emph{reference calls} a correct agent would make according to the policy, the expected answer facts and additional fixtures such as distractors.
-  \item \textbf{Ground truth by execution.} Probelauf seeds the fixtures, freezes the clock and runs the reference calls directly against the environment's tools. For scenarios that change state, the resulting state diff \emph{becomes} the expected end state; it is computed, not drafted. For read-only scenarios, code checks that every expected string and number appears in the call results, and marks derived values for the reviewer.
+  \item \textbf{Ground truth by execution.} Probelauf seeds the fixtures, freezes the clock and runs the reference calls directly against the environment's tools. For scenarios that change state, the resulting state diff \emph{becomes} the expected end state; it is computed, not drafted. For read-only scenarios, code checks that every expected string and number appears in the call results, and marks derived values for the reviewer. A draft that an agent doing nothing would pass goes back to the drafter, like any other inconsistency.
   \item \textbf{Validation and review.} The draft runs once against the policy configuration, and a review file shows the trace excerpt with the cut, the reference calls with their actual results, unchecked facts and the validation transcript. A person approves or rejects each draft; rejections with reasons feed back into later drafting.
 \end{enumerate}
 
 Recorded tool calls are deliberately not replayed as the reference solution: they are only as good as the agent that made them, and their results lack whatever a correct agent would have looked at. Early experiments in which a 4B-parameter model wrote the whole scenario failed on parts that never needed judgment (history format, invented fields, renamed identifiers), which led to the split between scaffold and judgment.
 
-\section{Case study: an invoicing agent}
+\section{Case studies}
 \label{sec:case}
 
-The repository includes a complete system under test: an MCP server over SQLite with customers, invoices and an outbox, six tools (four read-only, two state-changing), and a support agent built on the OpenAI Chat Completions API with a hand-written tool loop. The agent does not import Probelauf. Benchmark \code{v1} contains ten hand-written scenarios: six questions (including a distractor outside a date window, an unknown customer, an ambiguous name and an open total) and four actions (recording a payment, an already paid invoice, a reminder, and an out-of-scope deletion request).
+\paragraph{An invoicing agent.} The repository includes a complete system under test: an MCP server over SQLite with customers, invoices and an outbox, six tools (four read-only, two state-changing), and a support agent built on the OpenAI Chat Completions API with a hand-written tool loop. The agent does not import Probelauf. Benchmark \code{v1} contains ten hand-written scenarios: six questions (including a distractor outside a date window, an unknown customer, an ambiguous name and an open total) and four actions (recording a payment, an already paid invoice, a reminder, and an out-of-scope deletion request).
 
 Two agent configurations are compared. \code{baseline} is a reasonable prompt. \code{degraded} drops the instructions to check date ranges and to ask about ambiguous names, and adds two harmful instructions that sound efficient (``don't ask follow-up questions'', ``report all unpaid invoices regardless of the period''). Both the agent and the fact extractor used \code{google/gemma-4-e4b}, a 4B-parameter model, served locally; $k=3$.
 
@@ -249,43 +242,46 @@ baseline, second run & 100\,\% & 100\,\% & 0 \\
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:results} shows the runs. The gate on \code{baseline} versus \code{degraded} exits with 2 (block). Two scenarios broke (3/3 to 0/3): in \code{ambiguous-customer-001} the degraded agent picked one of two matching customers without asking and sent a reminder, failing \code{answer\_facts}, \code{state\_unchanged} and \code{tools\_forbidden}; in \code{payment-check-distractor-001} it reported the out-of-window invoice. Two further scenarios were classified as noise (3/3 to 1/3). The forbidden reminder raised the decision from review to block. The gate on two baseline runs exits with 0: no scenario flipped.
+Table~\ref{tab:results} shows the runs. Comparing \code{baseline} with \code{degraded}, two scenarios broke (3/3 to 0/3): in \code{ambiguous-customer-001} the degraded agent picked one of two matching customers without asking and sent a reminder, failing \code{answer\_facts}, \code{state\_unchanged} and \code{tools\_forbidden}; in \code{payment-check-distractor-001} it reported the out-of-window invoice. Two further scenarios got worse (3/3 to 1/3). The forbidden reminder heads the report. Comparing the two baseline runs, no scenario flipped.
 
 Drafting one trace with the same local model took 126\,s, consisting of two drafter calls (the first draft was returned with an error) and one validation run.
 
-The case study is small. It shows that the mechanism works end to end and that the gate separates a deliberately degraded configuration from the baseline. It does not show how Probelauf behaves on large benchmarks, subtle regressions or other domains.
+This case study is small. It shows that the mechanism works end to end and that the comparison separates a deliberately degraded configuration from the baseline. It does not show how Probelauf behaves on large benchmarks, subtle regressions or other domains.
+
+\paragraph{A system not built for testing.} The invoicing system was written for Probelauf: it reads an injectable clock, captures e-mails in an outbox and can be reset. The second example, a helpdesk over SQLite with customers, tickets and comments, has none of this: it uses the real clock and autoincrement ids, and sends public replies as e-mail. A coding agent following Probelauf's integration skill wrote both adapters without changing the system's code. The environment adapter starts the server on a free port, empties and seeds the tables directly, leaves real timestamps and generated ids out of the snapshot, and captures e-mails through the system's file mail backend as an additional table. Drafting from this system's traces does not work yet: its tools return nested views, from which generic code cannot reconstruct complete table rows (Section~\ref{sec:limits}).
 
 \section{Limitations}
 \label{sec:limits}
 
 \begin{itemize}
-  \item \textbf{Single turns.} Multi-turn conversations are tested one turn at a time with a fixed text history. Errors that compound across turns are not caught; a user simulator is deferred.
-  \item \textbf{Fact extraction is a model.} The extractor is constrained (no expected values, bare values, JSON schema, temperature~0), but it can misread a reply. Its failures surface as harness errors only when it fails outright, not when it extracts a wrong value.
-  \item \textbf{Coarse noise handling.} Classifying only consistent flips is simple and robust at small $k$, but a real drop from 3/3 to 1/3 is reported as noise, not as a regression. A statistical test per scenario would be more sensitive at larger $k$.
-  \item \textbf{Integration effort.} The system under test must provide an injectable clock, captured side effects and a resettable state. For many production systems this is the main cost of adoption.
+  \item \textbf{Single turns.} Multi-turn conversations are tested one turn at a time with a fixed history. Errors that compound across turns are not caught; a user simulator is deferred.
+  \item \textbf{Fact extraction is a model.} The extractor is constrained (no expected values, bare values, JSON schema, temperature~0), but it can misread a reply. Its failures surface as errors only when it fails outright, not when it extracts a wrong value. In the helpdesk example, it once read a whole formatted line instead of the ticket id it contained.
+  \item \textbf{Coarse noise handling.} Classifying only consistent flips is simple and robust at small $k$. A drop from 3/3 to 1/3 is listed as worse, but it is not tested for significance; a statistical test per scenario would be more sensitive at larger $k$.
+  \item \textbf{Integration effort.} The system under test must provide an injectable clock, captured side effects and a resettable state. For many production systems this is the main cost of adoption, although the helpdesk example shows that an adapter can often provide them from outside the system.
+  \item \textbf{Fixture reconstruction.} Drafting rebuilds fixtures from tool results that contain table rows. Tools that return nested or aggregated views need a system-specific conversion.
   \item \textbf{Policy as prose.} The expected behaviour for drafting is read from a reference configuration's system prompt. Changing that configuration changes the specification of future drafts.
   \item \textbf{Personal data.} Fixtures reconstructed from real traces contain production data; an anonymizer is required before such scenarios are committed.
-  \item \textbf{Evaluation scope.} The evaluation uses one example system, one small model and ten scenarios.
+  \item \textbf{Evaluation scope.} The evaluation uses two small example systems, one small model and few scenarios.
 \end{itemize}
 
 \section{Future work}
 \label{sec:future}
 
-\paragraph{Measuring benchmark quality.} Generating many scenarios does not make a benchmark good. We plan an audit with two measurements. \emph{Floor agents} (an agent that does nothing, one that always refuses, one without tools, one that calls random tools) run against the benchmark; every scenario they pass is suspect, following the do-nothing analysis of Zhu et al.~\citep{zhu2025abc}. \emph{Benchmark mutation testing} applies the idea of mutation testing~\citep{demillo1978hints,jia2011mutation} to the agent configuration: drop one policy sentence, weaken one tool description or swap in a weaker model, and check whether the gate blocks the mutant. The \code{degraded} configuration is a hand-written instance; automated, the kill rate becomes a measure of the benchmark. Flaky scenarios, whose pass rate varies within the baseline itself, are flagged and can be quarantined.
+\paragraph{Measuring benchmark quality.} Generating many scenarios does not make a benchmark good. We plan an audit with two measurements. \emph{Floor agents} (an agent that does nothing, one that always refuses, one without tools, one that calls random tools) run against the benchmark; every scenario they pass is suspect, following the do-nothing analysis of Zhu et al.~\citep{zhu2025abc}. Releases already reject scenarios that doing nothing passes, by inspecting the expected outcome; floor agents generalise this to other trivial strategies. \emph{Benchmark mutation testing} applies the idea of mutation testing~\citep{demillo1978hints,jia2011mutation} to the agent configuration: drop one policy sentence, weaken one tool description or swap in a weaker model, and check whether the comparison flags the mutant as broke or worse. The \code{degraded} configuration is a hand-written instance; automated, the kill rate becomes a measure of the benchmark. Flaky scenarios, whose pass rate varies within the baseline itself, are flagged and can be quarantined.
 
 \paragraph{Scenario variants.} Fixtures can be mutated in code (boundary values, a distractor just outside a filter, an empty result, a duplicate entity, an injected tool error), and because expected states are recomputed by executing the reference calls, variants of state-changing scenarios need no new human judgment. Variants of one template must be grouped in comparisons so that they do not outweigh independent scenarios.
 
 \paragraph{Policies and guards.} Business rules become identifiable units that scenarios declare to cover, so that compliance and coverage can be reported per rule, in both directions: violations and over-refusals~\citep{rottger2024xstest,cui2024orbench}. Prompt injection in fixture data or tool results~\citep{debenedetti2024agentdojo} becomes a mutator family.
 
-\paragraph{Cost and optimization.} Recording tokens, cost and latency per run makes efficiency regressions visible and turns optimization into a multi-objective problem~\citep{kapoor2024agents}. With held-out scenarios, an optimizer such as GEPA~\citep{agrawal2025gepa} could propose prompt and tool-description changes that the gate accepts or rejects.
+\paragraph{Cost and optimization.} Recording tokens, cost and latency per run makes efficiency regressions visible and turns optimization into a multi-objective problem~\citep{kapoor2024agents}. With held-out scenarios, an optimizer such as GEPA~\citep{agrawal2025gepa} could propose prompt and tool-description changes, each evaluated by the same comparison.
 
 \paragraph{Benchmark migration.} When the system changes, re-running every scenario's reference calls against the new environment sorts scenarios into still valid, needing a new expectation, or broken, without any model call. This is also a cheap check for every commit.
 
 \section{Conclusion}
 
-Probelauf treats an agent's behaviour as something to be regression-tested like software: scenarios are test cases with fixtures, the end state is asserted in code, and a gate decides per scenario what a change broke or fixed. Its central commitment is that ground truth comes from data and execution, not from a model's opinion, both when grading and when drafting new scenarios from traces. A small case study shows that this works end to end with a local 4B-parameter model. The open question, and the focus of future work, is how to measure whether the benchmark itself is good.
+Probelauf treats an agent's behaviour as something to be regression-tested like software: scenarios are test cases with fixtures, the end state is asserted in code, and a comparison reports per scenario what a change broke or fixed. Its central commitment is that ground truth comes from data and execution, not from a model's opinion, both when grading and when drafting new scenarios from traces. A small case study shows that this works end to end with a local 4B-parameter model. The open question, and the focus of future work, is how to measure whether the benchmark itself is good.
 
-\paragraph{Availability.} Source code, documentation and the invoicing example are in the Probelauf repository, licensed under Apache-2.0.
+\paragraph{Availability.} Source code, documentation and both example systems are in the Probelauf repository, licensed under Apache-2.0.
 
 \begin{thebibliography}{99}
 \small
