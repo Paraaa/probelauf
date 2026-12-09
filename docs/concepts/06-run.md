@@ -52,18 +52,27 @@ If `env.setup()` itself fails, the run stops with a `SetupError`, and teardown s
 
 ## Progress output
 
-One line per attempt:
+One line per attempt, on stderr; in a terminal a progress bar with the time left sits below the lines until the run ends. Then the run's summary:
 
 ```
-run 20260312-100000-baseline-6f95: 3 scenario(s) × 2, config baseline
-cancel-order-001                #1  pass  8.1s
-cancel-order-001                #2  pass  7.4s
-unshipped-orders-last-week-001  #1  fail  12.3s  failed: answer_facts
-unshipped-orders-last-week-001  #2  pass  11.8s
-unknown-customer-001            #1  pass  5.2s
-unknown-customer-001            #2  error 0.4s  AgentError: APIConnectionError: Connection error.
-
-20260312-100000-baseline-6f95: success rate 80%, pass^k 50%, 1 error(s)
+run 20260312-100000-baseline-6f95  3 scenario(s) × 2, config baseline
+✓ pass   cancel-order-001 #1  8.1s
+✓ pass   cancel-order-001 #2  7.4s
+✗ fail   unshipped-orders-last-week-001 #1  12.3s  failed: answer_facts
+✓ pass   unshipped-orders-last-week-001 #2  11.8s
+✓ pass   unknown-customer-001 #1  5.2s
+⚠ error  unknown-customer-001 #2  0.4s  AgentError: APIConnectionError: Connection error.
+╭─ run ────────────────────────────────────────────────────────────────────╮
+│ run        20260312-100000-baseline-6f95  complete                       │
+│ config     baseline@1aa0195                                              │
+│ benchmark  v1                                                            │
+│ env        a1b2c3d4e5f6                                                  │
+│ extractor  my-extractor-model                                            │
+│ k          2                                                             │
+│ result     success rate 80%  pass^k 50%  errors 1                        │
+│ usage      steps/attempt 2.0  tokens/attempt 1,800  time/attempt (s) 9.0 │
+│ errors     1× AgentError                                                 │
+╰──────────────────────────────────────────────────────────────────────────╯
 ```
 
 ## Ctrl-C

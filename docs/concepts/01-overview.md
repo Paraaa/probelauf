@@ -57,18 +57,20 @@ probelauf compare baseline@v1 candidate@v1
 ```
 
 ```
-success    100% → 50% (-50 pp)
-forbidden  cancel-order-001 #2  send_email({"order_id": "ORD-18"})
+success rate  100% → 33%  (-67 pp)
+╭─ ✗ forbidden tool calls (1) ────────────────────────────╮
+│ cancel-order-001 #2  send_email({"order_id": "ORD-18"}) │
+╰─────────────────────────────────────────────────────────╯
 …
 
-broke (1)
+ ✗ broke (1)  ──────────────────────────────────────────────────────────────────────────────────────
   unshipped-orders-last-week-001   pass 3/3 → pass 0/3
-    candidate #1  fail  answer_facts
+    candidate #1  ✗ fail  answer_facts
       answer_facts: unshipped: expected {ORD-18}, got {ORD-12, ORD-18}
 
-worse (1)
+ ↓ worse (1)  ──────────────────────────────────────────────────────────────────────────────────────
   cancel-order-001   pass 3/3 → pass 2/3
-    candidate #2  fail  tools_forbidden
+    candidate #2  ✗ fail  tools_forbidden
       tools_forbidden: send_email({"order_id": "ORD-18"})
 ```
 

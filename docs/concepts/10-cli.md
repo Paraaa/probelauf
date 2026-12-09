@@ -12,6 +12,19 @@ Everything is available through the `probelauf` command. Run it with `uv run pro
 
 Global options go before the command: `probelauf --debug run -c baseline`.
 
+## Output
+
+Every command prints its result in one of two formats, chosen with `--format` / `-f`:
+
+| Format | Prints |
+|---|---|
+| `text` (default) | for people: tables, panels and colours in a terminal, plain text with symbols (✓ ✗ ⚠) everywhere else |
+| `json` | for tools: the command's output model as JSON, the same data the text view is rendered from |
+
+Results go to **stdout**. Progress (one line per attempt or trace, and a live progress bar in a terminal), hints and errors go to **stderr**, so `probelauf run -c baseline -f json > run.json` writes clean JSON while you watch the progress.
+
+Colours mean the same everywhere: red is worse or forbidden, yellow needs attention, green is better, grey is secondary. Without a terminal (a pipe, a file, CI) there are no colours and no progress bar, and lines are at most 100 characters wide. `NO_COLOR=1` turns colours off in a terminal, `FORCE_COLOR=1` turns them on in CI logs that show them.
+
 ## Commands
 
 | Command | Does |
@@ -19,11 +32,11 @@ Global options go before the command: `probelauf --debug run -c baseline`.
 | `init [PATH] [--example NAME]` | Creates `.probelauf/` in `PATH` (default: the current directory) with `probelauf.toml`, a `baseline` config, an example scenario, an example trace and adapter templates to fill in. With `--example NAME` it copies a bundled example system instead (`invoicing` or `ticketing`), next to an empty `.probelauf/`, to follow the [tutorial](../tutorial/index.md) with; that needs `pip install 'probelauf[examples]'`. Refuses to overwrite existing files. |
 | `validate [--env]` | Checks scenarios, configs, adapter factories, the policy config and benchmarks, and warns about drafts that don't load. With `--env` it also starts the environment and re-runs the tool calls in each scenario's history against its fixtures (needs a [`DraftingEnvironment`](12-drafting.md)). Exit `1` on any error. |
 | `release NAME` | Freezes the current scenarios as benchmark `NAME`, recording the environment version. |
-| `run -c CONFIG [-b BENCHMARK] [-k N] [--only GLOB]` | Runs the scenarios and prints one line per attempt, then a summary. Without `-b` it's a draft run. |
-| `runs [-c CONFIG] [-b BENCHMARK]` | Lists runs, oldest first: id, config, benchmark, environment, k, success rate. |
-| `show RUN [SCENARIO] [--repeat N] [--failed] [--format text\|json]` | A run's summary, or attempts in detail: checks, conversation history, tool calls, reply, extracted facts, state diff. `--repeat` picks one repeat, `--failed` only attempts that didn't pass. Both work without a scenario: `show RUN --failed` shows every failed attempt of the run. `--format json` prints the run's metadata and results, or a list of `{result, transcript}`. |
-| `compare BASELINE CANDIDATE [--format text\|json]` | The comparison report: success rate change, forbidden calls, broke, worse, fixed and noise scenarios. `json` is for other tools (see [the JSON report](08-comparing-runs.md#the-json-report)). |
-| `draft [--only GLOB] [--limit N]` | Drafts scenarios from new traces into `drafts/`, with a review file each, and shows progress and the estimated time left. `--limit` caps the number of traces per run. See [Drafting from traces](12-drafting.md). |
+| `run -c CONFIG [-b BENCHMARK] [-k N] [--only GLOB]` | Runs the scenarios, shows one line per attempt and the progress, then the run's summary. Without `-b` it's a draft run. |
+| `runs [-c CONFIG] [-b BENCHMARK]` | Lists runs, oldest first: id, config, benchmark, environment, k, success rate, pass^k and errors. |
+| `show RUN [SCENARIO] [--repeat N] [--failed]` | A run's summary, or attempts in detail: checks, conversation history, tool calls, reply, extracted facts, state diff. `--repeat` picks one repeat, `--failed` only attempts that didn't pass. Both work without a scenario: `show RUN --failed` shows every failed attempt of the run. |
+| `compare BASELINE CANDIDATE` | The comparison report: success rate change, forbidden calls, metrics, broke, worse, fixed and noise scenarios. Its JSON is described in [the JSON report](08-comparing-runs.md#the-json-report). |
+| `draft [--only GLOB] [--limit N]` | Drafts scenarios from new traces into `drafts/`, with a review file each, and shows progress and the time left. `--limit` caps the number of traces per run. See [Drafting from traces](12-drafting.md). |
 | `drafts` | Lists the drafts waiting for review, with archetype, validation status and source trace. |
 | `approve ID` | Validates a draft and moves it to `scenarios/`. |
 | `reject ID --reason TEXT [--redraft]` | Deletes a draft and records the reason in `drafts/rejected.jsonl` for the drafter. With `--redraft`, its trace is drafted again on the next `draft`. |

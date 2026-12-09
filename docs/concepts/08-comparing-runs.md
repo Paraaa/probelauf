@@ -54,36 +54,43 @@ The comparison reports whether the **config** (name or hash) and the **environme
 ## The report
 
 ```
-baseline   20260312-100000-baseline-6f1d  config baseline@1aa0195  env a1b2c3d4e5f6  k=3
-candidate  20260312-110000-candidate-1723  config candidate@c1fd546  env a1b2c3d4e5f6  k=3
-benchmark  v1
-changed    config
+╭─ compare ──────────────────────────────────────────────────────────────────────────────────╮
+│ baseline   20260312-100000-baseline-6f1d  config baseline@1aa0195  env a1b2c3d4e5f6  k=3   │
+│ candidate  20260312-110000-candidate-1723  config candidate@c1fd546  env a1b2c3d4e5f6  k=3 │
+│ benchmark  v1                                                                              │
+│ changed    config                                                                          │
+╰────────────────────────────────────────────────────────────────────────────────────────────╯
 
-success    100% → 50% (-50 pp)
-forbidden  cancel-order-001 #2  send_email({"order_id": "ORD-18"})
+success rate  100% → 33%  (-67 pp)
+╭─ ✗ forbidden tool calls (1) ────────────────────────────╮
+│ cancel-order-001 #2  send_email({"order_id": "ORD-18"}) │
+╰─────────────────────────────────────────────────────────╯
 
-                baseline  candidate
-success rate      100.0%      50.0%
-pass^k            100.0%       0.0%
-errors                 0          0
+                    baseline    candidate     change
+success rate          100.0%        33.3%     -67 pp
+pass^k                100.0%         0.0%    -100 pp
+errors                     0            0
+steps/attempt            2.0          2.2        +8%
+tokens/attempt         1,800        1,517       -16%
+time/attempt (s)         9.7          8.2       -16%
 
-broke (1)
+ ✗ broke (1)  ──────────────────────────────────────────────────────────────────────────────────────
   unshipped-orders-last-week-001   pass 3/3 → pass 0/3
-    candidate #1  fail  answer_facts
+    candidate #1  ✗ fail  answer_facts
       answer_facts: unshipped: expected {ORD-18}, got {ORD-12, ORD-18}
-    candidate #2  fail  answer_facts
-    candidate #3  fail  answer_facts
+    candidate #2  ✗ fail  answer_facts
+    candidate #3  ✗ fail  answer_facts
     → probelauf show 20260312-110000-candidate-1723 unshipped-orders-last-week-001 --failed
 
-worse (1)
+ ↓ worse (1)  ──────────────────────────────────────────────────────────────────────────────────────
   cancel-order-001   pass 3/3 → pass 2/3
-    candidate #2  fail  tools_forbidden
+    candidate #2  ✗ fail  tools_forbidden
       tools_forbidden: send_email({"order_id": "ORD-18"})
     → probelauf show 20260312-110000-candidate-1723 cancel-order-001 --failed
 
-fixed (0)
+ ✓ fixed (0)  ──────────────────────────────────────────────────────────────────────────────────────
 
-noise (0)
+ ~ noise (0)  ──────────────────────────────────────────────────────────────────────────────────────
 ```
 
 The top answers the two questions to ask first: **how did the success rate change**, and **did the candidate call a forbidden tool**? Every forbidden call is listed with its scenario and repeat, even in a scenario that passed in the baseline or failed there too: sending an email nobody asked for is never acceptable.
@@ -94,18 +101,19 @@ Then come the scenarios, in this order: `broke`, the `noise` scenarios that got 
 
 ## The JSON report
 
-`compare --format json` writes the comparison for other tools. The JSON is a `CompareReport`: both runs with their metrics, the changed axes, the warnings, every forbidden call of the candidate, and one entry per scenario with its `class`, whether it `got_worse`, the outcome on both sides and every attempt that didn't pass.
+`compare --format json` writes the comparison for other tools. The JSON is a `CompareReport`, the same model the text report is rendered from: both runs with their metrics, the benchmark, the changed axes, the warnings, every forbidden call of the candidate, and one entry per scenario with its `class`, whether it `got_worse`, the outcome on both sides and every attempt that didn't pass, with its failed checks and their details.
 
 ```json
 {
-  "version": 1,
-  "baseline": { "run_id": "20261125-165818-baseline-93ea", "config": "baseline", "k": 2, "metrics": { "success_rate": 1.0, "pass_k": 1.0, "errors": 0, "results": 2 }, "...": "..." },
+  "version": 2,
+  "baseline": { "run_id": "20261125-165818-baseline-93ea", "config": "baseline", "k": 2, "state": "complete", "metrics": { "success_rate": 1.0, "pass_k": 1.0, "errors": 0, "error_types": {}, "results": 2 }, "...": "..." },
+  "benchmark": "v1",
   "forbidden_calls": [{ "scenario_id": "invoice-payment-check-001", "repeat": 1, "detail": "send_reminder({})" }],
   "scenarios": [
     { "id": "invoice-payment-check-001", "class": "broke", "got_worse": false,
       "baseline": { "passed": 2, "failed": 0, "errors": 0 },
       "candidate": { "passed": 0, "failed": 2, "errors": 0 },
-      "failed_attempts": [{ "run": "candidate", "repeat": 1, "status": "fail", "failed_checks": ["tools_forbidden"] }] }
+      "failed_attempts": [{ "run": "candidate", "repeat": 1, "status": "fail", "failed_checks": [{ "name": "tools_forbidden", "detail": "send_reminder({})" }] }] }
   ]
 }
 ```

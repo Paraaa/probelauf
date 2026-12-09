@@ -352,7 +352,7 @@ def _attempt_panel(a: AttemptReport) -> RenderableType:
         )
     checks = Table.grid(padding=(0, 1))
     checks.add_column(no_wrap=True)
-    checks.add_column()
+    checks.add_column(overflow="fold")
     for check in r.checks:
         mark = Text("✓", style="good") if check.passed else Text("✗", style="bad")
         line = Text(check.name, style="" if check.passed else "bad")
@@ -361,7 +361,7 @@ def _attempt_panel(a: AttemptReport) -> RenderableType:
         checks.add_row(mark, line)
     body = Table.grid(padding=(0, 2))
     body.add_column(no_wrap=True)
-    body.add_column()
+    body.add_column(overflow="fold")
     if t is None:
         body.add_row("", Text("(no transcript)", style="muted"))
     else:

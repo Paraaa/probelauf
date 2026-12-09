@@ -47,27 +47,11 @@ Probelauf answers with data from your own system:
 
 ## What you get
 
-A prompt edit that "makes the agent more efficient", on the tutorial's invoicing system (real run, `google/gemma-4-e4b`, 2026-12-08):
+A prompt edit that "makes the agent more efficient", on the tutorial's invoicing system (real run, `google/gemma-4-e4b`, 2026-12-09):
 
-```
-success    100% → 80% (-20 pp)
-forbidden  none
+![The probelauf compare report: success rate 100% to 93%, no forbidden tool calls, pass^k 100% to 80%, one scenario worse: ask-customer-clarification-001 from 3 of 3 to 2 of 3, because the agent didn't ask which customer was meant](/images/compare.svg)
 
-                baseline  candidate
-pass^k            100.0%      60.0%
-tokens/attempt     1,962      2,277  +16%
-time/attempt        13.0       16.9  +30%
-
-worse (2)
-  ask-for-customer-clarification-001   pass 3/3 → pass 2/3
-    candidate #3  fail  answer_facts
-      answer_facts: asked_which_customer: expected true, got false
-  payment-check-distractor-001   pass 3/3 → pass 1/3
-    candidate #1  fail  answer_facts
-      answer_facts: unpaid: expected {INV-1043}, got {INV-1022, INV-1043}
-```
-
-Two scenarios that were reliable no longer are, and the "efficient" prompt costs 16% more tokens. Every line traces back to a check on the reply, the end state or the tool calls, and `probelauf show` opens the transcripts behind it. [Tutorial chapter 7](tutorial/07-check-a-change.md) walks through this report.
+A scenario that was reliable no longer is: in one of three attempts the agent picked one of two customers named Mark instead of asking. The "efficient" prompt also made every attempt 19% slower. Each line traces back to a check on the reply, the end state or the tool calls, and `probelauf show` opens the transcripts behind it. [Tutorial chapter 7](tutorial/07-check-a-change.md) walks through this report.
 
 ## What it isn't
 

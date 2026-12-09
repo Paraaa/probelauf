@@ -1,7 +1,7 @@
 # 3. A first scenario
 
 ::: info Measured output
-The output on this page is from a real run on 2026-12-08 with `google/gemma-4-e4b` in LM Studio. Your run ids, timings and the agent's wording will differ.
+The output on this page is from a real run on 2026-12-09 with `google/gemma-4-e4b` in LM Studio. Your run ids, timings and the agent's wording will differ.
 :::
 
 A **scenario** is one test case: what the world looks like, what the user asks, and what must be true afterwards. If you know unit tests, it's *arrange, act, assert*. You write two now: a question and an action.
@@ -50,14 +50,23 @@ uv run probelauf validate
 uv run probelauf run -c baseline -k 1
 ```
 
-Without `-b`, this is a **draft run** over the current scenarios: the way to try scenarios while you write them. Probelauf starts the server, resets it before each attempt and prints one line per attempt:
+Without `-b`, this is a **draft run** over the current scenarios: the way to try scenarios while you write them. Probelauf starts the server, resets it before each attempt and prints one line per attempt, with a progress bar below them while it runs. Then it sums up the run:
 
 ```
-run 20261208-193325-baseline-ac39: 2 scenario(s) × 1, config baseline
-mark-paid-001                #1  pass  9.1s
-payment-check-distractor-001 #1  pass  27.6s
-
-20261208-193325-baseline-ac39: success rate 100%, pass^k 100%, 0 error(s)
+run 20261209-194607-baseline-662b  2 scenario(s) × 1, config baseline
+✓ pass   mark-paid-001 #1  9.2s
+✓ pass   payment-check-distractor-001 #1  23.2s
+╭─ run ─────────────────────────────────────────────────────────────────────╮
+│ run        20261209-194607-baseline-662b  complete                        │
+│ config     baseline@1aa0195                                               │
+│ benchmark  draft                                                          │
+│ env        src-b60328abec97                                               │
+│ extractor  google/gemma-4-e4b                                             │
+│ k          1                                                              │
+│ result     success rate 100%  pass^k 100%  errors 0                       │
+│ usage      steps/attempt 2.0  tokens/attempt 2,346  time/attempt (s) 16.2 │
+╰───────────────────────────────────────────────────────────────────────────╯
+details: probelauf show 20261209-194607-baseline-662b --failed
 ```
 
 ## Look inside
@@ -69,20 +78,25 @@ uv run probelauf show baseline@draft payment-check-distractor-001
 ```
 
 ```
-=== payment-check-distractor-001 #1  pass  27.6s
-usage: 2,485 in, 1,069 out, 4 model call(s)
-  pass  answer_facts
-  pass  state_unchanged
-  pass  tools_forbidden
-  pass  max_steps: 3 ≤ 6
-
-  user:  Did Mark Weber pay all his invoices from the past three months?
-  tool:  get_current_date({}) → "2026-10-14"
-  tool:  find_customers({"name": "Mark Weber"}) → [{"id": "C-1182", "name": "Mark Weber", ...}]
-  tool:  get_invoices({"customer_id": "C-1182", "date_from": "2026-07-15", "date_to": "2026-10-14"}) → [{"id": "INV-1031", ...
-  reply: No, Mark Weber has an outstanding invoice. Invoice **INV-1043** is currently open.
-  facts: {"unpaid": ["INV-1043"], "all_paid": false}
-  state: unchanged
+╭─ payment-check-distractor-001 #1  ✓ pass  23.2s ─────────────────────────────────────────────────╮
+│ 2,485 tokens in, 930 out, 4 model call(s)                                                        │
+│ ✓ answer_facts                                                                                   │
+│ ✓ state_unchanged                                                                                │
+│ ✓ tools_forbidden                                                                                │
+│ ✓ max_steps: 3 ≤ 6                                                                               │
+│                                                                                                  │
+│ user   Did Mark Weber pay all his invoices from the past three months?                           │
+│ tool   get_current_date({}) → "2026-10-14"                                                       │
+│ tool   find_customers({"name": "Mark Weber"}) → [{"id": "C-1182", "name": "Mark Weber", "email": │
+│        "mark.weber@example.com"}]                                                                │
+│ tool   get_invoices({"customer_id": "C-1182", "date_from": "2026-07-15", "date_to":              │
+│        "2026-10-14"}) → [{"id": "INV-1031", "customer_id": "C-1182", "date": "2026-07-20",       │
+│        "due_date": null, "amount_cents": 125000, "currency": "EUR", "status": "paid", "paid_at": │
+│        "2…                                                                                       │
+│ reply  No, Mark Weber has an outstanding invoice. Invoice **INV-1043** is currently open.        │
+│ facts  {"unpaid": ["INV-1043"], "all_paid": false}                                               │
+│ state  unchanged                                                                                 │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
 `baseline@draft` means "the newest draft run of config `baseline`". `show` prints each check with its reason, the tokens the agent used, every tool call with arguments and result, the reply, the facts the extractor read, and the change in the data. Here the agent called `get_current_date`, filtered by date and so never saw INV-1022, and the extractor read `unpaid: [INV-1043]` from a reply that doesn't contain the word "unpaid" at all.
@@ -94,13 +108,14 @@ uv run probelauf run -c baseline -k 1 --only payment-check-distractor-001
 ```
 
 ```
-payment-check-distractor-001 #1  fail  27.6s  failed: answer_facts
+run 20261209-194641-baseline-42c7  1 scenario(s) × 1, config baseline
+✗ fail   payment-check-distractor-001 #1  23.2s  failed: answer_facts
 ```
 
 `show baseline@draft payment-check-distractor-001 --failed` now gives the reason:
 
 ```
-  FAIL  answer_facts: unpaid: expected {INV-1022, INV-1043}, got {INV-1043}
+✗ answer_facts: unpaid: expected {INV-1022, INV-1043}, got {INV-1043}
 ```
 
 The agent did exactly the same as before; only your expectation changed. Undo the change.
