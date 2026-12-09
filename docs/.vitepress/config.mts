@@ -87,6 +87,7 @@ export default defineConfig({
         text: 'Reference',
         items: [
           { text: 'Glossary', link: '/concepts/glossary' },
+          { text: 'Errors', link: '/concepts/errors' },
           { text: 'References', link: '/references' },
         ],
       },

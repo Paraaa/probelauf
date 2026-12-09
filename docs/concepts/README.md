@@ -8,6 +8,7 @@ Probelauf turns a tool-using LLM agent's service into a benchmark and runs it ag
 | | [Quickstart](quickstart.md) | How do I see it catch a regression, using the bundled example? |
 | | [Tutorial](../tutorial/index.md) | How do I learn every part of Probelauf, step by step? |
 | | [Glossary](glossary.md) | What does this term mean? |
+| | [Errors](errors.md) | What does this error mean, and what caused it? |
 | | [References](../references.md) | Which papers does the documentation cite? |
 
 ## Concepts

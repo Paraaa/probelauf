@@ -35,7 +35,7 @@ Global options go before the command: `probelauf --debug run -c baseline`.
 | Command | Exit code |
 |---|---|
 | any, on success | `0` |
-| any, on an error (no project, unknown config, invalid scenario, …) | `1`, with one `error: ...` line on stderr |
+| any, on an error (no project, unknown config, invalid scenario, …; see [Errors](errors.md)) | `1`, with one `error: ...` line on stderr |
 | `validate` with problems | `1` |
 
 `run` exits `0` even if attempts fail, and `compare` exits `0` whatever it finds: failing scenarios are results, not errors.

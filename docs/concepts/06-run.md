@@ -48,7 +48,7 @@ Every attempt gets one status:
 
 **Errors never count as agent failures.** They're recorded and the run continues with the next attempt. The result keeps the error's type next to its message, and the type says what raised: `ResetError` or `SnapshotError` for the environment, `AgentError` for the agent adapter, `GradingError` for grading. The message names the exception behind it (`AgentError: JSONDecodeError: …`). `probelauf show` and `compare` count errors by type. An agent that crashes is an `AgentError`, not a `fail`: the adapter can't reliably tell a bug in the agent from a failing model server. When comparing runs, errors are left out of the classification. Too many of them make the comparison invalid.
 
-If `env.setup()` itself fails, the run stops with a `SetupError`, and teardown still runs.
+If `env.setup()` itself fails, the run stops with a `SetupError`, and teardown still runs. All error classes are listed under [Errors](errors.md).
 
 ## Progress output
 
