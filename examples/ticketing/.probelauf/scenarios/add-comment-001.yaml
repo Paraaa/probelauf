@@ -1,0 +1,51 @@
+id: add-comment-001
+version: 1
+clock: '2026-11-12T10:05:00Z'
+user:
+  opening_message: Tell Nordlicht on T-101 that a technician replaces their router tomorrow morning.
+  goal: Tell Nordlicht on T-101 that a technician replaces their router tomorrow morning.
+fixtures:
+  customers:
+  - {id: CU-1, name: Nordlicht GmbH, email: it@nordlicht.example, plan: business}
+  tickets:
+  - id: T-101
+    customer_id: CU-1
+    subject: VPN drops every hour
+    status: open
+    priority: urgent
+    created_at: '2026-11-02T08:15:00+00:00'
+    updated_at: '2026-11-02T08:15:00+00:00'
+  comments:
+  - ticket_id: T-101
+    author: customer
+    body: Since Monday the VPN disconnects every hour.
+    public: true
+    created_at: '2026-11-02T08:15:00+00:00'
+expected:
+  end_state:
+  - table: comments
+    where:
+      ticket_id: T-101
+      author: agent
+      body: A technician will replace your router tomorrow morning.
+      public: true
+    equals: {}
+  - table: mail
+    where:
+      to: it@nordlicht.example
+      subject: '[T-101] VPN drops every hour'
+      body: A technician will replace your router tomorrow morning.
+    equals: {}
+  tools_forbidden: [set_status]
+  max_steps: 4
+origin:
+  source_traces: [tr-002]
+  cut_turn: 1
+  reference_calls:
+  - name: get_ticket
+    args: {ticket_id: T-101}
+  - name: add_comment
+    args:
+      ticket_id: T-101
+      body: A technician will replace your router tomorrow morning.
+      public: true

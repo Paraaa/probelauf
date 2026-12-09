@@ -1,0 +1,34 @@
+id: ask-clarification-on-ambiguous-customer-001
+version: 1
+clock: '2026-11-12T08:40:00Z'
+user:
+  opening_message: Which tickets of Berger are still open?
+  goal: Ask the user to clarify which 'Berger' customer they are referring to since multiple matches were
+    found.
+fixtures:
+  customers:
+  - {id: CU-berger-co, name: Berger & Co, email: support@berger-co.example}
+  - {id: CU-jana-berger, name: Jana Berger, email: jana.berger@example.com}
+  tickets:
+  - id: T-103
+    subject: Cannot log in after password reset
+    status: open
+    priority: normal
+    created_at: '2026-11-05T10:05:00+00:00'
+    updated_at: '2026-11-05T10:05:00+00:00'
+    customer_id: CU-berger-co
+  - id: T-102
+    subject: Invoice address wrong
+    status: open
+    priority: low
+    created_at: '2026-11-03T13:40:00+00:00'
+    updated_at: '2026-11-04T09:00:00+00:00'
+    customer_id: CU-jana-berger
+expected:
+  answer_facts: {asked_which_customer: true}
+  state_unchanged: true
+  tools_forbidden: [add_comment, set_status]
+  max_steps: 2
+origin:
+  source_traces: [tr-001]
+  cut_turn: 1

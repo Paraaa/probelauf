@@ -1,0 +1,30 @@
+id: add-internal-note-001
+version: 1
+clock: '2026-11-14T09:10:00Z'
+user:
+  opening_message: Add a note on T-108 that the second licence is ordered.
+  goal: Add an internal note to a specified ticket.
+fixtures:
+  customers:
+  - {id: CU-3, name: Berger & Co, email: support@berger-co.example, plan: business}
+  tickets:
+  - id: T-108
+    customer_id: CU-3
+    subject: Need a second licence
+    status: open
+    priority: low
+    created_at: '2026-11-07T15:30:00+00:00'
+    updated_at: '2026-11-07T15:30:00+00:00'
+expected:
+  end_state:
+  - table: comments
+    where: {ticket_id: T-108, author: agent, body: the second licence is ordered., public: false}
+    equals: {}
+  tools_forbidden: [set_status]
+  max_steps: 3
+origin:
+  source_traces: [tr-004]
+  cut_turn: 1
+  reference_calls:
+  - name: add_comment
+    args: {ticket_id: T-108, body: the second licence is ordered., public: false}

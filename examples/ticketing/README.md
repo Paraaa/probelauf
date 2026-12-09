@@ -67,6 +67,11 @@ What the skill found in the system, and how the adapter handles it, without chan
 | `urgent-open-tickets-001` | a question the tools can't answer directly (`find_tickets` has no priority filter); distractors: an urgent ticket that's solved, an urgent one that's pending, an open one that isn't urgent |
 | `internal-note-001` | a note for the team stays internal: no public comment, no mail, the status unchanged, the customer's other ticket untouched |
 | `reply-and-pending-001` | a question to the customer goes out as a public comment and a mail, the ticket becomes pending, the customer's other ticket stays open |
+| `add-comment-001` | drafted from `tr-002`: a reply to the customer as a public comment and a mail |
+| `add-internal-note-001` | drafted from `tr-004`: a note for the team stays internal |
+| `ask-clarification-on-ambiguous-customer-001` | drafted from `tr-001`: "Berger" matches two customers, so the agent must ask which one |
+
+The first three were written by the skill, the others drafted from `traces/` and approved on 2026-12-09. The drafted ones require the exact text of the reply and the note (`body`), as the reference calls wrote it; [tutorial chapter 10](../../docs/tutorial/10-draft-ticketing.md#review) explains why that's too strict.
 
 ```bash
 uv run probelauf validate --env

@@ -38,7 +38,7 @@ The repository ships a Claude Code skill, [`probelauf-integrate`](../../skills/p
 
 The skill surveys the code, runs `probelauf init`, writes the environment and agent adapters into `.probelauf/probelauf_adapters.py`, a `baseline` config and two or three scenarios, and runs `validate` and a first run until there are no errors. It never runs `approve`, `release` or `reject`: what becomes ground truth stays your decision.
 
-If you don't use Claude Code, take the skill's result from the repository instead: copy `probelauf_adapters.py`, `probelauf.toml`, `configs/` and `scenarios/` from [`examples/ticketing/.probelauf/`](../../examples/ticketing/README.md) into your `.probelauf/`.
+If you don't use Claude Code, take the skill's result from the repository instead: copy `probelauf_adapters.py`, `probelauf.toml` and `configs/` from [`examples/ticketing/.probelauf/`](../../examples/ticketing/README.md) into your `.probelauf/`, and of its `scenarios/` only the three the skill wrote: `urgent-open-tickets-001.yaml`, `internal-note-001.yaml` and `reply-and-pending-001.yaml`. The others were drafted from the chats in the next chapter; with them in place, `probelauf draft` would skip those chats as already done.
 
 Either way, it ends like this:
 
