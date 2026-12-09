@@ -248,3 +248,24 @@ def test_import_factory_restores_sys_path(tmp_path: Path) -> None:
         import_factory("missing_adapter_xyz:make", tmp_path)
 
     assert sys.path == before
+
+
+def test_import_factory_takes_each_projects_own_module_of_the_same_name(tmp_path: Path) -> None:
+    for name in ("one", "two"):
+        root = tmp_path / name / ".probelauf"
+        root.mkdir(parents=True)
+        (root / "same_name_adapter.py").write_text(f"def make():\n    return {name!r}\n")
+    try:
+        assert import_factory("same_name_adapter:make", tmp_path / "one" / ".probelauf")() == "one"
+        assert import_factory("same_name_adapter:make", tmp_path / "two" / ".probelauf")() == "two"
+    finally:
+        sys.modules.pop("same_name_adapter", None)
+
+
+def test_import_factory_keeps_a_module_that_is_already_the_right_one(tmp_path: Path) -> None:
+    (tmp_path / "kept_adapter_xyz.py").write_text("def make():\n    return object()\n")
+    try:
+        first = import_factory("kept_adapter_xyz:make", tmp_path)
+        assert import_factory("kept_adapter_xyz:make", tmp_path) is first
+    finally:
+        sys.modules.pop("kept_adapter_xyz", None)

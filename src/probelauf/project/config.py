@@ -12,6 +12,7 @@ under test, separate from the system's own code::
 
 import hashlib
 import importlib
+import importlib.machinery
 import json
 import sys
 import tomllib
@@ -314,6 +315,7 @@ def import_factory(spec: str, root: Path | None = None) -> Callable[..., Any]:
     ]
     sys.path[:0] = added
     try:
+        _forget_if_elsewhere(module_name)
         module = importlib.import_module(module_name)
     except ModuleNotFoundError as e:
         raise ConfigError(f"cannot import module {module_name!r} for factory {spec!r}: {e}") from e
@@ -327,6 +329,25 @@ def import_factory(spec: str, root: Path | None = None) -> Callable[..., Any]:
     if not callable(factory):
         raise ConfigError(f"factory {spec!r} is not callable")
     return factory
+
+
+def _forget_if_elsewhere(module_name: str) -> None:
+    """Drop a cached module (and its submodules) that ``sys.path`` would now find elsewhere.
+
+    Two projects can name their adapter module the same, e.g. ``probelauf_adapters``. Without
+    this, the second project would get the first one's module from ``sys.modules``.
+    """
+    top = module_name.partition(".")[0]
+    cached = sys.modules.get(top)
+    if cached is None:
+        return
+    spec = importlib.machinery.PathFinder.find_spec(top, sys.path)
+    origin = spec.origin if spec is not None else None
+    cached_file = getattr(cached, "__file__", None)
+    if origin is None or cached_file is None or Path(origin) == Path(cached_file):
+        return
+    for name in [n for n in sys.modules if n == top or n.startswith(top + ".")]:
+        del sys.modules[name]
 
 
 def load_agent_config(project: Project, name: str) -> AgentConfig:
