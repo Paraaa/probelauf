@@ -6,7 +6,7 @@ from typing import Any, Protocol, runtime_checkable
 from pydantic import Field
 
 from probelauf._model import Model
-from probelauf.core.scenario import HistoryMessage, Row, Scenario
+from probelauf.core.scenario import Fixtures, HistoryMessage, Row, Scenario
 from probelauf.core.toolcall import ToolArgs, ToolCall
 
 Snapshot = dict[str, list[Row]]
@@ -213,5 +213,35 @@ class DraftingEnvironment(Environment, Protocol):
         Returns:
             ToolCall: The call with its result, or with ``error`` set if the tool reported
             an error. Raise only for infrastructure failures.
+        """
+        ...
+
+
+@runtime_checkable
+class FixtureBuilder(Protocol):
+    """An environment that turns recorded tool results into fixture rows itself.
+
+    Optional, for drafting. Without it, Probelauf guesses rows from the results with
+    :func:`~probelauf.drafting.scaffold.guess_fixtures`, which works when tools return plain
+    table rows. Implement it when they return nested or joined views, e.g. a ticket with its
+    customer embedded but without the customer's id.
+    """
+
+    def fixtures_from_calls(self, calls: list[ToolCall]) -> Fixtures | None:
+        """Build fixture rows from the tool calls recorded before the turn under test.
+
+        Rows must be complete enough to seed: every table and column must exist (see
+        :meth:`DraftingEnvironment.describe`), and required columns and foreign keys must be
+        filled. Where a result leaves out a value the agent never sees, such as an internal
+        id, invent a stable one. :func:`~probelauf.drafting.scaffold.guess_fixtures` can
+        handle the tools that do return plain rows.
+
+        Args:
+            calls (list[ToolCall]): Recorded calls in order, failed ones included. Later
+                results show later states, so a row's last version should win.
+
+        Returns:
+            Fixtures | None: Table name to rows, or ``None`` to fall back to
+            :func:`~probelauf.drafting.scaffold.guess_fixtures`.
         """
         ...

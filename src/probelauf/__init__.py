@@ -39,6 +39,7 @@ from probelauf.core.adapters import (
     DraftingEnvironment,
     Environment,
     EnvironmentDescription,
+    FixtureBuilder,
     McpServer,
     Snapshot,
     ToolSpec,
@@ -95,7 +96,7 @@ from probelauf.drafting.review import (
     reject,
     write_draft,
 )
-from probelauf.drafting.scaffold import Scaffold, build_scaffold
+from probelauf.drafting.scaffold import Scaffold, build_scaffold, guess_fixtures
 from probelauf.drafting.trace import (
     Feedback,
     JsonTraceSource,
@@ -218,6 +219,7 @@ __all__ = [
     "FactExtractor",
     "FailedAttempt",
     "Feedback",
+    "FixtureBuilder",
     "Fixtures",
     "ForbiddenCall",
     "ForbiddenCallReport",
@@ -307,6 +309,7 @@ __all__ = [
     "format_run_line",
     "format_run_list",
     "grade",
+    "guess_fixtures",
     "init_example",
     "init_project",
     "latest_run",

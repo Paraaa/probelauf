@@ -11,7 +11,7 @@ from typing import Any
 
 from pydantic import JsonValue
 
-from probelauf.core.adapters import EnvironmentDescription
+from probelauf.core.adapters import EnvironmentDescription, FixtureBuilder
 from probelauf.core.scenario import Fixtures, HistoryMessage, Row
 from probelauf.core.toolcall import ToolCall
 from probelauf.drafting.constants import MIN_MATCHING_FIELDS, MIN_MATCHING_SHARE
@@ -45,25 +45,33 @@ class Scaffold:
     tested_calls: list[ToolCall]
 
 
-def build_scaffold(trace: Trace, cut_turn: int, description: EnvironmentDescription) -> Scaffold:
+def build_scaffold(
+    trace: Trace,
+    cut_turn: int,
+    description: EnvironmentDescription,
+    fixture_builder: FixtureBuilder | None = None,
+) -> Scaffold:
     """Build the scaffold for one turn of a trace.
 
     Fixtures come from the results of every tool call before the turn under test, plus the
     read-only calls of that turn up to its first writing call (later results already show
-    the state after the agent acted). A result object becomes a row of the table whose
-    columns cover its fields best; fields that aren't columns are dropped. Rows are keyed by
-    ``id`` if they have one.
+    the state after the agent acted). The environment's
+    :meth:`~probelauf.core.adapters.FixtureBuilder.fixtures_from_calls` turns them into rows
+    if it has one; otherwise, or if it returns ``None``, :func:`guess_fixtures` does.
 
     Args:
         trace (Trace): The source trace.
         cut_turn (int): Index of the assistant turn under test.
         description (EnvironmentDescription): Tables, columns and which tools are read-only.
+        fixture_builder (FixtureBuilder | None): The environment, if it builds fixtures
+            from tool calls itself.
 
     Returns:
         Scaffold: See :class:`Scaffold`.
 
     Raises:
-        ScaffoldError: ``cut_turn`` isn't an assistant turn, or no user message precedes it.
+        ScaffoldError: ``cut_turn`` isn't an assistant turn, no user message precedes it,
+            or ``fixture_builder`` raised or returned an unknown table or column.
     """
     turns = trace.turns
     if not 0 <= cut_turn < len(turns) or turns[cut_turn].role != "assistant":
@@ -92,13 +100,19 @@ def build_scaffold(trace: Trace, cut_turn: int, description: EnvironmentDescript
         clock=trace.timestamp.isoformat().replace("+00:00", "Z"),
         history=history,
         opening_message="\n\n".join(asked),
-        fixtures=fixtures_from_calls(calls, description.tables),
+        fixtures=_fixtures(trace.id, calls, description.tables, fixture_builder),
         tested_calls=list(turns[cut_turn].tool_calls),
     )
 
 
-def fixtures_from_calls(calls: list[ToolCall], tables: dict[str, list[str]]) -> Fixtures:
-    """Collect fixture rows from recorded tool results.
+def guess_fixtures(calls: list[ToolCall], tables: dict[str, list[str]]) -> Fixtures:
+    """Guess fixture rows from recorded tool results.
+
+    A result object becomes a row of the table whose columns cover its fields best; fields
+    that aren't columns are dropped. Objects are the result itself, its list items, and
+    dicts in lists inside it. Rows are keyed by ``id`` if they have one. This works for
+    tools that return plain table rows; for nested views, the environment can implement
+    :class:`~probelauf.core.adapters.FixtureBuilder` and call this for the other tools.
 
     Args:
         calls (list[ToolCall]): Calls in order; failed calls are ignored.
@@ -120,6 +134,56 @@ def fixtures_from_calls(calls: list[ToolCall], tables: dict[str, list[str]]) -> 
             key = row.get("id", repr(sorted(row.items(), key=lambda kv: kv[0])))
             rows.setdefault(table, {})[key] = row  # keeps first position, takes last version
     return {table: list(by_key.values()) for table, by_key in rows.items() if by_key}
+
+
+def _fixtures(
+    trace_id: str,
+    calls: list[ToolCall],
+    tables: dict[str, list[str]],
+    builder: FixtureBuilder | None,
+) -> Fixtures:
+    """The builder's fixtures, checked against ``tables``, or the guessed ones."""
+    if builder is None:
+        return guess_fixtures(calls, tables)
+    try:
+        built = builder.fixtures_from_calls(calls)
+    except Exception as e:
+        raise ScaffoldError(
+            f"fixtures_from_calls raised for trace {trace_id}: {type(e).__name__}: {e}"
+        ) from e
+    if built is None:
+        return guess_fixtures(calls, tables)
+    problems = unknown_columns(built, tables)
+    if problems:
+        raise ScaffoldError(
+            f"fixtures_from_calls returned invalid fixtures for trace {trace_id}: "
+            + "; ".join(problems)
+        )
+    return {table: rows for table, rows in built.items() if rows}
+
+
+def unknown_columns(fixtures: Fixtures, tables: dict[str, list[str]]) -> list[str]:
+    """List the unknown tables and columns in ``fixtures``.
+
+    Args:
+        fixtures (Fixtures): Table name to rows.
+        tables (dict[str, list[str]]): Table name to columns, from the environment.
+
+    Returns:
+        list[str]: One message per unknown table, or per table with unknown columns.
+    """
+    problems: list[str] = []
+    for table, rows in fixtures.items():
+        if table not in tables:
+            problems.append(f"unknown table {table!r} (tables: {', '.join(tables)})")
+            continue
+        unknown = sorted({c for r in rows for c in r} - set(tables[table]))
+        if unknown:
+            problems.append(
+                f"unknown column(s) in {table}: {', '.join(unknown)} "
+                f"(columns: {', '.join(tables[table])})"
+            )
+    return problems
 
 
 def _objects(result: JsonValue) -> list[Row]:

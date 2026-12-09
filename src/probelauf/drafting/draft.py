@@ -25,7 +25,7 @@ from pydantic import Field, ValidationError
 
 from probelauf._model import Model
 from probelauf._text import to_json
-from probelauf.core.adapters import DraftingEnvironment, EnvironmentDescription
+from probelauf.core.adapters import DraftingEnvironment, EnvironmentDescription, FixtureBuilder
 from probelauf.core.constants import INACTION_WARNING
 from probelauf.core.scenario import Expected, Fact, Fixtures, Scenario, StatePredicate
 from probelauf.drafting.constants import (
@@ -37,7 +37,7 @@ from probelauf.drafting.constants import (
 )
 from probelauf.drafting.cut import Cut
 from probelauf.drafting.exceptions import DraftError, GroundTruthError, ScaffoldError
-from probelauf.drafting.scaffold import Scaffold, build_scaffold
+from probelauf.drafting.scaffold import Scaffold, build_scaffold, unknown_columns
 from probelauf.drafting.trace import Feedback, Trace
 from probelauf.drafting.truth import GroundTruth, compute_ground_truth
 from probelauf.llm import ChatMessage
@@ -132,12 +132,15 @@ class DraftInputs:
         rejections (list[str]): Reasons reviewers gave for rejecting earlier drafts.
         rejections_by_trace (dict[str, list[str]]): Trace id to the reasons its own earlier
             drafts were rejected for, when it's drafted again (``reject --redraft``).
+        fixture_builder (FixtureBuilder | None): The environment, if it builds fixtures from
+            recorded tool calls itself; otherwise they are guessed.
     """
 
     description: EnvironmentDescription
     policy: AgentConfig
     rejections: list[str] = field(default_factory=list[str])
     rejections_by_trace: dict[str, list[str]] = field(default_factory=dict[str, list[str]])
+    fixture_builder: FixtureBuilder | None = None
 
 
 @dataclass(frozen=True)
@@ -208,7 +211,7 @@ def draft_scenario(
     scaffold = None
     if cut.turn is not None:
         try:
-            scaffold = build_scaffold(trace, cut.turn, inputs.description)
+            scaffold = build_scaffold(trace, cut.turn, inputs.description, inputs.fixture_builder)
         except ScaffoldError as e:
             return DraftResult(trace, cut, 0, [str(e)], model.model)
     messages = build_messages(trace, cut, scaffold, inputs)
@@ -217,7 +220,7 @@ def draft_scenario(
         reply = model.complete(messages, schema)
         try:
             proposal = _parse(reply)
-            proposal, used = _with_cut(proposal, trace, cut, scaffold, inputs.description)
+            proposal, used = _with_cut(proposal, trace, cut, scaffold, inputs)
             truth = _finish(proposal, used, trace, inputs.description, env, taken_ids)
         except (DraftError, GroundTruthError) as e:
             errors.append(str(e))
@@ -254,7 +257,7 @@ def _from_recorded_calls(
     if not any(c.name in writes for c in calls) or any(c.error for c in calls):
         return None
     try:
-        scaffold = build_scaffold(trace, cut.turn, inputs.description)
+        scaffold = build_scaffold(trace, cut.turn, inputs.description, inputs.fixture_builder)
         first_write = next(c.name for c in calls if c.name in writes)
         proposal = DraftProposal(
             reasoning="The turn was rated positive and changed state, so its recorded tool "
@@ -289,7 +292,7 @@ def _with_cut(
     trace: Trace,
     cut: Cut,
     scaffold: Scaffold | None,
-    description: EnvironmentDescription,
+    inputs: DraftInputs,
 ) -> tuple[DraftProposal, Scaffold]:
     """Set the proposal's cut turn and return the scaffold for it."""
     if scaffold is not None:
@@ -300,7 +303,9 @@ def _with_cut(
             f"cut_turn {proposal.cut_turn} isn't an assistant turn; choose one of {assistant}"
         )
     try:
-        return proposal, build_scaffold(trace, proposal.cut_turn, description)
+        return proposal, build_scaffold(
+            trace, proposal.cut_turn, inputs.description, inputs.fixture_builder
+        )
     except ScaffoldError as e:
         raise DraftError(str(e)) from e
 
@@ -558,17 +563,7 @@ def render_trace(trace: Trace) -> str:
 
 def _check_columns(fixtures: Fixtures, tables: dict[str, list[str]]) -> None:
     """Raise :exc:`DraftError` for an unknown table or column in ``fixtures``."""
-    problems: list[str] = []
-    for table, rows in fixtures.items():
-        if table not in tables:
-            problems.append(f"unknown table {table!r} (tables: {', '.join(tables)})")
-            continue
-        unknown = sorted({c for r in rows for c in r} - set(tables[table]))
-        if unknown:
-            problems.append(
-                f"unknown column(s) in {table}: {', '.join(unknown)} "
-                f"(columns: {', '.join(tables[table])})"
-            )
+    problems = unknown_columns(fixtures, tables)
     if problems:
         raise DraftError("extra_fixtures: " + "; ".join(problems))
 

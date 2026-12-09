@@ -16,7 +16,7 @@ from probelauf.core.adapters import (
     ToolCall,
     ToolSpec,
 )
-from probelauf.core.scenario import HistoryMessage, Scenario
+from probelauf.core.scenario import Fixtures, HistoryMessage, Scenario
 from probelauf.drafting.trace import parse_trace
 from probelauf.llm import ChatMessage
 
@@ -351,3 +351,47 @@ def make_drafting_environment() -> FakeDraftingEnvironment:
     Referenced as ``fakes:make_drafting_environment``.
     """
     return FakeDraftingEnvironment()
+
+
+FIXTURES_FROM_HOOK: Fixtures = {
+    "customers": [{"id": "C-1", "name": "Mark Weber"}],
+    "invoices": [
+        {"id": "INV-1", "customer_id": "C-1", "date": "2026-08-28", "status": "open"},
+        {"id": "INV-2", "customer_id": "C-1", "date": "2026-07-10", "status": "open"},
+    ],
+}
+"""What :class:`FakeFixtureBuildingEnvironment` returns, whatever the calls."""
+
+
+class FakeFixtureBuildingEnvironment(FakeDraftingEnvironment):
+    """:class:`FakeDraftingEnvironment` that builds fixtures from tool calls itself.
+
+    Attributes:
+        received (list[list[str]]): Names of the calls passed to each
+            :meth:`fixtures_from_calls`.
+    """
+
+    def __init__(self) -> None:
+        """Create an empty environment."""
+        super().__init__()
+        self.received: list[list[str]] = []
+
+    def fixtures_from_calls(self, calls: list[ToolCall]) -> Fixtures | None:
+        """Return :data:`FIXTURES_FROM_HOOK` and record the call names.
+
+        Args:
+            calls (list[ToolCall]): Recorded calls before the turn under test.
+
+        Returns:
+            Fixtures | None: Always :data:`FIXTURES_FROM_HOOK`.
+        """
+        self.received.append([c.name for c in calls])
+        return FIXTURES_FROM_HOOK
+
+
+def make_fixture_building_environment() -> FakeFixtureBuildingEnvironment:
+    """Return a new :class:`FakeFixtureBuildingEnvironment`.
+
+    Referenced as ``fakes:make_fixture_building_environment``.
+    """
+    return FakeFixtureBuildingEnvironment()

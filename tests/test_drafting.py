@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fakes import FAKE_TRACES_VAR, FakeDraftModel, FakeExtractor
+from fakes import FAKE_TRACES_VAR, FIXTURES_FROM_HOOK, FakeDraftModel, FakeExtractor
 from typer.testing import CliRunner
 
 import probelauf.cli as cli
@@ -279,3 +279,18 @@ def test_summary_accounts_for_only_and_limit(project: Project) -> None:
         "not selected       2 (1 not matching --only t-[12], 1 over --limit 0)",
         "skipped            0 already processed, 1 without feedback, 1 without consent",
     ]
+
+
+def test_an_environment_that_builds_fixtures_supplies_them(project: Project) -> None:
+    toml = project.root / "probelauf.toml"
+    toml.write_text(
+        TOML.replace("fakes:make_drafting_environment", "fakes:make_fixture_building_environment")
+    )
+    project = load_project(project.root)
+    proposal = {k: v for k, v in PROPOSAL.items() if k != "extra_fixtures"}
+    summary, _, _ = _draft(project, [proposal], only="t-1")
+    assert summary.drafted == ["open-since-august-001"] and not summary.failed
+    scenario = load_scenario(project.draft.drafts_dir / "open-since-august-001.yaml")
+    assert scenario.fixtures == FIXTURES_FROM_HOOK
+    review = (project.draft.drafts_dir / "open-since-august-001.review.md").read_text()
+    assert "- From the trace's tool results: customers C-1; invoices INV-1, INV-2" in review

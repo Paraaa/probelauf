@@ -12,7 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from probelauf._text import shorten
-from probelauf.core.adapters import AgentUnderTest, DraftingEnvironment
+from probelauf.core.adapters import AgentUnderTest, DraftingEnvironment, FixtureBuilder
 from probelauf.core.scenario import Scenario
 from probelauf.drafting.cut import Cut, select_cut
 from probelauf.drafting.draft import DraftInputs, DraftModel, draft_scenario
@@ -176,6 +176,7 @@ def draft_traces(
             policy,
             rejection_reasons(project),
             rejection_reasons_by_trace(project),
+            env if isinstance(env, FixtureBuilder) else None,
         )
         ids = taken_ids(project)
         total = len(candidates)
