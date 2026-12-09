@@ -100,7 +100,7 @@ Most of a scenario follows mechanically from the trace. Probelauf builds this **
 | `clock` | the trace's start time |
 | `user.history` | the turns before the message under test with the agent's tool calls, consecutive messages of one role merged |
 | `user.opening_message` | the user message(s) right before the turn under test |
-| `fixtures` | every object in the recorded tool results whose fields match a table's columns (from `describe()`); for a row seen several times, the last version wins, so changes from earlier turns are included. In the turn under test, only reads before its first writing call count |
+| `fixtures` | every object in the recorded tool results whose fields match a table's columns (from `describe()`); for a row seen several times, the last version wins, so changes from earlier turns are included. In the turn under test, only reads before its first writing call count. If your tools return joined views instead of rows, the environment builds the rows itself, see [below](#tools-that-don-t-return-table-rows) |
 
 The drafter model then adds only what needs judgment:
 
@@ -148,6 +148,20 @@ Drafting needs two more methods on your environment (the `DraftingEnvironment` p
 | `call_tool(name, args)` | A `ToolCall` with the result, or with `error` set if the tool reported one |
 
 The invoicing example reads its tools with MCP `tools/list` and calls them through an MCP client.
+
+### Tools that don't return table rows
+
+Probelauf guesses fixture rows from tool results: an object whose fields match a table's columns becomes a row of that table. That works when tools return rows. It fails when they return **joined views**, such as a ticket with its customer embedded but without the customer's id, or comments without their `ticket_id`: the rows come out incomplete, and seeding them fails on a required column or a foreign key.
+
+For such tools, add one more method to the environment (the `FixtureBuilder` protocol):
+
+```python
+def fixtures_from_calls(self, calls: list[ToolCall]) -> Fixtures | None: ...
+```
+
+It gets every recorded call before the turn under test at once, failed ones included, and returns the rows by table, or `None` to fall back to the guess. Getting all calls lets it join across them: take a customer's id from one call and use it for the rows of another. Where no call shows a value the agent never sees either, such as an internal id, invent a stable one. For tools that do return rows, call `guess_fixtures(calls, tables)`. If the method raises or returns an unknown table or column, drafting that trace fails with a `ScaffoldError`.
+
+The ticketing example implements it for `get_ticket` and `find_tickets`, see its adapter in `examples/ticketing/.probelauf/probelauf_adapters.py`.
 
 ## Ground truth by execution
 

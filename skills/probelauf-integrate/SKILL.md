@@ -52,4 +52,5 @@ Copy this checklist and tick it off:
 - **The state lives in several stores:** `snapshot()` returns one table per store or entity; leave out volatile fields such as generated ids and timestamps.
 - **The agent can't take a history:** support single-turn scenarios only, and say so in the hand-over.
 - **The agent's history is text only** (a chat without tool calls): pass the messages' text and drop their `tool_calls`; say so in the adapter's docstring and the hand-over.
+- **Tools return joined views, not table rows** (an embedded customer without its id, child records without the parent's id) and the environment implements `describe()`: implement `fixtures_from_calls` too, or `probelauf draft` builds rows that can't be seeded. Check it by seeding the fixtures it builds from each trace in `traces/` and calling the trace's read tools again: they must return what was recorded. See [REFERENCE.md](REFERENCE.md#environment).
 - **Writes stamp the real time or a counter** (`created_at`, autoincrement ids) and nothing reads "now" otherwise: no clock hook is needed. Leave those columns out of the snapshot, and fill timestamps a fixture omits from `scenario.clock`.

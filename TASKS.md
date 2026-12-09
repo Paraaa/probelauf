@@ -119,7 +119,7 @@ Shows that the adapters and the skill work for a system Probelauf wasn't shaped 
 - [x] Run the integration skill on it: it writes the adapters and `probelauf.toml`, then `validate` and `run` pass
 - [x] Fix what the skill gets wrong, in the skill
 - [x] A few scenarios and traces in the built-in format (step 6)
-- [ ] Draft from tool results that aren't table rows: `get_ticket` returns a nested view, from which the scaffold builds incomplete rows, so `probelauf draft` fails on the ticketing traces. An optional environment hook that turns a tool result into fixture rows, with the generic guess as fallback; the skill writes it when the tools don't return plain rows. Found on 2026-12-08, deferred
+- [x] Draft from tool results that aren't table rows: `get_ticket` returns a nested view, from which the scaffold builds incomplete rows, so `probelauf draft` failed on the ticketing traces. Now the optional `FixtureBuilder.fixtures_from_calls(calls)` on the environment builds the rows (all calls at once, so it can join across them), with `guess_fixtures` as fallback; the skill writes it when the tools don't return plain rows
 
 **Done when:** `probelauf run` works in `examples/ticketing/` with adapters the skill wrote, and the commands are written down as the script for tutorial part 2 (step 10).
 

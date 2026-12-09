@@ -8,7 +8,7 @@ class TraceError(ProbelaufError):
 
 
 class ScaffoldError(ProbelaufError):
-    """The turn under test isn't an assistant turn preceded by a user message."""
+    """The scaffold can't be built: the cut isn't a reply to a user, or the fixture hook failed."""
 
 
 class GroundTruthError(ProbelaufError):

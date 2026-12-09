@@ -30,6 +30,8 @@ class Environment:
 
 Optional, for `probelauf validate --env` and drafting from traces: `describe()` (tools and tables) and `call_tool(name, args)` (`DraftingEnvironment`). The invoicing example in the Probelauf repository implements both.
 
+Optional, for drafting when tools return joined views instead of table rows: `fixtures_from_calls(calls) -> Fixtures | None` (`FixtureBuilder`). It gets every recorded call before the turn under test and returns complete rows by table: ids taken from other calls or invented stably, foreign keys filled, no columns that aren't in the table. Return `None` to let Probelauf guess; `guess_fixtures(calls, tables)` handles tools that do return rows. The ticketing example in the Probelauf repository implements it.
+
 ## Agent
 
 ```python
