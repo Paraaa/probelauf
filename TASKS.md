@@ -139,16 +139,16 @@ Shows that the adapters and the skill work for a system Probelauf wasn't shaped 
 
 Describes the state after steps 1–9.
 
-- [ ] Every page matches the code: no gate, the built-in trace format, the `state_unchanged` rule, errors per module
-- [ ] A new page "Errors": every error class per module, what it means, typical causes
+- [x] Every page matches the code: no gate, the built-in trace format, the `state_unchanged` rule, errors per module (the paper too)
+- [x] A new page "Errors": every error class per module, what it means, typical causes
 - [x] Tutorial part 1 on invoicing (output and draft ids measured on 2026-12-08 by replaying it in a fresh folder), one page per chapter: setup, connect the system (adapter by hand), a first scenario by hand, repeats and noise, scenarios from traces, release a benchmark, check a change (the reader writes the degraded config), next steps
-- [ ] Tutorial part 2 on ticketing (outline written): connect a system that has no adapters, with the integration skill, and check what it wrote; ends with a pointer to "Integrating your own system"
+- [ ] Tutorial part 2 on ticketing (outline written): connect a system that has no adapters, with the integration skill, and check what it wrote; ends with a pointer to "Integrating your own system". Written after the fixture hook (step 8, last item), because the hook changes what the skill writes and makes drafting part of it
 - [x] Code in the tutorial is imported from the examples with VitePress snippets (`<<< …#region`), never copied; command output is pasted by hand as typical output, with model and date
 - [x] Each tutorial page cites the papers behind what it shows in a "Sources" section; `docs/references.md` collects all sources (moved from `ideas.md`), each checked to exist and say what we cite it for
-- [ ] The quickstart stays short: "watch it catch a regression" on the shipped benchmark (it already uses `compare` since step 3); the full loop moves to the tutorial
+- [x] The quickstart stays short: "watch it catch a regression" on the shipped benchmark (it already uses `compare` since step 3); the full loop moves to the tutorial
 - [x] Sidebar section "Tutorial"
-- [ ] The landing page with the pitch
-- [ ] `npm run build` passes (no dead links, no missing regions)
+- [x] The landing page with the pitch
+- [x] `npm run build` passes (no dead links, no missing regions); check again after part 2
 
 **Done when:** someone new can follow the tutorial without reading the code.
 
