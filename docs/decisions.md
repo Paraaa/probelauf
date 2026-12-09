@@ -88,6 +88,7 @@ Decided on 2026-11-09 while planning drafting scenarios from traces; the tasks a
 - **Sources per page and in one list.** Each tutorial page lists the papers it cites; `references.md` collects all of them. Every source is checked before it is cited on a public page.
 - **No paper in the repository** (decided 2026-12-09). A LaTeX draft lived in `docs/paper/`, but it had to be kept in sync with every change and nothing in v1 needs it. It's in the git history; the idea stays in [Ideas](ideas.md#optional-side-project-a-paper).
 - **Brand in `docs/public/brand/`** (2026-12-09). The icons and wordmark live where VitePress serves them, and the README points there, so there's one copy. The site uses the icon's colours: its orange `#FF6B3D` for buttons (with navy text) and as text in dark mode; a darker orange `#B83E14` for links and text in light mode, because the icon's orange has only 2.8:1 contrast on white; navy backgrounds in dark mode.
+- **Reading time on every page**, at 100 words per minute (slow, for technical text), computed from the Markdown at build time. Code blocks and imported snippets don't count: code is skimmed, not read word by word.
 - **No automated end-to-end tutorial test.** The distribution check builds the tutorial's project offline and runs `validate --env`; steps 7 and 8 are the runs with a model, and the tutorial is played through by hand once before the release. A model-driven test would be slow, flaky and repeat step 7.
 
 ## Scope of v1

@@ -1,6 +1,8 @@
+import fs from 'node:fs'
 import path from 'node:path'
 import { defineConfig } from 'vitepress'
 import { repoLinks } from './repo-links'
+import { readingMinutes } from './reading-time'
 
 // Base URL of the repository, e.g. https://github.com/<owner>/probelauf. Links from the docs to
 // files outside docs/ (source code, examples) point there. Without it they render as plain text.
@@ -17,6 +19,13 @@ export default defineConfig({
   // concepts/README.md stays the entry page on GitHub and becomes /concepts/ on the site.
   rewrites: {
     'concepts/README.md': 'concepts/index.md',
+  },
+
+  // Reading time for every page read from a Markdown file, shown above its content.
+  transformPageData(pageData, { siteConfig }) {
+    if (!pageData.filePath || pageData.frontmatter.layout === 'home') return
+    const source = fs.readFileSync(path.join(siteConfig.srcDir, pageData.filePath), 'utf-8')
+    pageData.frontmatter.readingTime = readingMinutes(source)
   },
 
   markdown: {
