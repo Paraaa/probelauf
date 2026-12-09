@@ -38,16 +38,18 @@ from probelauf.project.store import Manifest
 from probelauf.project.validate import ProjectValidation
 
 
-def status(value: str) -> Text:
+def status(value: str, width: int = 0) -> Text:
     """Render a status with its symbol and colour, e.g. ``✓ pass``.
 
     Args:
         value (str): ``pass``, ``fail``, ``error``, ``skipped`` or ``?``.
+        width (int): Pad to this many characters, so columns after it line up.
 
     Returns:
         Text: The styled status.
     """
-    return Text(f"{STATUS_SYMBOLS.get(value, '?')} {value}", style=STATUS_STYLES.get(value, ""))
+    text = f"{STATUS_SYMBOLS.get(value, '?')} {value}".ljust(width)
+    return Text(text, style=STATUS_STYLES.get(value, ""))
 
 
 def compare_view(report: CompareReport) -> RenderableType:
@@ -628,7 +630,7 @@ def _usage(m: MetricsReport) -> Text | None:
         for label, value, fmt in (
             ("steps/attempt", m.mean_steps, ".1f"),
             ("tokens/attempt", m.mean_tokens, ",.0f"),
-            ("time/attempt", m.mean_duration_s, ".1f"),
+            ("time/attempt (s)", m.mean_duration_s, ".1f"),
             ("cost", m.cost, ".4f"),
         )
         if value is not None

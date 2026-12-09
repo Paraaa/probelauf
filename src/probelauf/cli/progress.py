@@ -18,6 +18,7 @@ from rich.progress import (
     TimeElapsedColumn,
     TimeRemainingColumn,
 )
+from rich.table import Table
 from rich.text import Text
 
 from probelauf._text import shorten
@@ -49,7 +50,6 @@ class _Bar:
     def __init__(self, progress: Progress) -> None:
         self.progress = progress
         self.task: TaskID | None = None
-        self.width = 0
 
     def start(self, description: str, total: int) -> None:
         self.task = self.progress.add_task(description, total=total)
@@ -60,6 +60,14 @@ class _Bar:
 
     def line(self, text: Text) -> None:
         self.progress.console.print(text)
+
+    def hanging(self, prefix: Text, body: Text) -> None:
+        """Print ``prefix`` and ``body`` with wrapped lines of the body under its start."""
+        grid = Table.grid()
+        grid.add_column(no_wrap=True)
+        grid.add_column()
+        grid.add_row(prefix, body)
+        self.progress.console.print(grid)
 
 
 @contextmanager
@@ -109,7 +117,7 @@ def run_progress(console: Console) -> Generator[RunListener]:
                 case RunInterrupted():
                     bar.line(Text("⚠ interrupted: the results so far are saved", style="warn"))
                 case Notice():
-                    bar.line(Text(f"⚠ {event.message}", style="warn"))
+                    bar.hanging(Text("⚠ ", style="warn"), Text(event.message, style="warn"))
 
         yield on_event
 
@@ -117,7 +125,7 @@ def run_progress(console: Console) -> Generator[RunListener]:
 def _attempt_line(event: AttemptFinished) -> Text:
     r = event.result
     line = Text.assemble(
-        status(r.status),
+        status(r.status, width=7),
         "  ",
         (r.scenario_id, "id"),
         (f" #{r.repeat}", "muted"),
@@ -171,11 +179,12 @@ def draft_progress(console: Console) -> Generator[DraftListener]:
                     )
                 case AttemptRejected():
                     first = event.error.splitlines()[0] if event.error else ""
-                    bar.line(
+                    bar.hanging(
+                        Text("  ⚠ ", style="warn"),
                         Text(
-                            f"  ⚠ attempt {event.attempt} rejected: {shorten(first, ERROR_CHARS)}",
+                            f"attempt {event.attempt} rejected: {shorten(first, ERROR_CHARS)}",
                             style="warn",
-                        )
+                        ),
                     )
                 case DraftValidating():
                     bar.line(Text(f"  validating against {event.config}", style="muted"))
@@ -203,7 +212,7 @@ def draft_progress(console: Console) -> Generator[DraftListener]:
                     )
                     bar.advance()
                 case Notice():
-                    bar.line(Text(f"⚠ {event.message}", style="warn"))
+                    bar.hanging(Text("⚠ ", style="warn"), Text(event.message, style="warn"))
 
         yield on_event
 

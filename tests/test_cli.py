@@ -341,7 +341,7 @@ def test_every_command_renders_for_the_terminal(project: Path) -> None:
 
     ran = _cli("run", "-c", "forbidden", "-b", "v1")
     assert ran.exit_code == 0, ran.output
-    assert f"✗ fail  {SCENARIO_ID} #1" in ran.stderr  # progress on stderr
+    assert re.search(rf"✗ fail +{SCENARIO_ID} #1", ran.stderr)  # progress on stderr
     run_id = _run("-c", "baseline", "-b", "v1")
     assert run_id in _cli("runs").stdout
 

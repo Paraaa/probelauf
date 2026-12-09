@@ -20,3 +20,6 @@ node_modules/
 docs/.vitepress/cache/
 docs/.vitepress/dist/
 .hypothesis/
+
+# Replays of the tutorial for the documented output (see TASKS.md, step 11)
+.replays/
