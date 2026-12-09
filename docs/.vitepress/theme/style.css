@@ -1,0 +1,45 @@
+/* The icon SVGs declare width="64", and the hero only caps the image's size: fill the cap. */
+.VPHero .image-src {
+  width: 100%;
+  height: 100%;
+}
+
+/* Brand colours from the Probelauf icon: orange #FF6B3D, navy #172033.
+   The icon's orange is too light for text on white (2.8:1), so light mode uses a darker
+   orange for links and text (5.6:1) and keeps the icon's orange for button backgrounds,
+   with navy text on them (5.8:1). */
+:root {
+  --vp-c-brand-1: #b83e14;
+  --vp-c-brand-2: #a8380f;
+  --vp-c-brand-3: #ff6b3d;
+  --vp-c-brand-soft: rgba(255, 107, 61, 0.14);
+  --vp-c-text-1: #172033;
+
+  --vp-button-brand-text: #172033;
+  --vp-button-brand-bg: #ff6b3d;
+  --vp-button-brand-hover-text: #172033;
+  --vp-button-brand-hover-bg: #ff8560;
+  --vp-button-brand-active-text: #172033;
+  --vp-button-brand-active-bg: #f25a2b;
+
+  --vp-home-hero-name-color: var(--vp-c-brand-1);
+}
+
+/* Dark mode: the icon's orange works as text on dark (6.1:1); backgrounds from its navy. */
+.dark {
+  --vp-c-brand-1: #ff6b3d;
+  --vp-c-brand-2: #ff8a63;
+  --vp-c-brand-3: #ff6b3d;
+  --vp-c-brand-soft: rgba(255, 107, 61, 0.16);
+  --vp-c-text-1: #e8ecf4;
+
+  --vp-c-bg: #131a29;
+  --vp-c-bg-alt: #0f1522;
+  --vp-c-bg-elv: #1a2335;
+  --vp-c-bg-soft: #1a2335;
+}
+
+/* Scrollbars (sidebar, wide code blocks) in the icon's colours instead of the light default. */
+html.dark {
+  scrollbar-color: #2e3850 #131a29;
+}

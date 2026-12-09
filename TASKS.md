@@ -159,6 +159,8 @@ Describes the state after steps 1–9.
 - [ ] The documentation site deploys to GitHub Pages on every push to `main`
 - [ ] Trusted publishers for the `testpypi` and `pypi` environments
 - [ ] `[project.urls]` in `pyproject.toml`; `DOCS_REPO_URL` for the site
+- [ ] The README's logo as an absolute URL to the repository: PyPI shows the README and doesn't resolve the relative `docs/public/brand/` path
+- [ ] If the site is served under `/probelauf/`: set `base` in the VitePress config and prefix the favicon in `head` with it (the logo and hero image get the base automatically)
 
 **Done when:** a pull request shows the checks, and the documentation site is online.
 

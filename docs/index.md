@@ -4,6 +4,10 @@ layout: home
 hero:
   name: Probelauf
   text: Trial runs for your agents before they meet real users.
+  image:
+    light: /brand/probelauf-icon.svg
+    dark: /brand/probelauf-icon-dark.svg
+    alt: Probelauf
   tagline: Turn your agent's service into a benchmark. Probelauf drafts test cases from real conversations, a person approves each one, and every change gets a per-scenario report of what it broke or fixed.
   actions:
     - theme: brand

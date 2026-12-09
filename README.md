@@ -1,4 +1,9 @@
-# Probelauf
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/public/brand/probelauf-logo-dark.svg">
+    <img src="docs/public/brand/probelauf-logo.svg" alt="Probelauf" height="64">
+  </picture>
+</h1>
 
 **Trial runs for your agents before they meet real users.**
 

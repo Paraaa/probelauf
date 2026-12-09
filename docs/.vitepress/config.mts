@@ -12,6 +12,7 @@ export default defineConfig({
   lang: 'en-US',
   cleanUrls: true,
   lastUpdated: true,
+  head: [['link', { rel: 'icon', type: 'image/svg+xml', href: '/brand/probelauf-app-icon.svg' }]],
 
   // concepts/README.md stays the entry page on GitHub and becomes /concepts/ on the site.
   rewrites: {
@@ -25,6 +26,9 @@ export default defineConfig({
   },
 
   themeConfig: {
+    // The logo is the wordmark, so the text title would repeat it.
+    logo: { light: '/brand/probelauf-logo.svg', dark: '/brand/probelauf-logo-dark.svg', alt: 'Probelauf' },
+    siteTitle: false,
     nav: [
       { text: 'Guide', link: '/concepts/01-overview' },
       { text: 'Quickstart', link: '/concepts/quickstart' },
