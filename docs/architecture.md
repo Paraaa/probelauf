@@ -11,7 +11,13 @@ Everything lives in `src/probelauf/`, grouped into one subpackage per stage of t
 | `_model.py` | The private base of every pydantic model: unknown fields rejected, frozen |
 | `_text.py` | Rendering values in messages, reports and prompts |
 | `llm.py` | `JsonCompleter`, the client for models that answer in JSON |
-| `cli.py` | The `probelauf` command |
+| **`cli/`** | **The `probelauf` command; the only place that imports rich** |
+| `cli/app.py` | The commands: each builds one output model and prints it, as JSON or rendered |
+| `cli/render.py` | One rich view per output model |
+| `cli/progress.py` | The lines and live progress bar of `run` and `draft`, from their events |
+| `cli/console.py` | The stdout console for results and the stderr console for progress and errors |
+| `cli/models.py` | Output models of `init`, `approve` and `reject` |
+| `cli/constants.py` | Colours, symbols, the width without a terminal, report limits |
 | **`core/`** | **Shapes every other part uses** |
 | `core/toolcall.py` | `ToolCall`, the one shape of a tool call everywhere |
 | `core/scenario.py` | The scenario model, loading YAML, the content hash, whether doing nothing passes |
@@ -29,21 +35,22 @@ Everything lives in `src/probelauf/`, grouped into one subpackage per stage of t
 | `project/examples/` | Copies of `examples/invoicing` and `examples/ticketing` for `init --example`, kept in sync by `scripts/sync-examples.py` |
 | **`running/`** | **Running scenarios and grading each attempt** |
 | `running/run.py` | The runner: setup, then reset → send → snapshot → grade per repeat, then teardown |
+| `running/events.py` | What a run reports while it works: `RunStarted`, `AttemptFinished`, `RunInterrupted`, `Notice` |
 | `running/grade.py` | The hard checks and the snapshot diff |
 | `running/extract.py` | Fact extraction for `answer_facts` |
 | `running/constants.py` | The extractor prompt, number tolerances, diff limits |
 | **`comparing/`** | **Comparing two runs** |
 | `comparing/compare.py` | Comparing two runs: classes, metrics, forbidden calls, warnings |
-| `comparing/report.py` | The text reports for `compare`, `runs` and `show` |
-| `comparing/formats.py` | The JSON output: the `CompareReport` model, runs and attempts |
-| `comparing/constants.py` | The error share limit, the compare report version, report limits |
+| `comparing/reports.py` | The output models of `compare`, `run`, `runs` and `show`, and the functions that build them |
+| `comparing/constants.py` | The error share limit and the compare report version |
 | **`drafting/`** | **Drafting scenarios from traces**, see [Drafting from traces](concepts/12-drafting.md#in-the-code) |
 | `drafting/trace.py` | Traces, the `TraceSource` protocol and `JsonTraceSource` for the built-in format |
 | `drafting/cut.py` | Choosing the turn under test |
 | `drafting/scaffold.py` | The mechanical part of a draft, built without the LLM |
 | `drafting/draft.py` | Building the drafter prompt and the retry loop |
 | `drafting/truth.py` | Ground truth by running the reference calls |
-| `drafting/pipeline.py` | `draft_traces()`, from traces to validated drafts |
+| `drafting/pipeline.py` | `draft_traces()`, from traces to validated drafts, and its `DraftRunSummary` |
+| `drafting/events.py` | What drafting reports while it works, one event per step of a trace |
 | `drafting/review.py` | Draft and review files, `approve()`, `reject()` |
 | `drafting/constants.py` | The drafter system prompt, prompt and step limits, scaffold thresholds, review file names |
 
@@ -51,16 +58,19 @@ Everything lives in `src/probelauf/`, grouped into one subpackage per stage of t
 
 ```
 cli ──► config (project, adapters) ──► run ──► adapters (your code)
-                                        │
-                                        ├──► grade ──► extract
-                                        └──► store (results, transcripts)
+ ▲                                      │
+ │                                      ├──► grade ──► extract
+ │                                      ├──► store (results, transcripts)
+ └──────────── events ──────────────────┘
 
-cli ──► store (load runs) ──► compare ──► report
+cli ──► store (load runs) ──► compare ──► reports (output model) ──► cli: JSON or rich view
 
 cli ──► pipeline ──► trace ──► cut ──► scaffold ──► draft (llm) ──► truth ──► review (drafts/)
            │                                                          │
            └──► run (validation against the policy config)            └──► adapters (call_tool)
 ```
+
+Every command ends the same way: its stage returns an output model (`CompareReport`, `RunReport`, `ProjectValidation`, …), and the CLI prints it as JSON (`-f json`) or renders it with rich. While `run` and `draft` work, they report events to a listener, which the CLI turns into progress lines and a live bar.
 
 ## What is deterministic and what isn't
 

@@ -95,7 +95,7 @@ def test_e2e_draft_the_test_set(tmp_path: Path) -> None:
     summary = draft_traces(project, model)
 
     print(f"\ndrafter {model.model}")
-    print("\n".join(summary.lines()))
+    print(summary.model_dump_json(indent=2))
     by_trace: dict[str, Scenario] = {}
     for path in project.draft.drafts_dir.glob("*.yaml"):
         scenario = load_scenario(path)
@@ -109,12 +109,12 @@ def test_e2e_draft_the_test_set(tmp_path: Path) -> None:
             continue
         problems = mismatches(scenario, expectation)
         matched += not problems
-        status = summary.validation[scenario.id]
+        status = summary.drafted[scenario.id]
         print(f"{tid}  {scenario.id:<40} validation {status:<7} " + ("; ".join(problems) or "ok"))
     n = len(EXPECTED)
     print(
         f"\nschema-valid and consistent {len(by_trace)}/{n}, "
-        f"pass the policy config {sum(s == 'pass' for s in summary.validation.values())}/{n}, "
+        f"pass the policy config {sum(s == 'pass' for s in summary.drafted.values())}/{n}, "
         f"expectation matches {matched}/{n}"
     )
     assert summary.skipped_no_consent == 0 and summary.skipped_no_feedback == 1

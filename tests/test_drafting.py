@@ -6,12 +6,22 @@ import pytest
 from fakes import FAKE_TRACES_VAR, FIXTURES_FROM_HOOK, FakeDraftModel, FakeExtractor
 from typer.testing import CliRunner
 
-import probelauf.cli as cli
+import probelauf.cli.app as cli
 from probelauf import load_scenario
 from probelauf.drafting.constants import REJECTED_FILE
+from probelauf.drafting.events import (
+    AttemptRejected,
+    DraftEvent,
+    DraftingStarted,
+    DraftValidating,
+    DraftWritten,
+    TraceFailed,
+    TraceStarted,
+)
 from probelauf.drafting.exceptions import ReviewError
 from probelauf.drafting.pipeline import DraftRunSummary, draft_traces
 from probelauf.drafting.review import (
+    DraftList,
     approve,
     list_drafts,
     processed_trace_ids,
@@ -87,8 +97,8 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Project:
 
 def _draft(
     project: Project, replies: list[Any], **kwargs: Any
-) -> tuple[DraftRunSummary, FakeDraftModel, list[str]]:
-    lines: list[str] = []
+) -> tuple[DraftRunSummary, FakeDraftModel, list[DraftEvent]]:
+    events: list[DraftEvent] = []
     model = FakeDraftModel(replies)
     extractor = FakeExtractor({"open": ["INV-1"], "all_paid": False})
     ticks = iter(range(0, 10_000, 45))  # every clock reading is 45 s later
@@ -96,30 +106,28 @@ def _draft(
         project,
         model,
         extractor=extractor,
-        out=lines.append,
+        on_event=events.append,
         clock=lambda: float(next(ticks)),
         **kwargs,
     )
-    return summary, model, lines
+    return summary, model, events
 
 
 def test_draft_writes_drafts_with_review_files(project: Project) -> None:
-    summary, model, lines = _draft(project, [PROPOSAL])
+    summary, model, events = _draft(project, [PROPOSAL])
 
     assert summary.traces_read == 4
     assert (summary.skipped_no_consent, summary.skipped_no_feedback) == (1, 1)
-    assert summary.drafted == ["open-since-august-001", "open-since-august-002"]
-    assert summary.validation == dict.fromkeys(summary.drafted, "pass")
+    assert summary.drafted == {"open-since-august-001": "pass", "open-since-august-002": "pass"}
     assert summary.attempts == 2 and not summary.failed
-    assert lines == [
-        "drafting 2 trace(s), up to 2 attempt(s) each",
-        "[1/2] t-1  drafting (turn 1, negative feedback)",
-        "[1/2] t-1  validating against baseline",
-        "[1/2] t-1  → open-since-august-001.yaml  (1 attempt(s), validation pass), 45s, "
-        "about 1m 30s left",
-        "[2/2] t-4  drafting (turn 1, positive feedback)",
-        "[2/2] t-4  validating against baseline",
-        "[2/2] t-4  → open-since-august-002.yaml  (1 attempt(s), validation pass), 45s",
+    assert events == [
+        DraftingStarted(traces=2, max_attempts=2),
+        TraceStarted(1, "t-1", 1, "negative"),
+        DraftValidating("t-1", "baseline"),
+        DraftWritten("t-1", "open-since-august-001", 1, "pass", 45.0),
+        TraceStarted(2, "t-4", 1, "positive"),
+        DraftValidating("t-4", "baseline"),
+        DraftWritten("t-4", "open-since-august-002", 1, "pass", 45.0),
     ]
 
     drafts_dir = project.draft.drafts_dir
@@ -139,27 +147,22 @@ def test_draft_writes_drafts_with_review_files(project: Project) -> None:
     assert "probelauf approve open-since-august-001" in review
     assert "INV-1 is open." in model.calls[0][1]["content"]  # the policy config
 
-    assert summary.lines()[:3] == [
-        "traces read        4",
-        "not selected       0",
-        "skipped            0 already processed, 1 without feedback, 1 without consent",
-    ]
+    assert (summary.not_selected_only, summary.not_selected_limit) == (0, 0)
 
-    again, _, lines = _draft(project, [PROPOSAL])
-    assert again.skipped_processed == 2 and again.drafted == [] and lines == ["nothing to draft"]
+    again, _, events = _draft(project, [PROPOSAL])
+    assert again.skipped_processed == 2 and again.drafted == {} and events == []
 
 
 def test_failed_drafts_are_reported_and_not_written(project: Project) -> None:
-    summary, model, lines = _draft(project, ["not json"], only="t-1")
-    assert summary.drafted == [] and len(model.calls) == 2
+    summary, model, events = _draft(project, ["not json"], only="t-1")
+    assert summary.drafted == {} and len(model.calls) == 2
     assert "isn't valid JSON" in summary.failed["t-1"]
-    assert lines[1:] == [
-        "[1/1] t-1  drafting (turn 1, negative feedback)",
-        "[1/1] t-1  attempt 1 rejected: the reply isn't valid JSON: Expecting value: "
-        "line 1 column 1 (char 0)",
-        "[1/1] t-1  attempt 2 rejected: the reply isn't valid JSON: Expecting value: "
-        "line 1 column 1 (char 0)",
-        "[1/1] t-1  failed after 2 attempt(s), 45s",
+    error = "the reply isn't valid JSON: Expecting value: line 1 column 1 (char 0)"
+    assert events[1:] == [
+        TraceStarted(1, "t-1", 1, "negative"),
+        AttemptRejected("t-1", 1, error),
+        AttemptRejected("t-1", 2, error),
+        TraceFailed("t-1", 2, error, 45.0),
     ]
     assert list_drafts(project) == []
 
@@ -167,7 +170,7 @@ def test_failed_drafts_are_reported_and_not_written(project: Project) -> None:
 def test_validation_fails_when_the_policy_config_fails(project: Project) -> None:
     (project.configs_dir / "baseline.yaml").write_text("tool_calls: [send_reminder]\n")
     summary, _, _ = _draft(project, [PROPOSAL], limit=1)
-    assert summary.validation == {"open-since-august-001": "fail"}
+    assert summary.drafted == {"open-since-august-001": "fail"}
     review = (project.draft.drafts_dir / "open-since-august-001.review.md").read_text()
     assert "Run 1: **fail**" in review and "failed `tools_forbidden`" in review
 
@@ -202,7 +205,7 @@ def test_redraft_drafts_the_trace_again_with_the_reason(project: Project) -> Non
 
     summary, model, _ = _draft(project, [PROPOSAL], only="t-1")
 
-    assert summary.drafted == ["open-since-august-001"]
+    assert list(summary.drafted) == ["open-since-august-001"]
     prompt = model.calls[0][1]["content"]
     assert "## This trace was drafted before, and the draft was rejected" in prompt
     reject(project, "open-since-august-001", "Still wrong.")
@@ -248,37 +251,47 @@ def test_cli_draft_review_cycle(project: Project, monkeypatch: pytest.MonkeyPatc
     monkeypatch.setenv("PROBELAUF_EXTRACTOR_MODEL", "")
     runner = CliRunner()
 
-    drafted = runner.invoke(cli.app, ["draft", "--limit", "1"])
+    drafted = runner.invoke(cli.app, ["draft", "--limit", "1", "-f", "json"])
     assert drafted.exit_code == 0, drafted.output
-    assert "drafts written     1 (0 pass validation)" in drafted.output
+    summary = DraftRunSummary.model_validate_json(drafted.stdout)
+    assert summary.drafted == {"open-since-august-001": "skipped"}
+    assert "✓ open-since-august-001" in drafted.stderr  # progress on stderr
 
-    listed = runner.invoke(cli.app, ["drafts"])
-    assert "open-since-august-001  read_only      validation skipped from t-1" in listed.output
-    assert listed.output.endswith(".probelauf/drafts/open-since-august-001.review.md\n")
+    listed = DraftList.model_validate_json(runner.invoke(cli.app, ["drafts", "-f", "json"]).stdout)
+    [draft] = listed.drafts
+    assert (draft.id, draft.archetype, draft.validation) == (
+        "open-since-august-001",
+        "read_only",
+        "skipped",
+    )
+    assert (draft.source_traces, draft.valid) == (["t-1"], True)
+    assert draft.review_file.name == "open-since-august-001.review.md"
+    text = runner.invoke(cli.app, ["drafts"]).stdout
+    assert "open-since-august-001" in text and "review.md" in text
 
     assert runner.invoke(cli.app, ["validate"]).exit_code == 0
-    approved = runner.invoke(cli.app, ["approve", "open-since-august-001"])
-    assert approved.output.strip() == (
-        "approved open-since-august-001 → .probelauf/scenarios/open-since-august-001.yaml"
-    )
+    approved = runner.invoke(cli.app, ["approve", "open-since-august-001", "-f", "json"])
+    assert json.loads(approved.stdout) == {
+        "draft_id": "open-since-august-001",
+        "scenario": ".probelauf/scenarios/open-since-august-001.yaml",
+    }
     missing = runner.invoke(cli.app, ["reject", "nope", "--reason", "x"])
-    assert missing.exit_code == 1 and missing.output.startswith("error: no draft 'nope'")
-    assert runner.invoke(cli.app, ["drafts"]).output.strip() == "no drafts"
+    assert missing.exit_code == 1 and missing.stderr.startswith("error: no draft 'nope'")
+    assert runner.invoke(cli.app, ["drafts"]).stdout.strip() == "no drafts"
 
 
 def test_cli_draft_without_drafter_model(project: Project, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("PROBELAUF_DRAFTER_MODEL", raising=False)
     result = CliRunner().invoke(cli.app, ["draft"])
     assert result.exit_code == 1
-    assert "drafting needs a model: set PROBELAUF_DRAFTER_MODEL" in result.output
+    assert "drafting needs a model: set PROBELAUF_DRAFTER_MODEL" in result.stderr
 
 
 def test_summary_accounts_for_only_and_limit(project: Project) -> None:
     summary, _, _ = _draft(project, [PROPOSAL], only="t-[12]", limit=0)
-    assert summary.lines()[1:3] == [
-        "not selected       2 (1 not matching --only t-[12], 1 over --limit 0)",
-        "skipped            0 already processed, 1 without feedback, 1 without consent",
-    ]
+    assert (summary.not_selected_only, summary.not_selected_limit) == (1, 1)
+    assert (summary.skipped_processed, summary.skipped_no_feedback) == (0, 1)
+    assert summary.skipped_no_consent == 1
 
 
 def test_an_environment_that_builds_fixtures_supplies_them(project: Project) -> None:
@@ -289,7 +302,7 @@ def test_an_environment_that_builds_fixtures_supplies_them(project: Project) -> 
     project = load_project(project.root)
     proposal = {k: v for k, v in PROPOSAL.items() if k != "extra_fixtures"}
     summary, _, _ = _draft(project, [proposal], only="t-1")
-    assert summary.drafted == ["open-since-august-001"] and not summary.failed
+    assert list(summary.drafted) == ["open-since-august-001"] and not summary.failed
     scenario = load_scenario(project.draft.drafts_dir / "open-since-august-001.yaml")
     assert scenario.fixtures == FIXTURES_FROM_HOOK
     review = (project.draft.drafts_dir / "open-since-august-001.review.md").read_text()

@@ -3,19 +3,21 @@ from pathlib import Path
 import pytest
 
 from probelauf import (
+    AttemptFinished,
+    Notice,
     Project,
     Result,
+    RunEvent,
+    RunStarted,
     StoreError,
-    format_attempt,
-    format_run,
-    format_run_line,
-    format_run_list,
+    attempts_report,
     load_project,
     load_transcript,
     resolve_run,
     run,
+    run_list,
+    run_report,
 )
-from probelauf.comparing.report import error_types
 
 EXAMPLE = (Path(__file__).parent / "data" / "scenarios" / "example-001.yaml").read_text()
 NO_FACTS = EXAMPLE.replace("  answer_facts:\n    unpaid: [INV-1043]\n    all_paid: false\n", "")
@@ -40,13 +42,9 @@ def project(tmp_path: Path) -> Project:
     return load_project(tmp_path)
 
 
-def _quiet(_line: str) -> None:
-    """Swallow progress lines."""
-
-
 def test_resolve_run_by_id_and_by_config_at_benchmark(project: Project) -> None:
-    first = run(project, "baseline", out=_quiet)
-    second = run(project, "baseline", out=_quiet)
+    first = run(project, "baseline")
+    second = run(project, "baseline")
 
     assert resolve_run(project, first).info.run_id == first
     assert resolve_run(project, "baseline@draft").info.run_id == second
@@ -54,43 +52,57 @@ def test_resolve_run_by_id_and_by_config_at_benchmark(project: Project) -> None:
         resolve_run(project, "forbidden@draft")
 
 
-def test_format_run_shows_metadata_and_statuses_per_scenario(project: Project) -> None:
-    loaded = resolve_run(project, run(project, "forbidden", out=_quiet))
+def test_run_reports_its_progress_as_events(project: Project) -> None:
+    events: list[RunEvent] = []
 
-    text = format_run(loaded)
+    run_id = run(project, "baseline", on_event=events.append)
 
-    assert text.startswith(f"run        {loaded.info.run_id} (complete)\nconfig     forbidden@")
-    assert "success    0%  pass^k 0%  errors 0" in text
-    assert text.endswith(f"{SCENARIO_ID}  fail fail  failed: tools_forbidden")
-
-
-def test_format_run_line_and_list(project: Project) -> None:
-    loaded = resolve_run(project, run(project, "baseline", out=_quiet))
-
-    assert format_run_line(loaded) == (
-        f"{loaded.info.run_id}: success rate 100%, pass^k 100%, 0 error(s)"
-    )
-    table = format_run_list([loaded]).splitlines()
-    assert table[0].startswith("run ") and table[0].endswith("k success")
-    assert table[1].startswith(loaded.info.run_id) and table[1].endswith("100%")
-    assert format_run_list([]) == "no runs"
+    notice, started = events[:2]
+    assert isinstance(notice, Notice) and "does nothing passes" in notice.message
+    assert isinstance(started, RunStarted)
+    assert (started.run_id, started.config, started.attempts) == (run_id, "baseline", 2)
+    finished = [e.result.repeat for e in events if isinstance(e, AttemptFinished)]
+    assert finished == [1, 2]
 
 
-def test_format_attempt_shows_checks_and_transcript(project: Project) -> None:
-    loaded = resolve_run(project, run(project, "forbidden", out=_quiet))
+def test_run_report_has_metadata_and_statuses_per_scenario(project: Project) -> None:
+    loaded = resolve_run(project, run(project, "forbidden"))
+
+    report = run_report(loaded)
+
+    assert report.summary.run_id == loaded.info.run_id
+    assert (report.summary.config, report.summary.state) == ("forbidden", "complete")
+    assert (report.summary.metrics.success_rate, report.summary.metrics.errors) == (0, 0)
+    [scenario] = report.scenarios
+    assert (scenario.id, scenario.statuses) == (SCENARIO_ID, ["fail", "fail"])
+    assert scenario.failed_checks == ["tools_forbidden"]
+    assert len(report.results) == 2
+
+
+def test_run_list_summarizes_each_run(project: Project) -> None:
+    loaded = resolve_run(project, run(project, "baseline"))
+
+    [summary] = run_list([loaded]).runs
+
+    assert (summary.run_id, summary.k, summary.metrics.success_rate) == (loaded.info.run_id, 2, 1)
+    assert run_list([]).runs == []
+
+
+def test_attempts_report_has_the_transcript_and_state_diff(project: Project) -> None:
+    loaded = resolve_run(project, run(project, "forbidden"))
     result = loaded.results[0]
     transcript = load_transcript(project, loaded.info.run_id, result.scenario_id, result.repeat)
 
-    text = format_attempt(result, transcript)
+    report = attempts_report(loaded.info.run_id, [(result, transcript), (result, None)])
 
-    assert text.startswith(f"=== {SCENARIO_ID} #1  fail  ")
-    assert "  FAIL  tools_forbidden" in text
-    assert "  tool:  send_reminder({}) → " in text
-    assert text.endswith("\n")
-    assert format_attempt(result, None).endswith("  (no transcript)\n")
+    with_transcript, without = report.attempts
+    assert with_transcript.transcript is not None
+    assert [c.name for c in with_transcript.transcript.tool_calls] == ["send_reminder"]
+    assert with_transcript.state_diff == []
+    assert (without.transcript, without.state_diff) == (None, None)
 
 
-def test_error_types_counts_errors_most_frequent_first() -> None:
+def test_error_types_are_counted_most_frequent_first(project: Project) -> None:
     def result(repeat: int, error: str | None, error_type: str | None) -> Result:
         status = "pass" if error is None else "error"
         return Result(
@@ -103,6 +115,7 @@ def test_error_types_counts_errors_most_frequent_first() -> None:
             duration_s=0,
         )
 
+    loaded = resolve_run(project, run(project, "baseline"))
     results = [
         result(1, "ValueError: x", "AgentError"),
         result(2, None, None),
@@ -110,8 +123,11 @@ def test_error_types_counts_errors_most_frequent_first() -> None:
         result(4, "ValueError: z", "AgentError"),
         result(5, "old message", None),
     ]
-    assert error_types(results) == "2× AgentError, 1× ResetError, 1× unknown"
-    assert error_types(results[1:2]) == ""
+    with_errors = type(loaded)(info=loaded.info, results=results, path=loaded.path)
+
+    types = run_report(with_errors).summary.metrics.error_types
+
+    assert list(types.items()) == [("AgentError", 2), ("ResetError", 1), ("unknown", 1)]
     assert results[0].error_label == "AgentError: ValueError: x"
     assert results[4].error_label == "old message"
     assert results[1].error_label is None

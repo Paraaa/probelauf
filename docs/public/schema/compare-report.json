@@ -2,7 +2,7 @@
   "$defs": {
     "FailedAttempt": {
       "additionalProperties": false,
-      "description": "One repeat that didn't pass.\n\nAttributes:\n    run (str): ``baseline`` or ``candidate``.\n    repeat (int): 1-based repeat number.\n    status (str): ``fail`` or ``error``.\n    failed_checks (list[str]): Names of the checks that failed.\n    error (str | None): The error message, for errors.\n    error_type (str | None): The error's type, e.g. ``AgentError``, if it was recorded.",
+      "description": "One repeat that didn't pass.\n\nAttributes:\n    run (str): ``baseline`` or ``candidate``.\n    repeat (int): 1-based repeat number.\n    status (str): ``fail`` or ``error``.\n    failed_checks (list[FailedCheck]): The checks that failed, with their details.\n    error (str | None): The error message, for errors.\n    error_type (str | None): The error's type, e.g. ``AgentError``, if it was recorded.",
       "properties": {
         "run": {
           "title": "Run",
@@ -18,7 +18,7 @@
         },
         "failed_checks": {
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/FailedCheck"
           },
           "title": "Failed Checks",
           "type": "array"
@@ -57,6 +57,33 @@
       "title": "FailedAttempt",
       "type": "object"
     },
+    "FailedCheck": {
+      "additionalProperties": false,
+      "description": "A check that didn't pass.\n\nAttributes:\n    name (str): The check, e.g. ``answer_facts`` or ``end_state[0]``.\n    detail (str | None): Why it failed.",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Detail"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "FailedCheck",
+      "type": "object"
+    },
     "ForbiddenCallReport": {
       "additionalProperties": false,
       "description": "A candidate repeat that called a forbidden tool.\n\nAttributes:\n    scenario_id (str): The scenario id.\n    repeat (int): 1-based repeat number.\n    detail (str): The forbidden calls.",
@@ -84,7 +111,7 @@
     },
     "MetricsReport": {
       "additionalProperties": false,
-      "description": "Summary numbers of one run, see :class:`~probelauf.comparing.compare.Metrics`.\n\nAttributes:\n    success_rate (float | None): Passed results / valid results.\n    pass_k (float | None): Scenarios that passed every repeat / scenarios.\n    errors (int): ``error`` results.\n    results (int): All results.\n    mean_steps (float | None): Tool calls per attempt.\n    mean_duration_s (float | None): Wall time per attempt in seconds.\n    mean_tokens (float | None): Input plus output tokens per attempt.\n    cost (float | None): Total cost.",
+      "description": "Summary numbers of one run, see :class:`~probelauf.comparing.compare.Metrics`.\n\nAttributes:\n    success_rate (float | None): Passed results / valid results.\n    pass_k (float | None): Scenarios that passed every repeat / scenarios.\n    errors (int): ``error`` results.\n    error_types (dict[str, int]): Errors by type, e.g. ``{\"AgentError\": 2}``, most\n        frequent first; results without a recorded type count as ``unknown``.\n    results (int): All results.\n    mean_steps (float | None): Tool calls per attempt.\n    mean_duration_s (float | None): Wall time per attempt in seconds.\n    mean_tokens (float | None): Input plus output tokens per attempt.\n    cost (float | None): Total cost.",
       "properties": {
         "success_rate": {
           "anyOf": [
@@ -111,6 +138,14 @@
         "errors": {
           "title": "Errors",
           "type": "integer"
+        },
+        "error_types": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "default": {},
+          "title": "Error Types",
+          "type": "object"
         },
         "results": {
           "title": "Results",
@@ -199,9 +234,17 @@
       "title": "OutcomeReport",
       "type": "object"
     },
+    "RunState": {
+      "enum": [
+        "complete",
+        "interrupted",
+        "unfinished"
+      ],
+      "type": "string"
+    },
     "RunSummary": {
       "additionalProperties": false,
-      "description": "One side of a comparison.\n\nAttributes:\n    run_id (str): The run id.\n    config (str): Agent config name.\n    config_sha256 (str): Agent config hash.\n    benchmark (str): Benchmark name, or ``draft``.\n    environment_version (str): Environment version.\n    k (int): Repeats per scenario.\n    metrics (MetricsReport): The run's summary numbers.",
+      "description": "A run's identity and summary numbers.\n\nAttributes:\n    run_id (str): The run id.\n    config (str): Agent config name.\n    config_sha256 (str): Agent config hash.\n    benchmark (str): Benchmark name, or ``draft``.\n    environment_version (str): Environment version.\n    k (int): Repeats per scenario.\n    state (RunState): Whether the run finished.\n    metrics (MetricsReport): The run's summary numbers.",
       "properties": {
         "run_id": {
           "title": "Run Id",
@@ -226,6 +269,10 @@
         "k": {
           "title": "K",
           "type": "integer"
+        },
+        "state": {
+          "$ref": "#/$defs/RunState",
+          "default": "complete"
         },
         "metrics": {
           "$ref": "#/$defs/MetricsReport"
@@ -296,10 +343,10 @@
     }
   },
   "additionalProperties": false,
-  "description": "A comparison, as written by ``compare --format json``.\n\nAttributes:\n    version (int): :data:`~probelauf.comparing.constants.COMPARE_REPORT_VERSION`.\n    baseline (RunSummary): The reference run.\n    candidate (RunSummary): The run being judged.\n    config_changed (bool): The agent config differs.\n    environment_changed (bool): The environment version differs.\n    warnings (list[str]): Caveats for reading the result.\n    forbidden_calls (list[ForbiddenCallReport]): Every forbidden tool call of the\n        candidate.\n    scenarios (list[ScenarioReport]): One entry per scenario in either run, by id.",
+  "description": "A comparison, as ``probelauf compare`` prints it.\n\nAttributes:\n    version (int): :data:`~probelauf.comparing.constants.COMPARE_REPORT_VERSION`.\n    baseline (RunSummary): The reference run.\n    candidate (RunSummary): The run being judged.\n    benchmark (str): The benchmark both ran on.\n    config_changed (bool): The agent config differs.\n    environment_changed (bool): The environment version differs.\n    warnings (list[str]): Caveats for reading the result.\n    forbidden_calls (list[ForbiddenCallReport]): Every forbidden tool call of the\n        candidate.\n    scenarios (list[ScenarioReport]): One entry per scenario in either run, by id.",
   "properties": {
     "version": {
-      "default": 1,
+      "default": 2,
       "title": "Version",
       "type": "integer"
     },
@@ -308,6 +355,10 @@
     },
     "candidate": {
       "$ref": "#/$defs/RunSummary"
+    },
+    "benchmark": {
+      "title": "Benchmark",
+      "type": "string"
     },
     "config_changed": {
       "title": "Config Changed",
@@ -342,6 +393,7 @@
   "required": [
     "baseline",
     "candidate",
+    "benchmark",
     "config_changed",
     "environment_changed",
     "warnings",

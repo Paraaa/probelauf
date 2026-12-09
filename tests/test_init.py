@@ -25,7 +25,7 @@ def test_a_new_project_validates_and_runs(tmp_path: Path) -> None:
     assert (project.root / ".gitignore").read_text().splitlines()[0] == "runs/"
     assert validate_project(project).ok
 
-    run_id = run(project, "baseline", out=lambda _: None)
+    run_id = run(project, "baseline")
 
     results = load_run(project, run_id).results
     assert len(results) == project.k == 3
@@ -48,12 +48,10 @@ def test_a_new_project_drafts_from_its_example_trace(tmp_path: Path) -> None:
         project,
         FakeDraftModel([proposal]),
         extractor=FakeExtractor({"open": ["A-1"]}),
-        out=lambda _: None,
     )
 
     assert summary.traces_read == 1
-    assert summary.drafted == ["open-orders-001"]
-    assert summary.validation == {"open-orders-001": "pass"}
+    assert summary.drafted == {"open-orders-001": "pass"}
 
 
 def test_init_refuses_to_overwrite(tmp_path: Path) -> None:

@@ -78,13 +78,13 @@ class _ReviewMeta(Model):
     archetype: str = "?"
 
 
-@dataclass(frozen=True)
-class DraftInfo:
+class DraftInfo(Model):
     """A draft waiting for review, as listed by :func:`list_drafts`.
 
     Attributes:
         id (str): Scenario id, also the file name.
         path (Path): The draft YAML.
+        review_file (Path): Its review file with the evidence.
         validation (str): Validation status from the review file, ``"?"`` if unknown.
         archetype (str): From the review file, ``"?"`` if unknown.
         source_traces (list[str]): From the scenario's ``origin``.
@@ -93,10 +93,21 @@ class DraftInfo:
 
     id: str
     path: Path
+    review_file: Path
     validation: str
     archetype: str
     source_traces: list[str]
     valid: bool
+
+
+class DraftList(Model):
+    """The drafts waiting for review, as ``probelauf drafts`` prints them.
+
+    Attributes:
+        drafts (list[DraftInfo]): Sorted by id.
+    """
+
+    drafts: list[DraftInfo]
 
 
 def write_draft(project: Project, result: DraftResult, validation: Validation) -> Path:
@@ -140,7 +151,8 @@ def list_drafts(project: Project) -> list[DraftInfo]:
     directory = project.draft.drafts_dir
     drafts: list[DraftInfo] = []
     for path in sorted(directory.glob("*.yaml")) if directory.is_dir() else []:
-        meta = _front_matter(directory / f"{path.stem}{REVIEW_SUFFIX}")
+        review_file = directory / f"{path.stem}{REVIEW_SUFFIX}"
+        meta = _front_matter(review_file)
         try:
             scenario = load_scenario(path)
             sources, valid = (scenario.origin.source_traces if scenario.origin else []), True
@@ -150,6 +162,7 @@ def list_drafts(project: Project) -> list[DraftInfo]:
             DraftInfo(
                 id=path.stem,
                 path=path,
+                review_file=review_file,
                 validation=meta.validation,
                 archetype=meta.archetype,
                 source_traces=sources,

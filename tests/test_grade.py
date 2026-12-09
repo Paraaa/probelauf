@@ -306,7 +306,6 @@ def test_runner_uses_grade_by_default(tmp_path: Path) -> None:
         benchmark="draft",
         k=1,
         extractor=FakeExtractor(),
-        out=lambda _: None,
     )
 
     (result,) = load_run(project, run_id).results

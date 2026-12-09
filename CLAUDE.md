@@ -27,6 +27,7 @@ Don't break these without a recorded decision:
 ```
 src/probelauf/          core library, public API re-exported in __init__.py
   core/ project/ running/ comparing/ drafting/   one subpackage per stage, see docs/architecture.md
+  cli/                  the probelauf command; the only place that imports rich
 tests/                  core tests; tests/fakes.py holds fake adapters
 examples/<name>/        one system under test per folder, each its own uv workspace member
   .probelauf/           probelauf.toml, scenarios/, configs/, benchmarks/ (committed), runs/ (gitignored)
@@ -79,6 +80,7 @@ Python ≥ 3.13, uv workspace, pydantic v2 with pydantic-settings, Typer, PyYAML
 - Full type hints everywhere, with built-in generics (`list[str]`, `X | None`). ty checks `src`, `examples` and `tests` (config in `pyproject.toml`; warnings fail too, and an `Any` must not leak into a typed value) and must pass, like ruff and pytest. Use `cast` or a `# ty: ignore[rule]` only where the data really is unknown, e.g. right after parsing YAML or JSON, or for a deliberately wrong argument in a test. `# type: ignore` doesn't count.
 - No `from __future__ import annotations`. Import annotated types directly; on an import cycle, restructure or quote the single annotation (`"Scenario"`).
 - Validate external input (YAML, TOML, fixtures, CLI args) at the boundary. Each module raises its own error types (`ScenarioError`, `ConfigError`, ...) from its subpackage's `exceptions.py`, whose message names the offending file, field or value. The CLI prints any `ProbelaufError` as one line.
+- Command output: each command's result is one output model of its stage; the CLI prints it as JSON (`-f json`) or renders it in `cli/render.py`. Stages never print; `run` and `draft` report events to a listener. Tests check models, events and JSON, not screen text.
 - Data models derive from `probelauf._model.Model` (pydantic, `extra="forbid"`, frozen); a model that must be mutable says why. Plain frozen dataclasses are fine for results that are never parsed. Private helpers start with `_`.
 - Give structured data a model instead of passing `dict[str, Any]` around. Open JSON (fixture rows, tool arguments and results) uses the aliases `Row`, `Fixtures`, `Snapshot` and `ToolArgs` at the public API, and `pydantic.JsonValue` in code that walks it.
 - No hidden global state; pass paths, connections and configs explicitly.

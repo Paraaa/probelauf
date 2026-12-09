@@ -9,13 +9,22 @@ import fnmatch
 import functools
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
 
-from probelauf._text import shorten
+from probelauf._model import Model
 from probelauf.core.adapters import AgentUnderTest, DraftingEnvironment, FixtureBuilder
 from probelauf.core.scenario import Scenario
 from probelauf.drafting.cut import Cut, select_cut
 from probelauf.drafting.draft import DraftInputs, DraftModel, draft_scenario
+from probelauf.drafting.events import (
+    AttemptRejected,
+    DraftEvent,
+    DraftingStarted,
+    DraftListener,
+    DraftValidating,
+    DraftWritten,
+    TraceFailed,
+    TraceStarted,
+)
 from probelauf.drafting.review import (
     Validation,
     ValidationStatus,
@@ -33,13 +42,9 @@ from probelauf.running.extract import Extractor, FactExtractor
 from probelauf.running.grade import grade as default_grade
 from probelauf.running.run import run_attempt, running_environment
 
-type Output = Callable[[str], None]
-"""Receives one progress line at a time."""
 
-
-@dataclass
-class DraftRunSummary:
-    """What one ``probelauf draft`` run did.
+class DraftRunSummary(Model):
+    """What one ``probelauf draft`` run did, as the command prints it.
 
     Every trace read ends up in exactly one bucket: not selected, skipped, drafted or failed.
 
@@ -52,10 +57,10 @@ class DraftRunSummary:
         skipped_no_consent (int): Left out because ``consent`` is false.
         skipped_processed (int): Already in a scenario, draft or rejection.
         skipped_no_feedback (int): No feedback, so no cut.
-        drafted (list[str]): Ids of the drafts written.
+        drafted (dict[str, ValidationStatus]): Id of each draft written to its validation
+            status, in the order they were written.
         failed (dict[str, str]): Trace id to the last error, for traces without a draft.
         attempts (int): Drafter model calls in total.
-        validation (dict[str, ValidationStatus]): Draft id to its validation status.
     """
 
     traces_read: int = 0
@@ -66,36 +71,9 @@ class DraftRunSummary:
     skipped_no_consent: int = 0
     skipped_processed: int = 0
     skipped_no_feedback: int = 0
-    drafted: list[str] = field(default_factory=list[str])
-    failed: dict[str, str] = field(default_factory=dict[str, str])
+    drafted: dict[str, ValidationStatus] = {}
+    failed: dict[str, str] = {}
     attempts: int = 0
-    validation: dict[str, ValidationStatus] = field(default_factory=dict[str, ValidationStatus])
-
-    def lines(self) -> list[str]:
-        """Return the summary as printable lines.
-
-        Returns:
-            list[str]: One line per number, then one per failed trace.
-        """
-        passed = sum(1 for s in self.validation.values() if s == "pass")
-        reasons: list[str] = []
-        if self.only is not None:
-            reasons.append(f"{self.not_selected_only} not matching --only {self.only}")
-        if self.limit is not None:
-            reasons.append(f"{self.not_selected_limit} over --limit {self.limit}")
-        not_selected = self.not_selected_only + self.not_selected_limit
-        out = [
-            f"traces read        {self.traces_read}",
-            f"not selected       {not_selected}" + (f" ({', '.join(reasons)})" if reasons else ""),
-            f"skipped            {self.skipped_processed} already processed, "
-            f"{self.skipped_no_feedback} without feedback, {self.skipped_no_consent} without "
-            "consent",
-            f"drafts written     {len(self.drafted)} ({passed} pass validation)",
-            f"failed             {len(self.failed)}",
-            f"drafter calls      {self.attempts}",
-        ]
-        out += [f"  {trace}: {error}" for trace, error in self.failed.items()]
-        return out
 
 
 def draft_traces(
@@ -105,7 +83,7 @@ def draft_traces(
     only: str | None = None,
     limit: int | None = None,
     extractor: FactExtractor | None = None,
-    out: Output = print,
+    on_event: DraftListener | None = None,
     clock: Callable[[], float] = time.monotonic,
 ) -> DraftRunSummary:
     """Draft scenarios from the project's traces and write them for review.
@@ -119,10 +97,9 @@ def draft_traces(
             Defaults to one from :class:`~probelauf.project.settings.ExtractorEndpoint` when
             needed; if ``PROBELAUF_EXTRACTOR_MODEL`` isn't set, validation is skipped with a
             note.
-        out (Output): Receives the progress lines: one when a trace starts, one per
-            rejected attempt, one before validation, and one per finished trace with the
-            elapsed time and an estimate of the time left.
-        clock (Callable[[], float]): Seconds, for the time estimates.
+        on_event (DraftListener | None): Receives the progress, see
+            :mod:`~probelauf.drafting.events`.
+        clock (Callable[[], float]): Seconds, for the time spent per trace.
 
     Returns:
         DraftRunSummary: What was done, see :class:`DraftRunSummary`.
@@ -134,34 +111,49 @@ def draft_traces(
         RunError: The environment failed to set up.
         LlmError: The drafter model failed.
     """
+    emit = on_event or _ignore
     policy = load_policy_config(project)
     loaded = load_traces(project.make_trace_source())
-    summary = DraftRunSummary(
-        traces_read=len(loaded.traces) + loaded.skipped_no_consent,
-        only=only,
-        limit=limit,
-        skipped_no_consent=loaded.skipped_no_consent,
-    )
     done = processed_trace_ids(project)
+    not_selected_only = skipped_processed = skipped_no_feedback = 0
     candidates: list[tuple[Trace, Cut]] = []
     for trace in loaded.traces:
         if only is not None and not fnmatch.fnmatchcase(trace.id, only):
-            summary.not_selected_only += 1
+            not_selected_only += 1
             continue
         if trace.id in done:
-            summary.skipped_processed += 1
+            skipped_processed += 1
             continue
         cut = select_cut(trace)
         if cut is None:
-            summary.skipped_no_feedback += 1
+            skipped_no_feedback += 1
             continue
         candidates.append((trace, cut))
+    not_selected_limit = 0
     if limit is not None:
-        summary.not_selected_limit = max(0, len(candidates) - limit)
+        not_selected_limit = max(0, len(candidates) - limit)
         candidates = candidates[:limit]
+    drafted: dict[str, ValidationStatus] = {}
+    failed: dict[str, str] = {}
+    attempts = 0
+
+    def summary() -> DraftRunSummary:
+        return DraftRunSummary(
+            traces_read=len(loaded.traces) + loaded.skipped_no_consent,
+            only=only,
+            limit=limit,
+            not_selected_only=not_selected_only,
+            not_selected_limit=not_selected_limit,
+            skipped_no_consent=loaded.skipped_no_consent,
+            skipped_processed=skipped_processed,
+            skipped_no_feedback=skipped_no_feedback,
+            drafted=drafted,
+            failed=failed,
+            attempts=attempts,
+        )
+
     if not candidates:
-        out("nothing to draft")
-        return summary
+        return summary()
 
     env = project.make_environment()
     if not isinstance(env, DraftingEnvironment):
@@ -170,7 +162,7 @@ def draft_traces(
             "used for drafting: implement describe() and call_tool() (DraftingEnvironment)"
         )
     agent = project.make_agent(policy)
-    with running_environment(env, out):
+    with running_environment(env, emit):
         inputs = DraftInputs(
             env.describe(),
             policy,
@@ -179,18 +171,14 @@ def draft_traces(
             env if isinstance(env, FixtureBuilder) else None,
         )
         ids = taken_ids(project)
-        total = len(candidates)
-        out(f"drafting {total} trace(s), up to {project.draft.max_retries + 1} attempt(s) each")
-        started = clock()
+        emit(DraftingStarted(len(candidates), project.draft.max_retries + 1))
         for n, (trace, cut) in enumerate(candidates, 1):
-            prefix = f"[{n}/{total}] {trace.id}"
-            turn = f"turn {cut.turn}" if cut.turn is not None else "turn picked by the drafter"
-            out(f"{prefix}  drafting ({turn}, {cut.rating} feedback)")
-            trace_started = clock()
+            emit(TraceStarted(n, trace.id, cut.turn, cut.rating))
+            started = clock()
 
-            def report(attempt: int, error: str | None, prefix: str = prefix) -> None:
+            def report(attempt: int, error: str | None, trace_id: str = trace.id) -> None:
                 if error is not None:
-                    out(f"{prefix}  attempt {attempt} rejected: {_clip(error)}")
+                    emit(AttemptRejected(trace_id, attempt, error))
 
             result = draft_scenario(
                 trace,
@@ -202,15 +190,13 @@ def draft_traces(
                 max_retries=project.draft.max_retries,
                 on_attempt=report,
             )
-            summary.attempts += result.attempts
+            attempts += result.attempts
             if result.scenario is None:
-                summary.failed[trace.id] = result.errors[-1] if result.errors else "no draft"
-                out(
-                    f"{prefix}  failed after {result.attempts} attempt(s)"
-                    + _timing(clock, trace_started, started, n, total)
-                )
+                error = result.errors[-1] if result.errors else "no draft"
+                failed[trace.id] = error
+                emit(TraceFailed(trace.id, result.attempts, error, clock() - started))
                 continue
-            out(f"{prefix}  validating against {policy.name}")
+            emit(DraftValidating(trace.id, policy.name))
             extractor = _extractor_for(result.scenario, extractor, project)
             validation = validate_draft(
                 env,
@@ -221,16 +207,19 @@ def draft_traces(
                 max_steps_default=project.max_steps_default,
                 extractor=extractor,
             )
-            path = write_draft(project, result, validation)
+            write_draft(project, result, validation)
             ids.add(result.scenario.id)
-            summary.drafted.append(result.scenario.id)
-            summary.validation[result.scenario.id] = validation.status
-            out(
-                f"{prefix}  → {path.name}  ({result.attempts} attempt(s), "
-                f"validation {validation.status})"
-                + _timing(clock, trace_started, started, n, total)
+            drafted[result.scenario.id] = validation.status
+            emit(
+                DraftWritten(
+                    trace.id,
+                    result.scenario.id,
+                    result.attempts,
+                    validation.status,
+                    clock() - started,
+                )
             )
-    return summary
+    return summary()
 
 
 def validate_draft(
@@ -295,21 +284,5 @@ def _extractor_for(
     return Extractor.from_settings(settings) if settings else None
 
 
-def _timing(
-    clock: Callable[[], float], trace_started: float, started: float, done: int, total: int
-) -> str:
-    """``, 2m 06s`` for this trace, plus the estimated time left if traces remain."""
-    now = clock()
-    text = f", {_duration(now - trace_started)}"
-    if done < total:
-        text += f", about {_duration((now - started) / done * (total - done))} left"
-    return text
-
-
-def _duration(seconds: float) -> str:
-    seconds = round(seconds)
-    return f"{seconds // 60}m {seconds % 60:02d}s" if seconds >= 60 else f"{seconds}s"
-
-
-def _clip(text: str, limit: int = 120) -> str:
-    return shorten(text.splitlines()[0] if text else text, limit)
+def _ignore(event: DraftEvent) -> None:
+    """Drop an event; the listener when nobody listens."""

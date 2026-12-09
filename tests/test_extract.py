@@ -281,7 +281,6 @@ def test_extractor_failure_is_an_error(tmp_path: Path) -> None:
         benchmark="draft",
         k=1,
         extractor=extractor,
-        out=lambda _: None,
     )
 
     run_ = load_run(project, run_id)

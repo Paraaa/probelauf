@@ -37,6 +37,14 @@ from probelauf.project.store import (
     Transcript,
     load_benchmark,
 )
+from probelauf.running.events import (
+    AttemptFinished,
+    Notice,
+    RunEvent,
+    RunInterrupted,
+    RunListener,
+    RunStarted,
+)
 from probelauf.running.exceptions import (
     AgentError,
     AttemptError,
@@ -52,21 +60,20 @@ from probelauf.running.grade import grade as default_grade
 type Grader = Callable[[Scenario, AgentTurn, Snapshot, Snapshot], list[Check]]
 """Grades one repeat: ``(scenario, turn, before, after) -> checks``."""
 
-type Output = Callable[[str], None]
-"""Receives one progress line at a time."""
-
 
 @contextmanager
-def running_environment(env: Environment, out: Output = print) -> Generator[None]:
+def running_environment(
+    env: Environment, on_event: Callable[[Notice], None] | None = None
+) -> Generator[None]:
     """Set up ``env`` for the ``with`` block and tear it down afterwards.
 
     ``env.teardown()`` is called once ``env.setup()`` has started, also when setup or the
-    block fails or is interrupted. A failing teardown is reported through ``out`` and not
-    raised, so it never hides the block's own error.
+    block fails or is interrupted. A failing teardown is reported as a :class:`Notice` and
+    not raised, so it never hides the block's own error.
 
     Args:
         env (Environment): The environment.
-        out (Output): Receives the warning if teardown fails.
+        on_event (Callable[[Notice], None] | None): Receives the notice if teardown fails.
 
     Yields:
         None: Inside the block, the environment is set up.
@@ -84,7 +91,8 @@ def running_environment(env: Environment, out: Output = print) -> Generator[None
         try:
             env.teardown()
         except Exception as e:
-            out(f"warning: environment teardown failed: {_describe(e)}")
+            if on_event is not None:
+                on_event(Notice(f"environment teardown failed: {_describe(e)}"))
 
 
 def run(
@@ -96,7 +104,7 @@ def run(
     *,
     extractor: FactExtractor | None = None,
     grade: Grader | None = None,
-    out: Output = print,
+    on_event: RunListener | None = None,
 ) -> str:
     """Run a benchmark, or the current scenarios, with one agent config.
 
@@ -112,7 +120,8 @@ def run(
             one from :class:`~probelauf.project.settings.ExtractorEndpoint` if a scenario needs one.
         grade (Grader | None): Grades each repeat, see :data:`Grader`. Defaults to
             :func:`~probelauf.running.grade.grade` with ``extractor``.
-        out (Output): Receives the progress lines.
+        on_event (RunListener | None): Receives the progress, see
+            :mod:`~probelauf.running.events`.
 
     Returns:
         str: The run id, see :class:`~probelauf.project.store.RunWriter`.
@@ -136,9 +145,10 @@ def run(
         raise RunError(
             f"no scenarios match {scenario_filter!r}" if scenario_filter else "no scenarios"
         )
+    emit = on_event or _ignore
     for s in scenarios:
         if s.passes_inaction:
-            out(f"warning: {s.id}: {INACTION_WARNING}")
+            emit(Notice(f"{s.id}: {INACTION_WARNING}"))
     if extractor is None and grade is None and any(s.expected.answer_facts for s in scenarios):
         settings = ExtractorEndpoint.load(find_env_file(project.root.parent))
         extractor = Extractor.from_settings(settings)
@@ -155,7 +165,7 @@ def run(
         pricing=project.pricing,
         extractor=extractor,
         grade=grade,
-        out=out,
+        on_event=on_event,
     )
 
 
@@ -172,7 +182,7 @@ def run_scenarios(
     pricing: dict[str, Price] | None = None,
     extractor: FactExtractor | None = None,
     grade: Grader | None = None,
-    out: Output = print,
+    on_event: RunListener | None = None,
 ) -> str:
     """Run the given scenarios k times with ready-made adapters.
 
@@ -198,7 +208,8 @@ def run_scenarios(
             recorded in ``run.json``.
         grade (Grader | None): Grades each repeat. Defaults to
             :func:`~probelauf.running.grade.grade` with ``extractor``.
-        out (Output): Receives the progress lines.
+        on_event (RunListener | None): Receives the progress, see
+            :mod:`~probelauf.running.events`.
 
     Returns:
         str: The run id.
@@ -209,12 +220,12 @@ def run_scenarios(
     if grade is None:
         grade = functools.partial(default_grade, extractor=extractor)
     extractor_model = extractor.model if extractor is not None else None
-    width = max(len(s.id) for s in scenarios)
+    emit = on_event or _ignore
     with (
-        running_environment(env, out),
+        running_environment(env, emit),
         RunWriter(runs_dir, benchmark, config, env.version(), k, extractor_model) as writer,
     ):
-        out(f"run {writer.run_id}: {len(scenarios)} scenario(s) × {k}, config {config.name}")
+        emit(RunStarted(writer.run_id, config.name, len(scenarios), k))
         try:
             for scenario in scenarios:
                 max_steps = scenario.expected.max_steps or max_steps_default
@@ -223,10 +234,10 @@ def run_scenarios(
                         env, agent, scenario, repeat, max_steps, grade, pricing=pricing
                     )
                     writer.write(result, transcript)
-                    out(_progress_line(result, width))
+                    emit(AttemptFinished(result))
         except KeyboardInterrupt:
             writer.close(interrupted=True)
-            out("interrupted: results so far are saved")
+            emit(RunInterrupted(writer.run_id))
     return writer.run_id
 
 
@@ -337,18 +348,8 @@ def _with_cost(usage: Usage | None, pricing: dict[str, Price]) -> Usage | None:
     return usage.model_copy(update={"cost": pricing[usage.model].cost(usage)})
 
 
-def _progress_line(result: Result, width: int) -> str:
-    line = (
-        f"{result.scenario_id:<{width}} #{result.repeat}  "
-        f"{result.status:<5} {result.duration_s:.1f}s"
-    )
-    if result.error:
-        line += f"  {result.error_label}"
-    else:
-        failed = [c.name for c in result.checks if not c.passed]
-        if failed:
-            line += f"  failed: {', '.join(failed)}"
-    return line
+def _ignore(event: RunEvent) -> None:
+    """Drop an event; the listener when nobody listens."""
 
 
 def _describe(e: BaseException) -> str:

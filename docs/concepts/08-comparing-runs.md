@@ -115,5 +115,5 @@ The full JSON schema is published at [`/schema/compare-report.json`](/schema/com
 ## In the code
 
 - [`comparing/compare.py`](../../src/probelauf/comparing/compare.py): `compare()`, `metrics()`, and the `Comparison`, `ScenarioComparison`, `ForbiddenCall`, `Outcome` and `Metrics` types. Both functions are pure: they take loaded runs and touch no files. `compare()` raises `CompareError` for runs that can't be compared.
-- [`comparing/report.py`](../../src/probelauf/comparing/report.py): `format_report()`, plus `format_run()`, `format_run_list()` and `format_attempt()` for `show` and `runs`
-- [`comparing/formats.py`](../../src/probelauf/comparing/formats.py): `format_report_json()` with the `CompareReport` model, `format_run_json()` and `format_attempts_json()`
+- [`comparing/reports.py`](../../src/probelauf/comparing/reports.py): `compare_report()` builds the `CompareReport` that `compare` prints, as JSON or for the terminal; `run_report()`, `run_list()` and `attempts_report()` build the models of `run`, `runs` and `show`
+- [`cli/render.py`](../../src/probelauf/cli/render.py): the terminal view of each model

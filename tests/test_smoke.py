@@ -1,7 +1,7 @@
 from typer.testing import CliRunner
 
 import probelauf
-from probelauf.cli import app
+from probelauf.cli.app import app
 
 
 def test_version_is_set() -> None:

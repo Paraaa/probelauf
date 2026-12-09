@@ -8,12 +8,17 @@ from fakes import FakeAgent, FakeEnvironment, FakeExtractor
 
 from probelauf import (
     AgentTurn,
+    AttemptFinished,
     Check,
     HistoryMessage,
+    Notice,
     Origin,
     Price,
     ReferenceCall,
     Result,
+    RunEvent,
+    RunInterrupted,
+    RunStarted,
     Scenario,
     Snapshot,
     ToolCall,
@@ -55,8 +60,8 @@ def _run(
     scenarios: list[Scenario] | None = None,
     k: int = 1,
     **kwargs: Any,
-) -> tuple[str, list[str]]:
-    lines: list[str] = []
+) -> tuple[str, list[RunEvent]]:
+    events: list[RunEvent] = []
     kwargs.setdefault("extractor", FakeExtractor())
     run_id = run_scenarios(
         env,
@@ -67,15 +72,15 @@ def _run(
         benchmark="draft",
         k=k,
         max_steps_default=project.max_steps_default,
-        out=lines.append,
+        on_event=events.append,
         **kwargs,
     )
-    return run_id, lines
+    return run_id, events
 
 
 def test_k_repeats_produce_k_results_per_scenario(project: Project) -> None:
     env = FakeEnvironment()
-    run_id, lines = _run(project, env, FakeAgent(env=env), [SCENARIO, OTHER], k=3)
+    run_id, events = _run(project, env, FakeAgent(env=env), [SCENARIO, OTHER], k=3)
 
     results = load_run(project, run_id).results
     assert Counter(r.scenario_id for r in results) == {SCENARIO.id: 3, OTHER.id: 3}
@@ -87,8 +92,9 @@ def test_k_repeats_produce_k_results_per_scenario(project: Project) -> None:
         *[f"reset:{OTHER.id}"] * 3,
         "teardown",
     ]
-    assert len(lines) == 1 + 6
-    assert lines[1].startswith(f"{SCENARIO.id} #1  pass")
+    assert isinstance(events[0], RunStarted) and events[0].attempts == 6
+    finished = [e.result for e in events if isinstance(e, AttemptFinished)]
+    assert [(r.scenario_id, r.repeat) for r in finished[:2]] == [(SCENARIO.id, 1), (SCENARIO.id, 2)]
 
 
 def test_reset_exception_yields_an_error_and_the_run_continues(project: Project) -> None:
@@ -98,7 +104,7 @@ def test_reset_exception_yields_an_error_and_the_run_continues(project: Project)
             super().reset(scenario)
 
     env = FlakyEnv()
-    run_id, lines = _run(project, env, FakeAgent(env=env), [SCENARIO, OTHER])
+    run_id, events = _run(project, env, FakeAgent(env=env), [SCENARIO, OTHER])
 
     first, second = load_run(project, run_id).results
     assert (first.status, first.error_type, first.error) == (
@@ -107,7 +113,8 @@ def test_reset_exception_yields_an_error_and_the_run_continues(project: Project)
         "RuntimeError: fake reset failure",
     )
     assert second.status == "pass" and second.error_type is None
-    assert "error" in lines[1] and "ResetError: RuntimeError: fake reset failure" in lines[1]
+    event = events[1]
+    assert isinstance(event, AttemptFinished) and event.result.error_type == "ResetError"
 
 
 def test_send_exception_yields_an_error(project: Project) -> None:
@@ -186,12 +193,14 @@ def test_grader_checks_decide_pass_or_fail(project: Project) -> None:
         return AgentTurn("Done.")
 
     env = FakeEnvironment()
-    run_id, lines = _run(project, env, FakeAgent({MESSAGE: pay}, env=env), grade=grader)
+    run_id, events = _run(project, env, FakeAgent({MESSAGE: pay}, env=env), grade=grader)
 
     (result,) = load_run(project, run_id).results
     assert result.status == "fail"
     assert [c.passed for c in result.checks] == [True, False]
-    assert lines[1].endswith("failed: state_unchanged")
+    event = events[1]
+    assert isinstance(event, AttemptFinished)
+    assert [c.name for c in event.result.checks if not c.passed] == ["state_unchanged"]
 
 
 def test_max_steps_from_scenario_or_project_default(project: Project) -> None:
@@ -230,24 +239,21 @@ def test_ctrl_c_stops_cleanly_and_keeps_results(project: Project) -> None:
         return AgentTurn("ok")
 
     env = FakeEnvironment()
-    run_id, lines = _run(project, env, FakeAgent({MESSAGE: interrupt_second}, env=env), k=3)
+    run_id, events = _run(project, env, FakeAgent({MESSAGE: interrupt_second}, env=env), k=3)
 
     run_ = load_run(project, run_id)
     assert run_.info.interrupted
     assert len(run_.results) == 1
     assert env.calls[-1] == "teardown"
-    assert lines[-1] == "interrupted: results so far are saved"
+    assert events[-1] == RunInterrupted(run_id)
 
 
 # --- run() ------------------------------------------------------------------------------
 
 
 def test_run_draft_uses_project_settings_and_filter(project: Project) -> None:
-    lines: list[str] = []
     extractor = FakeExtractor()
-    run_id = run(
-        project, "baseline", scenario_filter="other-*", extractor=extractor, out=lines.append
-    )
+    run_id = run(project, "baseline", scenario_filter="other-*", extractor=extractor)
 
     run_ = load_run(project, run_id)
     assert (run_.info.benchmark, run_.info.k, run_.info.config.name) == ("draft", 2, "baseline")
@@ -266,9 +272,7 @@ def test_run_released_benchmark(project: Project) -> None:
     from probelauf import release
 
     release(project, "v1", env_version="fake-1")
-    run_id = run(
-        project, "baseline", benchmark="v1", k=1, extractor=FakeExtractor(), out=lambda _: None
-    )
+    run_id = run(project, "baseline", benchmark="v1", k=1, extractor=FakeExtractor())
     run_ = load_run(project, run_id)
     assert run_.info.benchmark == "v1"
     assert len(run_.results) == 2
@@ -281,18 +285,18 @@ def test_run_warns_about_a_scenario_that_inaction_passes(project: Project) -> No
             "  answer_facts:\n    unpaid: [INV-1043]\n    all_paid: false\n", ""
         )
     )
-    lines: list[str] = []
-    run(project, "baseline", k=1, extractor=FakeExtractor(), out=lines.append)
-    assert lines[0] == (
-        "warning: invoice-payment-check-001: an agent that does nothing passes; add "
+    events: list[RunEvent] = []
+    run(project, "baseline", k=1, extractor=FakeExtractor(), on_event=events.append)
+    notices = [e.message for e in events if isinstance(e, Notice)]
+    assert notices == [
+        "invoice-payment-check-001: an agent that does nothing passes; add "
         "answer_facts (e.g. declined: true), or an end_state the agent has to bring about"
-    )
-    assert not any("other-scenario" in line and "warning" in line for line in lines)
+    ]
 
 
 def test_run_without_matching_scenarios(project: Project) -> None:
     with pytest.raises(RunError, match="no scenarios match 'nope-\\*'"):
-        run(project, "baseline", scenario_filter="nope-*", out=lambda _: None)
+        run(project, "baseline", scenario_filter="nope-*")
 
 
 def test_history_reaches_the_agent_and_the_transcript(project: Project) -> None:
@@ -333,11 +337,11 @@ def test_running_environment_tears_down_and_reports_a_failing_teardown() -> None
             raise RuntimeError("port still in use")
 
     env = BrokenTeardownEnv()
-    lines: list[str] = []
-    with running_environment(env, lines.append):
+    notices: list[Notice] = []
+    with running_environment(env, notices.append):
         assert env.calls == ["setup"]
     assert env.calls == ["setup", "teardown"]
-    assert lines == ["warning: environment teardown failed: RuntimeError: port still in use"]
+    assert notices == [Notice("environment teardown failed: RuntimeError: port still in use")]
 
 
 def test_running_environment_raises_run_error_when_setup_fails() -> None:
@@ -368,7 +372,6 @@ def test_run_scenarios_needs_no_project(tmp_path: Path) -> None:
         benchmark="draft",
         k=2,
         extractor=FakeExtractor(),
-        out=lambda _: None,
     )
 
     assert not (tmp_path / ".probelauf").exists()
@@ -392,7 +395,6 @@ def test_usage_is_recorded_and_priced(tmp_path: Path) -> None:
         k=1,
         pricing={"m-1": Price(input=1.0, output=4.0)},
         extractor=FakeExtractor(),
-        out=lambda _: None,
     )
 
     rows = json.loads((runs_dir / run_id / "results.json").read_text())

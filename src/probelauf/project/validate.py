@@ -1,8 +1,8 @@
 """Check a project without running it: scenarios, configs, adapters, drafts and benchmarks."""
 
-from dataclasses import dataclass, field
 from pathlib import Path
 
+from probelauf._model import Model
 from probelauf.core.adapters import DraftingEnvironment
 from probelauf.core.constants import INACTION_WARNING
 from probelauf.core.scenario import Scenario, read_scenarios
@@ -17,9 +17,8 @@ from probelauf.project.store import list_benchmarks, load_benchmark
 from probelauf.running.run import running_environment
 
 
-@dataclass(frozen=True)
-class ProjectValidation:
-    """What :func:`validate_project` found.
+class ProjectValidation(Model):
+    """What :func:`validate_project` found, as ``probelauf validate`` prints it.
 
     Attributes:
         scenarios (int): Scenario files that loaded, duplicates included.
@@ -32,8 +31,8 @@ class ProjectValidation:
     scenarios: int
     configs: int
     benchmarks: int
-    errors: list[str] = field(default_factory=list[str])
-    warnings: list[str] = field(default_factory=list[str])
+    errors: list[str] = []
+    warnings: list[str] = []
 
     @property
     def ok(self) -> bool:
@@ -133,7 +132,7 @@ def _check_histories(
             f"{project.environment_factory} returned {type(environment).__name__}"
         ]
     errors: list[str] = []
-    with running_environment(environment, warnings.append):
+    with running_environment(environment, lambda notice: warnings.append(notice.message)):
         for path, scenario in with_calls:
             try:
                 problems = check_history_calls(environment, scenario)

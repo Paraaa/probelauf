@@ -1,4 +1,3 @@
-import re
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -16,7 +15,6 @@ from probelauf import (
     Usage,
     compare,
     compare_report,
-    format_report,
 )
 from probelauf.comparing.compare import metrics
 
@@ -251,39 +249,31 @@ def test_report() -> None:
         env="env-2",
         **CANDIDATE,
     )
-    comparison = compare(baseline, candidate)
 
-    report = format_report(comparison)
+    report = compare_report(compare(baseline, candidate))
 
-    lines = report.splitlines()
-    assert lines[0].startswith("baseline   20261108-120000-baseline-0001  config baseline@aaaaaaa")
-    assert lines[1].startswith(
-        "candidate  20261108-130000-candidate-0002  config candidate@bbbbbbb"
+    assert report.baseline.run_id == "20261108-120000-baseline-0001"
+    assert (report.candidate.config, report.candidate.config_sha256[:7]) == (
+        "candidate",
+        "bbbbbbb",
     )
-    assert "benchmark  v1" in lines
-    assert "changed    config and environment" in lines
-    assert "warning    both config and environment changed — flips can't be attributed" in lines
-    assert "success    50% → 67% (+17 pp)" in lines
-    assert "forbidden  none" in lines
-    assert "success rate       50.0%      66.7%" in lines
-    assert "pass^k             33.3%      66.7%" in lines
-    assert "broke (1)" in lines and "fixed (1)" in lines
-    i = lines.index("  broke   pass 2/2 → pass 0/2")
-    assert lines[i + 1 : i + 5] == [
-        "    candidate #1  fail  answer_facts",
-        "      answer_facts: unpaid: expected {A}, got {B}",
-        "    candidate #2  fail  answer_facts",
-        "    → probelauf show 20261108-130000-candidate-0002 broke --failed",
-    ]
-    assert "noise (1)" in lines
-    j = lines.index("  noisy   pass 1/2 → pass 2/2")
-    assert lines[j + 1 : j + 4] == [
-        "    baseline #2  fail  answer_facts",
-        "      answer_facts: unpaid: expected {A}, got {B}",
-        "    → probelauf show 20261108-120000-baseline-0001 noisy --failed",
-    ]
-    assert "worse (0)" in lines
-    assert not any(line.startswith("decision") for line in lines)
+    assert report.benchmark == "v1"
+    assert report.config_changed and report.environment_changed
+    assert report.warnings == ["both config and environment changed — flips can't be attributed"]
+    assert report.forbidden_calls == []
+    assert round(report.baseline.metrics.success_rate or 0, 3) == 0.5
+    assert round(report.candidate.metrics.pass_k or 0, 3) == 0.667
+    assert [s.id for s in report.of_class("broke")] == ["broke"]
+    assert [s.id for s in report.of_class("fixed")] == ["fixed"]
+    broke = report.of_class("broke")[0]
+    assert (broke.baseline.passed, broke.candidate.failed) == (2, 2)
+    failed = [(f.run, f.repeat, f.status) for f in broke.failed_attempts]
+    assert failed == [("candidate", 1, "fail"), ("candidate", 2, "fail")]
+    check = broke.failed_attempts[0].failed_checks[0]
+    assert (check.name, check.detail) == ("answer_facts", "unpaid: expected {A}, got {B}")
+    noisy = report.of_class("noise")[0]
+    assert noisy.id == "noisy" and not noisy.got_worse
+    assert [(f.run, f.repeat) for f in noisy.failed_attempts] == [("baseline", 2)]
 
 
 def test_report_lists_forbidden_calls_and_noise_that_got_worse() -> None:
@@ -294,35 +284,24 @@ def test_report_lists_forbidden_calls_and_noise_that_got_worse() -> None:
         **CANDIDATE,
     )
 
-    lines = format_report(compare(baseline, candidate)).splitlines()
+    report = compare_report(compare(baseline, candidate))
 
-    assert "success    83% → 50% (-33 pp)" in lines
-    i = lines.index('forbidden  dropped #1  send_reminder({"id": 1})')
-    assert lines[i + 1 : i + 3] == [
-        '           dropped #2  send_reminder({"id": 1})',
-        '           dropped #3  send_reminder({"id": 1})',
-    ]
-    j = lines.index("worse (1)")
-    assert lines[j + 1] == "  dropped   pass 3/3 → pass 1/3"
-    assert lines[j + 2].startswith("    candidate #2  fail")
-    k = lines.index("noise (1)")
-    assert lines[k + 1] == "  steady   pass 2/3 → pass 2/3"
+    calls = [(f.scenario_id, f.repeat, f.detail) for f in report.forbidden_calls]
+    assert calls == [("dropped", n, 'send_reminder({"id": 1})') for n in (1, 2, 3)]
+    worse = [s.id for s in report.scenarios if s.got_worse]
+    assert worse == ["dropped"]
+    steady = next(s for s in report.scenarios if s.id == "steady")
+    assert steady.cls == "noise" and not steady.got_worse
 
 
-def test_report_caps_failed_repeats_and_shows_errors() -> None:
+def test_report_records_every_failed_repeat_and_its_errors() -> None:
     candidate = _run({"s": ["fail"] * 11 + ["error"]}, **CANDIDATE)
-    comparison = compare(_run({"s": ["pass"] * 3}), candidate)
+    report = compare_report(compare(_run({"s": ["pass"] * 3}), candidate))
 
-    lines = format_report(comparison).splitlines()
-
-    listed = [line for line in lines if line.startswith("    candidate #")]
-    assert len(listed) == 10
-    assert "    candidate … 2 more" in lines
-
-    errors = _run({"s": ["pass", "error", "fail"]}, **CANDIDATE)
-    noisy = compare(_run({"s": ["pass", "pass"]}), errors)
-    lines = format_report(noisy).splitlines()
-    assert "    candidate #2  error  boom" in lines
+    failed = report.scenarios[0].failed_attempts
+    assert [f.status for f in failed] == ["fail"] * 11 + ["error"]
+    assert (failed[-1].error, failed[-1].error_type) == ("boom", None)
+    assert report.candidate.metrics.error_types == {"unknown": 1}
 
 
 def _with_usage(run: Run, tokens: int, steps: int, cost: float) -> Run:
@@ -338,11 +317,9 @@ def test_the_report_shows_cost_metrics_and_their_change() -> None:
     )
     comparison = compare(base, cand)
 
-    report = format_report(comparison)
+    report = compare_report(comparison)
 
-    assert re.search(r"steps/attempt\s+2\.0\s+3\.0  \+50%", report)
-    assert re.search(r"tokens/attempt\s+1,000\s+2,000  \+100%", report)
-    assert re.search(r"cost\s+0\.0200\s+0\.0600  \+200%", report)
-    assert comparison.candidate_metrics.mean_tokens == 2_000
-    report_json = compare_report(comparison)
-    assert report_json.candidate.metrics.mean_steps == 3
+    a, b = report.baseline.metrics, report.candidate.metrics
+    assert (a.mean_steps, b.mean_steps) == (2, 3)
+    assert (a.mean_tokens, b.mean_tokens) == (1_000, 2_000)
+    assert (round(a.cost or 0, 4), round(b.cost or 0, 4)) == (0.02, 0.06)
