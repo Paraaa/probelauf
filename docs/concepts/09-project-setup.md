@@ -14,7 +14,7 @@ your-system/
     └── runs/                     run results                      (gitignored)
 ```
 
-`probelauf init [PATH]` creates the folder with a `probelauf.toml`, a `baseline` config, an example scenario, an example trace in `traces/`, adapter templates in `probelauf_adapters.py` and a `.gitignore` for `runs/`. It refuses to overwrite an existing `.probelauf/`. `probelauf init --example invoicing` instead copies the invoicing example system to learn on, see the [tutorial](../tutorial/index.md).
+`probelauf init [PATH]` creates the folder with a `probelauf.toml`, a `baseline` config, an example scenario, an example trace in `traces/`, adapter templates in `probelauf_adapters.py` and a `.gitignore` for `runs/`. It refuses to overwrite an existing `.probelauf/`. `probelauf init --example invoicing` (or `ticketing`) instead copies a bundled example system to learn on, see the [tutorial](../tutorial/index.md).
 
 Add this to your `.gitignore` as well:
 

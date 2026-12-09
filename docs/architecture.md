@@ -9,6 +9,7 @@ Everything lives in `src/probelauf/`, grouped into one subpackage per stage of t
 | Module | Role |
 |---|---|
 | `_model.py` | The private base of every pydantic model: unknown fields rejected, frozen |
+| `_text.py` | Rendering values in messages, reports and prompts |
 | `llm.py` | `JsonCompleter`, the client for models that answer in JSON |
 | `cli.py` | The `probelauf` command |
 | **`core/`** | **Shapes every other part uses** |
@@ -19,9 +20,13 @@ Everything lives in `src/probelauf/`, grouped into one subpackage per stage of t
 | `core/constants.py` | The scenario id pattern, the warning for scenarios that doing nothing passes |
 | **`project/`** | **The `.probelauf/` folder on disk** |
 | `project/config.py` | Finding and loading `.probelauf/probelauf.toml`, adapter factories, agent configs |
+| `project/init.py` | `probelauf init`: a new `.probelauf/` from the templates, or a copy of a bundled example |
+| `project/validate.py` | `probelauf validate`: checking a project without running it |
 | `project/store.py` | Benchmarks and runs on disk |
 | `project/settings.py` | Model endpoint settings from the environment and `.env` (pydantic-settings) |
 | `project/constants.py` | Folder and file names, the default step budget, the `draft` benchmark name |
+| `project/templates/` | The files `probelauf init` writes |
+| `project/examples/` | Copies of `examples/invoicing` and `examples/ticketing` for `init --example`, kept in sync by `scripts/sync-examples.py` |
 | **`running/`** | **Running scenarios and grading each attempt** |
 | `running/run.py` | The runner: setup, then reset → send → snapshot → grade per repeat, then teardown |
 | `running/grade.py` | The hard checks and the snapshot diff |
@@ -31,7 +36,6 @@ Everything lives in `src/probelauf/`, grouped into one subpackage per stage of t
 | `comparing/compare.py` | Comparing two runs: classes, metrics, forbidden calls, warnings |
 | `comparing/report.py` | The text reports for `compare`, `runs` and `show` |
 | `comparing/formats.py` | The JSON output: the `CompareReport` model, runs and attempts |
-| `comparing/exceptions.py` | `CompareError` |
 | `comparing/constants.py` | The error share limit, the compare report version, report limits |
 | **`drafting/`** | **Drafting scenarios from traces**, see [Drafting from traces](concepts/12-drafting.md#in-the-code) |
 | `drafting/trace.py` | Traces, the `TraceSource` protocol and `JsonTraceSource` for the built-in format |

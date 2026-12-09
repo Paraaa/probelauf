@@ -63,7 +63,7 @@ expected:                                # what must be true afterwards
 | `user.goal` | Required. One sentence on what the user actually wants. It's for people reading the scenario; grading doesn't use it. |
 | `fixtures` | Table name → rows. The environment loads exactly these records before the agent starts. Which tables and columns exist is up to your system. |
 | `expected` | The checks. A scenario needs at least one of `answer_facts`, `state_unchanged` or `end_state`. |
-| `origin` | Optional provenance of a drafted scenario: `source_traces`, `cut_turn`, `reference_calls`. Ignored by grading, but part of the content hash. |
+| `origin` | Optional provenance of a drafted scenario: `source_traces`, `cut_turn`, `reference_calls` (each with `name`, `args` and `expect_error: true` for a call that must fail). Ignored by grading, but part of the content hash. |
 
 [Checks](05-checks.md) explains each check in detail. In short:
 
