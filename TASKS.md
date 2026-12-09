@@ -163,7 +163,7 @@ The output was plain text from string formatters, tested line by line. Decided o
 - [ ] `cli.py` rewritten: errors handled in one place, not a decorator per command; rich as a direct dependency
 - [ ] Colours with fixed meaning plus symbols; no colour and no live bar without a terminal; results on stdout, progress and errors on stderr
 - [ ] Tests check models and JSON; rendering gets smoke tests only
-- [ ] Docs: outputs re-measured by replaying parts 1 and 2 (replay folders kept in `.replays/`), rendered as text blocks; one coloured SVG on the landing page
+- [ ] Docs: outputs re-measured by replaying parts 1 and 2 (replay folders kept in `.replays/`), every output shown as a coloured SVG of the terminal (decided 2026-12-09: framed text blocks render badly in the browser). Done: part 1, concept examples, landing page; open: SVGs everywhere, part 2, quickstart
 - [ ] VS Code uses the project's `.venv` and ty instead of Pylance
 
 **Done when:** every command renders from its model, `-f json` works everywhere, and the documented output is real and current.
