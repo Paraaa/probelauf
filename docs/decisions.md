@@ -43,6 +43,18 @@ Design decisions behind Probelauf core v0.1, and why. How things work is describ
 - **Only complete runs are baselines.** `config@benchmark` resolves to the newest run that finished without being interrupted.
 - **Every failing attempt is findable.** The report lists each repeat that didn't pass, with its failed checks and the `probelauf show` command for its transcript.
 
+## Terminal output
+
+Decided on 2026-12-09, before the first release: the plain-text output was hard to read and tested line by line.
+
+- **One model per command, one truth.** Every command that prints a result builds one pydantic model. `-f json` dumps it; the terminal view renders the same model with rich. The plain-text formatters (`format_report`, `format_run`, …) are gone, so text and JSON can't drift apart.
+- **rich only in the CLI.** The stages return models and report events; only `probelauf.cli` imports rich. Code that uses the Python API gets data, not screen text.
+- **Tests check models, not screen text.** Rendering gets smoke tests: it runs, and the key ids appear.
+- **Progress as events.** `run` and `draft` report structured events instead of lines. The CLI prints one line per attempt or trace, which stays in the scrollback, and a live progress bar below it.
+- **Colours have one meaning each**, always with a symbol so the output reads without colour: red for worse or forbidden (`fail`, `broke`, a forbidden call, a metric that got worse), yellow for attention (`worse`, `error`, warnings), green for better (`pass`, `fixed`), grey for what's secondary. The brand orange only marks headings.
+- **Without a terminal**, no colour and no live bar, and a fixed width of 100 columns; `NO_COLOR` and `FORCE_COLOR` work. Results go to stdout; progress, hints and errors to stderr, so `-f json` output can be piped.
+- **Errors are handled in one place**, the command group, not by a decorator on every command.
+
 ## The invoicing example
 
 - **Stack.** An `MCPServer` (official `mcp` SDK 2.x) on SQLite, served over streamable HTTP on localhost, and an agent using the OpenAI Chat Completions API with a configurable `base_url` and a hand-written MCP tool loop.

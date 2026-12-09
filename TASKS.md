@@ -1,6 +1,6 @@
 # Probelauf – Tasks
 
-The plan for v1: twelve steps, each building on the ones before. `[ ]` is open, `[x]` is done. Why the plan looks like this is recorded in [decisions.md](docs/decisions.md#scope-of-v1); what was cut is in [docs/ideas.md](docs/ideas.md). What is already built is listed per module at the end.
+The plan for v1: thirteen steps, each building on the ones before. `[ ]` is open, `[x]` is done. Why the plan looks like this is recorded in [decisions.md](docs/decisions.md#scope-of-v1); what was cut is in [docs/ideas.md](docs/ideas.md). What is already built is listed per module at the end.
 
 **v1 is done when** the whole loop has run with a real model on the invoicing example (draft, review, release, run two configs, compare), a second example system was integrated by the skill, and Probelauf is released on PyPI with its documentation site, whose tutorial can be followed from `pip install` on.
 
@@ -18,8 +18,9 @@ The plan for v1: twelve steps, each building on the ones before. `[ ]` is open, 
 | 8 | [Second example, integrated by the skill](#8-second-example-integrated-by-the-skill) | skills, examples | L |
 | 9 | [Examples ship with the package](#9-examples-ship-with-the-package) | project, examples | M |
 | 10 | [Documentation](#10-documentation) | docs | L |
-| 11 | [GitHub](#11-github) | release | S |
-| 12 | [Release 0.1.0](#12-release-010) | release | S |
+| 11 | [Terminal output with rich](#11-terminal-output-with-rich) | cli, comparing, running, drafting | M |
+| 12 | [GitHub](#12-github) | release | S |
+| 13 | [Release 0.1.0](#13-release-010) | release | S |
 
 ---
 
@@ -152,7 +153,22 @@ Describes the state after steps 1–9.
 
 **Done when:** someone new can follow the tutorial without reading the code.
 
-## 11. GitHub
+## 11. Terminal output with rich
+
+The output was plain text from string formatters, tested line by line. Decided on 2026-12-09, see [decisions.md](docs/decisions.md#terminal-output).
+
+- [ ] One output model (pydantic) per command; `-f json` on every command that prints results; the rich view renders the same model
+- [ ] Remove the text formatters (`format_report`, `format_run`, `format_attempt`, `format_run_list`, …) from the public API
+- [ ] `run` and `draft` report events instead of strings; the CLI shows one line per attempt or trace and a live progress bar
+- [ ] `cli.py` rewritten: errors handled in one place, not a decorator per command; rich as a direct dependency
+- [ ] Colours with fixed meaning plus symbols; no colour and no live bar without a terminal; results on stdout, progress and errors on stderr
+- [ ] Tests check models and JSON; rendering gets smoke tests only
+- [ ] Docs: outputs re-measured by replaying parts 1 and 2 (replay folders kept in `.replays/`), rendered as text blocks; one coloured SVG on the landing page
+- [ ] VS Code uses the project's `.venv` and ty instead of Pylance
+
+**Done when:** every command renders from its model, `-f json` works everywhere, and the documented output is real and current.
+
+## 12. GitHub
 
 - [ ] Create the repository and push `main`
 - [ ] CI runs on pull requests
@@ -164,7 +180,7 @@ Describes the state after steps 1–9.
 
 **Done when:** a pull request shows the checks, and the documentation site is online.
 
-## 12. Release 0.1.0
+## 13. Release 0.1.0
 
 - [ ] Play through the tutorial once locally, in an empty folder with the locally built wheel
 - [ ] Tag `v0.1.0`; the release workflow publishes to TestPyPI
