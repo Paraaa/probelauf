@@ -4,7 +4,7 @@ Probelauf turns your agent's service into a benchmark and runs it against every 
 
 It drafts test cases from real conversations with your service, then works out the correct outcome by running tool calls against your own system. A person approves each test case. Probelauf then runs your agent several times on each one and tells you, test case by test case, what a change broke or fixed.
 
-Everything except that approval is automatic: drafting, computing the expected outcome, running and the CI decision. The person stays **in the loop** where judgment matters: deciding what counts as correct.
+Everything except that approval is automatic: drafting, computing the expected outcome, running and comparing. People stay **in the loop** where judgment matters: deciding what counts as correct, and whether a change is good enough to ship.
 
 It's built for **tool-using LLM agents**: agents that answer users by calling tools, such as an MCP server in front of a database.
 
@@ -16,7 +16,7 @@ You change something about your agent: the system prompt, a tool description, th
 
 **Checking a change by trying it out is unreliable.** The agent is nondeterministic, so one good answer proves little, and the case that broke is rarely the one you tried. Asking another LLM whether the answers were "good" swaps one unreliable judge for another.
 
-Probelauf answers both with data. It builds the benchmark from your service's real conversations, with a person approving each case. Then it runs your agent against it, checks what actually happened, and tells you **per test case** what your change broke or fixed. CI gets an exit code.
+Probelauf answers both with data. It builds the benchmark from your service's real conversations, with a person approving each case. Then it runs your agent against it, checks what actually happened, and tells you **per test case** what your change broke or fixed. Whether to ship it stays your call, now with evidence.
 
 ## An example
 
@@ -123,7 +123,7 @@ Probelauf doesn't know your system. You connect it with two small adapters:
 
 Scenarios come from your service: `probelauf draft` turns production conversations into draft scenarios. An LLM proposes each one, the expected state is computed by running reference calls against the system, and a person approves or rejects it (human in the loop). You can also write scenarios by hand.
 
-The repository contains a complete reference system in [`examples/`](../../examples/README.md): an MCP server with a database, an agent, both adapters and a set of scenarios.
+The repository contains two complete example systems in [`examples/`](../../examples/README.md), invoicing and a helpdesk: each an MCP server with a database, an agent, both adapters and a set of scenarios.
 
 ## Where to go next
 
