@@ -9,7 +9,7 @@ Examples integrate only through Probelauf's public API (`from probelauf import .
 | Example | Domain | Exercises | Status |
 |---|---|---|---|
 | `invoicing/` | Customers and invoices | Read-only lookups, mutations, captured side effects | ready |
-| `ticketing/` | Support tickets (helpdesk) | Mutation-heavy, state diffs, nested tool results; integrated with the `probelauf-integrate` skill | ready (drafting from its traces not yet) |
+| `ticketing/` | Support tickets (helpdesk) | Mutation-heavy, state diffs, nested tool results; integrated with the `probelauf-integrate` skill | ready |
 | `medical-advisory/` | Medical advice | Policy-gated answers, refusals, escalation | later |
 
 ## Adding an example

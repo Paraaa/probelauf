@@ -58,6 +58,7 @@ What the skill found in the system, and how the adapter handles it, without chan
 | public comments are emailed | sets `TICKETING_MAIL_BACKEND=file` for the server and adds the sent messages to the snapshot as a `mail` table |
 | the agent's chat holds text only | passes the text of a scenario's history and drops its tool calls |
 | the step limit is `max_tool_calls` in the agent's config | sets it per scenario from `max_steps` |
+| `get_ticket` and `find_tickets` return joined views, not table rows | `fixtures_from_calls` rebuilds customers, tickets and comments from them for drafting; customer ids come from `get_ticket`, or are made from the name when only `find_tickets` shows the customer |
 
 ### Scenarios
 
@@ -76,7 +77,14 @@ uv run probelauf run -c baseline
 
 ### Drafting from the traces
 
-`traces/` holds five chats with feedback, one of them without consent. `probelauf draft` doesn't work on them yet: the scaffold builds fixture rows from the tool results in a trace, and it expects them to look like table rows. `get_ticket` returns a nested view instead (the customer without its id inside the ticket, comments without `ticket_id`), so the rows it derives are incomplete and the fixtures fail to load. A hook in the environment that turns a tool result into rows is planned.
+`traces/` holds five chats with feedback, one of them without consent. Probelauf's generic guess builds fixture rows from tool results that look like table rows; `get_ticket` and `find_tickets` return joined views instead (the customer without its id, comments without `ticket_id`), so the adapter implements `fixtures_from_calls` to rebuild complete rows.
+
+```bash
+uv run probelauf draft
+uv run probelauf drafts
+```
+
+**Observed results:** on 2026-12-09 with `google/gemma-4-e4b` as drafter, agent and extractor, 3 of 4 traces became drafts, all with fixtures from the trace alone (before the hook: 1 of 4). `tr-002`, a rated-positive reply, needed no drafter call. `tr-001` drafted an "ask which Berger" scenario that the baseline agent fails, the same mistake the trace's feedback points out. `tr-003` failed: its turn starts with the write, so no read shows the ticket beforehand, and the drafter's own fixtures broke a foreign key and the `plan` check in three attempts.
 
 ## Tests
 

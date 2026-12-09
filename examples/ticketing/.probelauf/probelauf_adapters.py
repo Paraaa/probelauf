@@ -9,6 +9,9 @@ The helpdesk has no test hooks, so the environment does the work itself:
 - ``snapshot`` leaves out what the system sets from the real clock or a counter
   (``tickets.updated_at``, ``comments.id``, ``comments.created_at``) and adds the sent
   emails as a ``mail`` table.
+- ``fixtures_from_calls`` turns recorded tool results into rows for drafting. ``get_ticket``
+  and ``find_tickets`` return joined views, not table rows: the customer is embedded without
+  its id, and comments come without their ticket id.
 
 The agent's chat holds text only, so tool calls in a scenario's history are not passed on.
 """
@@ -17,6 +20,7 @@ import asyncio
 import hashlib
 import json
 import os
+import re
 import shutil
 import socket
 import sqlite3
@@ -30,12 +34,14 @@ from typing import Any, cast
 
 from mcp import Client
 from mcp_types import CallToolResult, TextContent
+from pydantic import JsonValue
 from ticketing_example import db
 from ticketing_example.agent import AgentConfig, SupportAgent
 
 from probelauf import (
     AgentTurn,
     EnvironmentDescription,
+    Fixtures,
     HistoryMessage,
     McpServer,
     Scenario,
@@ -51,6 +57,9 @@ TABLES = ("customers", "tickets", "comments")
 
 VOLATILE = {"tickets": {"updated_at"}, "comments": {"id", "created_at"}}
 """Columns set from the real clock or a counter, left out of the snapshot."""
+
+TICKET_COLUMNS = {"id", "customer_id", "subject", "status", "priority", "created_at", "updated_at"}
+"""Columns of ``tickets``; tool results add joined fields that aren't columns."""
 
 CLOCK_DEFAULTS = {"tickets": ("created_at", "updated_at"), "comments": ("created_at",)}
 """Timestamp columns a fixture may leave out; they get the scenario's clock."""
@@ -279,6 +288,62 @@ class Environment:
     def _mail_dir(self) -> Path:
         return self._running_dir() / "mail"
 
+    def fixtures_from_calls(self, calls: list[ToolCall]) -> Fixtures | None:
+        """Rebuild customers, tickets and comments from recorded tool results.
+
+        ``get_ticket`` gives the ticket, its customer (the id from the ticket's
+        ``customer_id``) and its comments; ``find_tickets`` gives tickets and customers
+        without ids, so a customer gets the id a ``get_ticket`` showed for the same email,
+        or one made from its name; ``set_status`` gives a plain ticket. A row's later
+        version wins field by field. Results of writing tools other than ``set_status``
+        don't describe rows and are skipped.
+
+        Args:
+            calls (list[ToolCall]): Recorded calls in order.
+
+        Returns:
+            Fixtures | None: Rows for ``customers``, ``tickets`` and ``comments``.
+        """
+        ok = [c for c in calls if c.error is None and isinstance(c.result, (dict, list))]
+        ids: dict[str, str] = {
+            str(c.result["customer"]["email"]): str(c.result["customer_id"])
+            for c in ok
+            if c.name == "get_ticket" and isinstance(c.result, dict)
+        }
+        customers: dict[str, dict[str, JsonValue]] = {}
+        tickets: dict[str, dict[str, JsonValue]] = {}
+        comments: dict[str, list[dict[str, JsonValue]]] = {}
+
+        def customer(row: dict[str, JsonValue]) -> str:
+            email = str(row["email"])
+            cid = ids.setdefault(email, _customer_id(str(row["name"]), set(ids.values())))
+            customers[cid] = customers.get(cid, {}) | {"id": cid} | row
+            return cid
+
+        def ticket(row: dict[str, Any]) -> None:
+            fields = {k: v for k, v in row.items() if k in TICKET_COLUMNS}
+            tickets[row["id"]] = tickets.get(row["id"], {}) | fields
+
+        for call in ok:
+            result: Any = call.result  # JSON from the tool, shaped as the server returns it
+            if call.name == "get_ticket":
+                ticket(result)
+                customer(result["customer"])
+                comments[result["id"]] = [
+                    {"ticket_id": result["id"], **c} for c in result["comments"]
+                ]
+            elif call.name == "find_tickets":
+                for row in result:
+                    cid = customer({"name": row["customer"], "email": row["customer_email"]})
+                    ticket({**row, "customer_id": cid})
+            elif call.name == "set_status":
+                ticket(result)
+        return {
+            "customers": list(customers.values()),
+            "tickets": list(tickets.values()),
+            "comments": [c for rows in comments.values() for c in rows],
+        }
+
     def _running_dir(self) -> Path:
         if self._dir is None:
             raise TicketingEnvironmentError("environment is not set up")
@@ -354,6 +419,15 @@ def _free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return cast(int, s.getsockname()[1])
+
+
+def _customer_id(name: str, taken: set[str]) -> str:
+    """A customer id made from the name, e.g. ``CU-berger-co``, not in ``taken``."""
+    base = "CU-" + (re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "customer")
+    candidate, n = base, 2
+    while candidate in taken:
+        candidate, n = f"{base}-{n}", n + 1
+    return candidate
 
 
 def _columns(conn: sqlite3.Connection, table: str) -> set[str]:
