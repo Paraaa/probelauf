@@ -439,8 +439,13 @@ def validation_view(report: ProjectValidation) -> RenderableType:
     Returns:
         RenderableType: The findings.
     """
-    lines: list[RenderableType] = [Text(f"✗ {e}", style="bad") for e in report.errors]
-    lines += [Text(f"⚠ {w}", style="warn") for w in report.warnings]
+    findings = Table.grid()
+    findings.add_column(no_wrap=True)
+    findings.add_column()
+    for symbol, style, messages in (("✗ ", "bad", report.errors), ("⚠ ", "warn", report.warnings)):
+        for message in messages:
+            findings.add_row(Text(symbol, style=style), Text(message, style=style))
+    lines: list[RenderableType] = [findings] if findings.row_count else []
     counts = (
         f"{report.scenarios} scenario(s), {report.configs} config(s), "
         f"{report.benchmarks} benchmark(s)"
