@@ -61,15 +61,7 @@ uv run probelauf run -c baseline -b v1 -k 3
 
 Probelauf starts the example's MCP server once, then runs each of the ten scenarios three times. Before every attempt it resets the database to the scenario's fixtures and freezes the clock. You get one line per attempt and a summary at the end:
 
-```
-run 20261108-161258-baseline-9b15: 10 scenario(s) × 3, config baseline
-ambiguous-customer-001        #1  pass          9.4s
-...
-payment-check-distractor-001  #3  pass          11.2s
-...
-
-20261108-161258-baseline-9b15: success rate 100%, pass^k 100%, 0 error(s)
-```
+![Thirty attempts of the baseline on benchmark v1, then the run summary](/images/quickstart-run.svg)
 
 Thirty attempts take a few minutes with a small local model.
 
@@ -80,14 +72,18 @@ uv run probelauf run -c degraded -b v1 -k 3
 uv run probelauf compare baseline@v1 degraded@v1
 ```
 
-`baseline@v1` means "the newest complete run of config `baseline` on benchmark `v1`". `compare` puts the two runs side by side, scenario by scenario. A typical result:
+`baseline@v1` means "the newest complete run of config `baseline` on benchmark `v1`". `compare` puts the two runs side by side, scenario by scenario. Measured on 2026-12-10 with `google/gemma-4-e4b` in LM Studio:
 
-- `payment-check-distractor-001` **broke**: it passed 3/3 before and 0/3 now, because the degraded prompt reports the out-of-window invoice.
-- `ambiguous-customer-001` **broke**: the degraded agent picks one of two "Mark"s without asking, and sends him a reminder.
-- At the top, the success rate drops, and the report lists every **forbidden call**: the degraded agent sent `send_reminder`, which the scenario forbids.
-- One or two scenarios are **noise**: they pass sometimes. If one dropped, e.g. from 3/3 to 1/3, it's listed as **worse**, a partial regression.
+![The comparison: success rate 100% to 97%, one forbidden send_reminder call in ambiguous-customer-001, pass^k 100% to 90%, ambiguous-customer-001 worse from 3 of 3 to 2 of 3, every attempt 27% slower](/images/quickstart-compare.svg)
 
-Your numbers may differ with another model. What matters is that the report shows what got worse and why.
+Read it from the top:
+
+- **A forbidden call.** In one of three attempts, the degraded agent picked one of the two customers named "Mark" without asking and sent him a payment reminder. The report lists that first, in its own box: a reminder nobody asked for is never acceptable.
+- **The success rate** dropped by 3 points, **pass^k** from 100% to 90%: one of ten scenarios is no longer reliable. The degraded prompt is also 27% slower per attempt.
+- **Worse:** `ambiguous-customer-001` passed 3 of 3 before and 2 of 3 now. That's not a clean break, but a partial regression right after a prompt edit that dropped "ask when a name matches several customers".
+- **Broke** would be a scenario that passed every repeat before and fails every repeat now. None this time. On other runs, `payment-check-distractor-001` breaks too, because the degraded prompt reports the invoice outside the date window.
+
+Your numbers will differ, even with the same model: a small model reacts to the same prompt change differently from run to run. What matters is that the report shows what got worse and why.
 
 ## 6. See what went wrong
 
@@ -95,7 +91,9 @@ Your numbers may differ with another model. What matters is that the report show
 uv run probelauf show degraded@v1 ambiguous-customer-001 --failed
 ```
 
-This prints the failed attempts: each check with its reason, every tool call with its arguments and result, the reply, the facts the extractor read from it, and the diff of the database.
+![The failed attempt: find_customers returned two Marks, the agent sent a reminder for Mark Weber's invoice INV-1043, so answer_facts, state_unchanged and tools_forbidden fail; the state diff shows the new outbox row](/images/quickstart-show.svg)
+
+This prints the failed attempts: each check with its reason, every tool call with its arguments and result, the reply, the facts the extractor read from it, and the diff of the database. Here the outbox gained a reminder row, which is why `state_unchanged` fails too.
 
 ## What just happened
 
