@@ -29,7 +29,7 @@ features:
     details: Probelauf turns your users' chats into test cases. You check and approve every one.
   - icon: { src: /icons/data.svg, width: 32, height: 32 }
     title: Checked against your data
-    details: A test passes when the result is right in your system,, not when an answer sounds good.
+    details: A test passes when the result is right in your system, not when an answer sounds good.
   - icon: { src: /icons/repeat.svg, width: 32, height: 32 }
     title: Repeated, not lucky
     details: Every test runs several times, so one lucky or unlucky answer can't fool you.

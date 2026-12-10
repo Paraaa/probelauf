@@ -53,3 +53,8 @@ html.dark .vp-doc .light-only,
 html:not(.dark) .vp-doc .dark-only {
   display: none;
 }
+
+/* Section titles on the landing page in the brand colour. */
+.VPHome .vp-doc h2 {
+  color: var(--vp-c-brand-1);
+}
