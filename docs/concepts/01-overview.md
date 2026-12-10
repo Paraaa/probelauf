@@ -3,7 +3,7 @@
 
 # 1. Overview
 
-Probelauf turns your agent's service into a benchmark and runs it against every change you make.
+Probelauf turns your agent's service into a benchmark that you run whenever you change something.
 
 It drafts test cases from real conversations with your service, then works out the correct outcome by running tool calls against your own system. A person approves each test case. Probelauf then runs your agent several times on each one and tells you, test case by test case, what a change broke or fixed.
 

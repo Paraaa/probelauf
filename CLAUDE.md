@@ -4,7 +4,7 @@ Guidance for Claude Code (and humans) working in this repository. Keep it short:
 
 ## Project
 
-Probelauf turns a tool-using LLM agent's service into a benchmark and runs it against every change. It drafts scenarios from production traces, computes the expected outcome by executing reference calls, and a person approves each scenario (human in the loop). It then runs the agent k times against versioned, fixture-seeded scenarios, grades the end state deterministically, and reports per scenario what a change broke or fixed.
+Probelauf turns a tool-using LLM agent's service into a benchmark that you run whenever you change the agent. It drafts scenarios from production traces, computes the expected outcome by executing reference calls, and a person approves each scenario (human in the loop). It then runs the agent k times against versioned, fixture-seeded scenarios, grades the end state deterministically, and reports per scenario what a change broke or fixed.
 
 Where to read up:
 - [docs/concepts/](docs/concepts/README.md): how the package works. Keep these pages in sync with the code.

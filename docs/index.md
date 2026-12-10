@@ -3,12 +3,12 @@ layout: home
 
 hero:
   name: Probelauf
-  text: Trial runs for your agents before they meet real users.
+  text: Test your agent before your users do.
   image:
     light: /brand/probelauf-icon.svg
     dark: /brand/probelauf-icon-dark.svg
     alt: Probelauf
-  tagline: See what a change to your AI agent breaks before your users do. Probelauf turns real conversations into tests, runs them on every change, and shows you test by test what got worse.
+  tagline: Probelauf turns real conversations into tests. Change the prompt, the tools or the model, run the tests, and see what broke.
   actions:
     - theme: brand
       text: Get started

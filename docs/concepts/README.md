@@ -1,6 +1,6 @@
 # Probelauf documentation
 
-Probelauf turns a tool-using LLM agent's service into a benchmark and runs it against every change: it drafts test cases from real conversations, a person approves each one (human in the loop), and every change gets a per-scenario report of what it broke or fixed. Start with the overview for the big picture and the quickstart to see it run, then read about each concept, then how to use it on your own system. How the code is organised is in [architecture.md](../architecture.md), the reasons behind the design are in [decisions.md](../decisions.md).
+Probelauf turns a tool-using LLM agent's service into a benchmark that you run whenever you change the agent: it drafts test cases from real conversations, a person approves each one (human in the loop), and every change gets a per-scenario report of what it broke or fixed. Start with the overview for the big picture and the quickstart to see it run, then read about each concept, then how to use it on your own system. How the code is organised is in [architecture.md](../architecture.md), the reasons behind the design are in [decisions.md](../decisions.md).
 
 | # | Page | The question it answers |
 |---|---|---|
