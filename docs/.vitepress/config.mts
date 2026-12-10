@@ -50,7 +50,6 @@ export default defineConfig({
       {
         text: 'Introduction',
         items: [
-          { text: 'Documentation', link: '/concepts/' },
           { text: 'Overview', link: '/concepts/01-overview' },
           { text: 'Quickstart', link: '/concepts/quickstart' },
         ],
@@ -97,6 +96,7 @@ export default defineConfig({
       {
         text: 'Reference',
         items: [
+          { text: 'All pages', link: '/concepts/' },
           { text: 'Glossary', link: '/concepts/glossary' },
           { text: 'Errors', link: '/concepts/errors' },
           { text: 'References', link: '/references' },
