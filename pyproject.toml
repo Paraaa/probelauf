@@ -1,7 +1,7 @@
 [project]
 name = "probelauf"
 version = "0.1.0"
-description = "Trial runs for your agents before they meet real users."
+description = "Test your agent before your users do."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.13"

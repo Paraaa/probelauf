@@ -93,7 +93,7 @@ class _Commands(TyperGroup):
 
 app = typer.Typer(
     cls=_Commands,
-    help="Trial runs for your agents before they meet real users.",
+    help="Test your agent before your users do.",
     no_args_is_help=True,
     pretty_exceptions_show_locals=False,
 )
@@ -134,7 +134,7 @@ def main(
         typer.Option("--version", callback=_version_callback, is_eager=True, help="Show version."),
     ] = None,
 ) -> None:
-    """Trial runs for your agents before they meet real users."""
+    """Test your agent before your users do."""
     ctx.obj = State(project=project, debug=debug, consoles=make_consoles())
 
 

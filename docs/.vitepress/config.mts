@@ -13,7 +13,7 @@ const base = process.env.DOCS_BASE ?? '/'
 
 export default defineConfig({
   title: 'Probelauf',
-  description: 'Trial runs for your agents before they meet real users.',
+  description: 'Test your agent before your users do.',
   lang: 'en-US',
   base,
   cleanUrls: true,

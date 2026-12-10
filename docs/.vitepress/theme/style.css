@@ -43,3 +43,18 @@
 html.dark {
   scrollbar-color: #2e3850 #131a29;
 }
+
+/* A logo at the top of a page: the dark wordmark on light, the light one on dark. */
+.vp-doc .page-logo {
+  height: 56px;
+  margin: 8px 0 16px;
+}
+html.dark .vp-doc .light-only,
+html:not(.dark) .vp-doc .dark-only {
+  display: none;
+}
+
+/* Section titles on the landing page in the brand colour. */
+.VPHome .vp-doc h2 {
+  color: var(--vp-c-brand-1);
+}
