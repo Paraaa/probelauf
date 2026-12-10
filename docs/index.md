@@ -8,7 +8,7 @@ hero:
     light: /brand/probelauf-icon.svg
     dark: /brand/probelauf-icon-dark.svg
     alt: Probelauf
-  tagline: Turn your agent's service into a benchmark. Probelauf drafts test cases from real conversations, a person approves each one, and every change gets a per-scenario report of what it broke or fixed.
+  tagline: See what a change to your AI agent breaks before your users do. Probelauf turns real conversations into tests, runs them on every change, and shows you test by test what got worse.
   actions:
     - theme: brand
       text: Get started
@@ -24,43 +24,47 @@ hero:
       link: /concepts/11-integrating
 
 features:
-  - title: Ground truth from data
-    details: Verdicts come from the end state, the tool calls and the facts in the reply. The only LLM in grading extracts facts; code compares them.
-  - title: Broke, fixed or noise
-    details: Every scenario runs k times. The comparison tells a real regression from flakiness and shows what got worse.
-  - title: Versioned benchmarks
-    details: Released benchmarks are immutable. Each run records benchmark, agent config and environment version, so results stay comparable.
-  - title: Benchmarks from your service
-    details: probelauf draft turns production conversations into scenarios. Expected state is computed by running reference calls. Human in the loop, a person approves each one.
+  - icon: { src: /icons/real-chats.svg, width: 32, height: 32 }
+    title: Tests from real conversations
+    details: Probelauf turns your users' chats into test cases. You check and approve every one.
+  - icon: { src: /icons/data.svg, width: 32, height: 32 }
+    title: Checked against your data
+    details: A test passes when the result is right in your system, not when an answer sounds good. No AI grading AI.
+  - icon: { src: /icons/repeat.svg, width: 32, height: 32 }
+    title: Repeated, not lucky
+    details: Every test runs several times, so one lucky or unlucky answer can't fool you.
+  - icon: { src: /icons/compare.svg, width: 32, height: 32 }
+    title: Shows what broke
+    details: Compare two versions of your agent test by test, and see what broke, what got worse and what got better.
 ---
 
 ## You changed the prompt. What broke?
 
-A tool-using agent fails in ways a few manual tries don't show. It picks the wrong one of two customers named Mark, lists an invoice outside the date range the user asked about, or sends an email nobody asked for, and only in one of three attempts. Asking another LLM whether the answers look good swaps one unreliable judge for another.
+AI agents fail in ways a few quick tries don't show. One picks the wrong one of two customers called Mark. Another lists an invoice from outside the dates you asked about, or sends an email nobody wanted, but only once in three tries. And asking another AI whether the answers look good just swaps one unreliable judge for another.
 
-Probelauf answers with data from your own system:
+Probelauf tests your agent with facts from your own system:
 
-1. **Scenarios from your traffic.** `probelauf draft` turns rated production conversations into draft scenarios. A person approves each one.
-2. **Ground truth by execution.** The expected end state is computed by running reference calls against your real stack, seeded with fixtures and a frozen clock.
-3. **Repeated runs.** Every scenario runs k times, so a single bad roll isn't a regression and a flaky one doesn't hide.
-4. **A per-scenario report.** `compare` says what broke, what got worse, what was fixed, and every forbidden tool call.
+1. **Real situations.** `probelauf draft` turns rated conversations from your service into test cases. You approve each one.
+2. **A known right answer.** Each test starts from fixed data and a fixed date. Probelauf works out the right result by running the correct steps against your system, not by asking a model.
+3. **Several tries.** Every test runs several times, so chance doesn't decide.
+4. **A clear report.** `probelauf compare` shows what broke, what got worse and what got better, and every action the agent should never have taken.
 
 ## What you get
 
-A prompt edit that "makes the agent more efficient", on the tutorial's invoicing system (real run, `google/gemma-4-e4b`, 2026-12-09):
+Someone edits the prompt to make the agent "more efficient". This is what Probelauf reports on the tutorial's invoicing system (real run, `google/gemma-4-e4b`, 2026-12-09):
 
 ![The probelauf compare report: success rate 100% to 93%, no forbidden tool calls, pass^k 100% to 80%, one scenario worse: ask-customer-clarification-001 from 3 of 3 to 2 of 3, because the agent didn't ask which customer was meant](/images/compare.svg)
 
-A scenario that was reliable no longer is: in one of three attempts the agent picked one of two customers named Mark instead of asking. The "efficient" prompt also made every attempt 19% slower. Each line traces back to a check on the reply, the end state or the tool calls, and `probelauf show` opens the transcripts behind it. [Tutorial chapter 7](tutorial/07-check-a-change.md) walks through this report.
+One test that always passed now fails once in three tries: the agent picked one of two customers called Mark instead of asking which one was meant. The "efficient" prompt also made the agent 19% slower. Every line comes from a check you can open with `probelauf show`. [Tutorial chapter 7](tutorial/07-check-a-change.md) walks through this report.
 
 ## What it isn't
 
-- **Not an LLM judge.** The only model in grading extracts facts from the reply; code compares them with the expected values.
-- **Not a simulator.** Your agent talks to your real MCP servers and database, reset to a known state before every attempt.
-- **Not a CI gate.** `compare` informs; you decide whether a change ships.
+- **Not an AI judge.** A model only reads facts out of the agent's answer; plain code compares them with the right ones.
+- **Not a simulation.** Your agent works with your real tools and database, reset to the same state before every try.
+- **Not a gatekeeper.** Probelauf shows you what changed; you decide whether to ship.
 
 ## Start here
 
-- [Quickstart](concepts/quickstart.md): run the bundled example and catch a regression in about fifteen minutes.
-- [Tutorial](tutorial/index.md): connect a system, write and draft scenarios, release a benchmark, check a change.
-- [Integrating your own system](concepts/11-integrating.md): two adapters, or let the `probelauf-integrate` skill write them.
+- [Quickstart](concepts/quickstart.md): watch Probelauf catch a bad prompt change on a ready-made example, in about fifteen minutes.
+- [Tutorial](tutorial/index.md): learn every step on that example, from the first test to comparing two versions.
+- [Integrating your own system](concepts/11-integrating.md): connect your own agent, by hand or with the `probelauf-integrate` skill for Claude Code.
