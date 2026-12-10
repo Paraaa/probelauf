@@ -525,10 +525,13 @@ def draft_summary_view(summary: DraftRunSummary) -> RenderableType:
             expand=False,
         )
     ]
-    parts += [
-        Text.assemble(("✗ ", "bad"), (trace, "id"), f": {error}")
-        for trace, error in s.failed.items()
-    ]
+    if s.failed:
+        failed = Table.grid()
+        failed.add_column(no_wrap=True)
+        failed.add_column()
+        for trace, error in s.failed.items():
+            failed.add_row(Text("✗ ", style="bad"), Text.assemble((trace, "id"), f": {error}"))
+        parts.append(failed)
     if s.drafted:
         parts.append(
             Text("next: probelauf drafts, then approve or reject each draft", style="muted")
