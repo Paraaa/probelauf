@@ -157,14 +157,14 @@ Describes the state after steps 1–9.
 
 The output was plain text from string formatters, tested line by line. Decided on 2026-12-09, see [decisions.md](docs/decisions.md#terminal-output).
 
-- [ ] One output model (pydantic) per command; `-f json` on every command that prints results; the rich view renders the same model
-- [ ] Remove the text formatters (`format_report`, `format_run`, `format_attempt`, `format_run_list`, …) from the public API
-- [ ] `run` and `draft` report events instead of strings; the CLI shows one line per attempt or trace and a live progress bar
-- [ ] `cli.py` rewritten: errors handled in one place, not a decorator per command; rich as a direct dependency
-- [ ] Colours with fixed meaning plus symbols; no colour and no live bar without a terminal; results on stdout, progress and errors on stderr
-- [ ] Tests check models and JSON; rendering gets smoke tests only
-- [ ] Docs: outputs re-measured by replaying parts 1 and 2 (replay folders kept in `.replays/`), every output shown as a coloured SVG of the terminal (decided 2026-12-09: framed text blocks render badly in the browser). Done: part 1, concept examples, landing page; open: SVGs everywhere, part 2, quickstart
-- [ ] VS Code uses the project's `.venv` and ty instead of Pylance
+- [x] One output model (pydantic) per command; `-f json` on every command that prints results; the rich view renders the same model
+- [x] Remove the text formatters (`format_report`, `format_run`, `format_attempt`, `format_run_list`, …) from the public API
+- [x] `run` and `draft` report events instead of strings; the CLI shows one line per attempt or trace and a live progress bar
+- [x] `cli.py` rewritten: errors handled in one place, not a decorator per command; rich as a direct dependency
+- [x] Colours with fixed meaning plus symbols; no colour and no live bar without a terminal; results on stdout, progress and errors on stderr
+- [x] Tests check models and JSON; rendering gets smoke tests only
+- [x] Docs: outputs re-measured by replaying parts 1 and 2 (replay folders kept in `.replays/`), every output shown as a coloured SVG of the terminal (decided 2026-12-09: framed text blocks render badly in the browser). part 1 and the concept examples measured on 2026-12-09, part 2 replayed the same day, the quickstart on 2026-12-10
+- [x] VS Code uses the project's `.venv` and ty instead of Pylance
 
 **Done when:** every command renders from its model, `-f json` works everywhere, and the documented output is real and current.
 
