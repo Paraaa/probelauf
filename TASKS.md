@@ -173,11 +173,11 @@ The output was plain text from string formatters, tested line by line. Decided o
 - [x] Create the repository and push `main` (github.com/Paraaa/probelauf, 2026-12-10)
 - [x] A `LICENSE` file with the Apache-2.0 text (`pyproject.toml` already says Apache-2.0), so GitHub shows it and the wheel carries it
 - [ ] CI runs on pull requests
-- [ ] The documentation site deploys to GitHub Pages on every push to `main`
+- [x] The documentation site deploys to GitHub Pages on every push to `main` (`docs.yml`; Pages source must be "GitHub Actions" in the repository settings)
 - [ ] Trusted publishers for the `testpypi` and `pypi` environments
-- [ ] `[project.urls]` in `pyproject.toml`; `DOCS_REPO_URL` for the site
-- [ ] The README's logo as an absolute URL to the repository: PyPI shows the README and doesn't resolve the relative `docs/public/brand/` path
-- [ ] If the site is served under `/probelauf/`: set `base` in the VitePress config and prefix the favicon in `head` with it (the logo and hero image get the base automatically)
+- [x] `[project.urls]` in `pyproject.toml`; `DOCS_REPO_URL` for the site
+- [x] The README's logo as an absolute URL to the repository: PyPI shows the README and doesn't resolve the relative `docs/public/brand/` path
+- [x] If the site is served under `/probelauf/`: set `base` in the VitePress config and prefix the favicon in `head` with it (the logo and hero image get the base automatically)
 
 **Done when:** a pull request shows the checks, and the documentation site is online.
 

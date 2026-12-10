@@ -28,6 +28,12 @@ dependencies = [
     "typer>=0.12",
 ]
 
+[project.urls]
+Homepage = "https://paraaa.github.io/probelauf/"
+Documentation = "https://paraaa.github.io/probelauf/"
+Repository = "https://github.com/Paraaa/probelauf"
+Issues = "https://github.com/Paraaa/probelauf/issues"
+
 [project.optional-dependencies]
 # What the example systems copied by `probelauf init --example` need beyond the core.
 examples = ["mcp>=2.3"]

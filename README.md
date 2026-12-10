@@ -1,7 +1,7 @@
 <h1>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/public/brand/probelauf-logo-dark.svg">
-    <img src="docs/public/brand/probelauf-logo.svg" alt="Probelauf" height="64">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Paraaa/probelauf/main/docs/public/brand/probelauf-logo-dark.svg">
+    <img src="https://raw.githubusercontent.com/Paraaa/probelauf/main/docs/public/brand/probelauf-logo.svg" alt="Probelauf" height="64">
   </picture>
 </h1>
 
@@ -9,7 +9,7 @@
 
 Probelauf turns your tool-using agent's service into a benchmark and runs it against every change. It drafts scenarios from real conversations, a person approves each one (human in the loop), and it tells you per scenario what a change broke or fixed, graded deterministically from the end state.
 
-Status: core v0.1. See the [documentation](docs/concepts/README.md), the [design decisions](docs/decisions.md) and the [example systems under test](examples/README.md).
+Status: core v0.1. See the [documentation](https://paraaa.github.io/probelauf/), the [design decisions](https://github.com/Paraaa/probelauf/blob/main/docs/decisions.md) and the [example systems under test](https://github.com/Paraaa/probelauf/blob/main/examples/README.md).
 
 ## Setup
 
@@ -23,7 +23,7 @@ uv run ty check                          # type check
 
 ## Integrating your system
 
-`probelauf init` creates a project with adapter templates; [Integrating your own system](docs/concepts/11-integrating.md) walks through replacing them. The Claude Code skill in [`skills/probelauf-integrate`](skills/probelauf-integrate/SKILL.md) does the same with a coding agent: copy it into your project's `.claude/skills/`.
+`probelauf init` creates a project with adapter templates; [Integrating your own system](https://github.com/Paraaa/probelauf/blob/main/docs/concepts/11-integrating.md) walks through replacing them. The Claude Code skill in [`skills/probelauf-integrate`](https://github.com/Paraaa/probelauf/blob/main/skills/probelauf-integrate/SKILL.md) does the same with a coding agent: copy it into your project's `.claude/skills/`.
 
 ## Commands
 
@@ -43,7 +43,7 @@ Run inside a project, i.e. anywhere below a `.probelauf/` folder (e.g. `cd examp
 | `probelauf approve ID` | Validates a draft and moves it to `scenarios/` |
 | `probelauf reject ID --reason TEXT [--redraft]` | Deletes a draft and records why, for the drafter; `--redraft` drafts its trace again |
 
-`RUN`, `BASELINE` and `CANDIDATE` are a run id or `config@benchmark`, e.g. `baseline@v1` or `baseline@draft`. Global options go before the command: `--project PATH`, `--debug`, `--version`. Details are in [CLI](docs/concepts/10-cli.md) and [Drafting from traces](docs/concepts/12-drafting.md).
+`RUN`, `BASELINE` and `CANDIDATE` are a run id or `config@benchmark`, e.g. `baseline@v1` or `baseline@draft`. Global options go before the command: `--project PATH`, `--debug`, `--version`. Details are in [CLI](https://github.com/Paraaa/probelauf/blob/main/docs/concepts/10-cli.md) and [Drafting from traces](https://github.com/Paraaa/probelauf/blob/main/docs/concepts/12-drafting.md).
 
 ```bash
 cd examples/invoicing
