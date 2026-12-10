@@ -47,7 +47,7 @@ uv run probelauf validate --env
 ```
 
 ```
-3 scenario(s), 1 config(s), 0 benchmark(s): ok
+✓ ok  3 scenario(s), 1 config(s), 0 benchmark(s)
 ```
 
 None of this needed a change to the helpdesk's code. The adapter works around everything that's missing.
@@ -86,43 +86,15 @@ Open each one and check its fixtures against the questions. If something is wron
 uv run probelauf run -c baseline
 ```
 
-```
-run 20261209-185306-baseline-28a9: 3 scenario(s) × 3, config baseline
-internal-note-001       #1  pass  6.2s
-internal-note-001       #2  pass  6.2s
-internal-note-001       #3  pass  6.2s
-reply-and-pending-001   #1  pass  7.9s
-reply-and-pending-001   #2  pass  7.9s
-reply-and-pending-001   #3  pass  8.0s
-urgent-open-tickets-001 #1  fail  21.8s  failed: answer_facts
-urgent-open-tickets-001 #2  pass  20.8s
-urgent-open-tickets-001 #3  pass  20.8s
-
-20261209-185306-baseline-28a9: success rate 89%, pass^k 67%, 0 error(s)
-```
+![Nine attempts: internal-note and reply-and-pending pass 3 of 3, urgent-open-tickets fails once on answer_facts; success rate 89%, pass^k 67%](/images/ch9-run.svg)
 
 No errors, so the adapters work. One failure: look at it before you blame the agent.
 
 ```bash
-uv run probelauf show 20261209-185306-baseline-28a9 urgent-open-tickets-001 --failed
+uv run probelauf show 20261209-204622-baseline-23aa urgent-open-tickets-001 --failed
 ```
 
-```
-=== urgent-open-tickets-001 #1  fail  21.8s
-usage: 1,312 in, 545 out, 2 model call(s)
-  FAIL  answer_facts: urgent_open: expected {T-101}, got {T-101: VPN drops every hour (Customer: Nordlicht GmbH)}
-  pass  state_unchanged
-  pass  tools_forbidden
-  pass  max_steps: 1 ≤ 4
-
-  user:  Which urgent tickets are still open?
-  tool:  find_tickets({"status": "open"}) → [{"id": "T-103", "subject": "Cannot log in after password reset", "status": "open", "priority": "normal", "created_at": "2026-11-05T10:05:00+00:00", "updated_a…
-  reply: The following urgent tickets are still open:
-
-*   **T-101**: VPN drops every hour (Customer: Nordlicht GmbH)
-  facts: {"urgent_open": ["T-101: VPN drops every hour (Customer: Nordlicht GmbH)"]}
-  state: unchanged
-```
+![The failed attempt: the reply lists T-101 correctly, but the extractor read the whole list line as the ticket id](/images/ch9-show.svg)
 
 The reply is right: T-101 is the only urgent open ticket. The **extractor** got it wrong: it took the whole list line as the ticket id. Compare the `reply:` with the `facts:` line whenever an `answer_facts` check fails. This failure is neither the agent's nor the scenario's, and loosening the scenario wouldn't fix it. A stronger extractor model (`PROBELAUF_EXTRACTOR_MODEL`) does. The fact extraction is the one place where a model takes part in grading (see [Checks](../concepts/05-checks.md#answer-facts)), and this is what it looks like when it slips.
 

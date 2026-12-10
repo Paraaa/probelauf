@@ -53,45 +53,7 @@ The comparison reports whether the **config** (name or hash) and the **environme
 
 ## The report
 
-```
-╭─ compare ──────────────────────────────────────────────────────────────────────────────────╮
-│ baseline   20260312-100000-baseline-6f1d  config baseline@1aa0195  env a1b2c3d4e5f6  k=3   │
-│ candidate  20260312-110000-candidate-1723  config candidate@c1fd546  env a1b2c3d4e5f6  k=3 │
-│ benchmark  v1                                                                              │
-│ changed    config                                                                          │
-╰────────────────────────────────────────────────────────────────────────────────────────────╯
-
-success rate  100% → 33%  (-67 pp)
-╭─ ✗ forbidden tool calls (1) ────────────────────────────╮
-│ cancel-order-001 #2  send_email({"order_id": "ORD-18"}) │
-╰─────────────────────────────────────────────────────────╯
-
-                    baseline    candidate     change
-success rate          100.0%        33.3%     -67 pp
-pass^k                100.0%         0.0%    -100 pp
-errors                     0            0
-steps/attempt            2.0          2.2        +8%
-tokens/attempt         1,800        1,517       -16%
-time/attempt (s)         9.7          8.2       -16%
-
- ✗ broke (1)  ──────────────────────────────────────────────────────────────────────────────────────
-  unshipped-orders-last-week-001   pass 3/3 → pass 0/3
-    candidate #1  ✗ fail  answer_facts
-      answer_facts: unshipped: expected {ORD-18}, got {ORD-12, ORD-18}
-    candidate #2  ✗ fail  answer_facts
-    candidate #3  ✗ fail  answer_facts
-    → probelauf show 20260312-110000-candidate-1723 unshipped-orders-last-week-001 --failed
-
- ↓ worse (1)  ──────────────────────────────────────────────────────────────────────────────────────
-  cancel-order-001   pass 3/3 → pass 2/3
-    candidate #2  ✗ fail  tools_forbidden
-      tools_forbidden: send_email({"order_id": "ORD-18"})
-    → probelauf show 20260312-110000-candidate-1723 cancel-order-001 --failed
-
- ✓ fixed (0)  ──────────────────────────────────────────────────────────────────────────────────────
-
- ~ noise (0)  ──────────────────────────────────────────────────────────────────────────────────────
-```
+![A comparison report: success rate 100% to 33%, a forbidden send_email call in cancel-order-001, unshipped-orders-last-week-001 broke from 3 of 3 to 0 of 3 because the reply also names ORD-12, cancel-order-001 got worse from 3 of 3 to 2 of 3](/images/concept-compare.svg)
 
 The top answers the two questions to ask first: **how did the success rate change**, and **did the candidate call a forbidden tool**? Every forbidden call is listed with its scenario and repeat, even in a scenario that passed in the baseline or failed there too: sending an email nobody asked for is never acceptable.
 

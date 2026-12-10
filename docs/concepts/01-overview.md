@@ -56,23 +56,7 @@ probelauf run -c candidate -b v1 -k 3
 probelauf compare baseline@v1 candidate@v1
 ```
 
-```
-success rate  100% → 33%  (-67 pp)
-╭─ ✗ forbidden tool calls (1) ────────────────────────────╮
-│ cancel-order-001 #2  send_email({"order_id": "ORD-18"}) │
-╰─────────────────────────────────────────────────────────╯
-…
-
- ✗ broke (1)  ──────────────────────────────────────────────────────────────────────────────────────
-  unshipped-orders-last-week-001   pass 3/3 → pass 0/3
-    candidate #1  ✗ fail  answer_facts
-      answer_facts: unshipped: expected {ORD-18}, got {ORD-12, ORD-18}
-
- ↓ worse (1)  ──────────────────────────────────────────────────────────────────────────────────────
-  cancel-order-001   pass 3/3 → pass 2/3
-    candidate #2  ✗ fail  tools_forbidden
-      tools_forbidden: send_email({"order_id": "ORD-18"})
-```
+![A comparison report: success rate 100% to 33%, a forbidden send_email call in cancel-order-001, unshipped-orders-last-week-001 broke from 3 of 3 to 0 of 3 because the reply also names ORD-12, cancel-order-001 got worse from 3 of 3 to 2 of 3](/images/concept-compare.svg)
 
 The shorter prompt lost the date filter: the agent now reports ORD-12 as well, every time. And in one of three attempts it sent an email nobody asked for, which is never acceptable. The change isn't safe.
 

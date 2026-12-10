@@ -54,31 +54,7 @@ The test for it is simple: seed the fixtures it builds from each trace and call 
 uv run probelauf draft
 ```
 
-```
-drafting 4 trace(s), up to 3 attempt(s) each
-[1/4] tr-001  drafting (turn 1, negative feedback)
-[1/4] tr-001  validating against baseline
-[1/4] tr-001  → ask-clarification-multiple-customers-001.yaml  (1 attempt(s), validation fail), 25s, about 1m 15s left
-[2/4] tr-002  drafting (turn 1, positive feedback)
-[2/4] tr-002  validating against baseline
-[2/4] tr-002  → add-comment-001.yaml  (0 attempt(s), validation pass), 7s, about 32s left
-[3/4] tr-003  drafting (turn 1, negative feedback)
-[3/4] tr-003  attempt 1 rejected: reference call 0 set_status({"status": "solved", "ticket_id": "T-103"}) failed on the fixtures: Error executing tool se…
-[3/4] tr-003  attempt 2 rejected: fixtures can't be seeded: TicketingEnvironmentError: fixtures can't be inserted: FOREIGN KEY constraint failed
-[3/4] tr-003  attempt 3 rejected: fixtures can't be seeded: TicketingEnvironmentError: fixtures can't be inserted: CHECK constraint failed: plan IN ('bas…
-[3/4] tr-003  failed after 3 attempt(s), 53s, about 28s left
-[4/4] tr-004  drafting (turn 1, negative feedback)
-[4/4] tr-004  validating against baseline
-[4/4] tr-004  → add-internal-note-001.yaml  (1 attempt(s), validation fail), 22s
-
-traces read        5
-not selected       0
-skipped            0 already processed, 0 without feedback, 1 without consent
-drafts written     3 (1 pass validation)
-failed             1
-drafter calls      5
-  tr-003: fixtures can't be seeded: TicketingEnvironmentError: fixtures can't be inserted: CHECK constraint failed: plan IN ('basic', 'business')
-```
+![Four traces: tr-001 and tr-004 drafted but fail validation, tr-002 drafted from the recorded calls and passes, tr-003 fails after three rejected attempts](/images/ch10-draft.svg)
 
 Three drafts, one failure, and two drafts that the baseline agent fails. Each of those needs a different decision.
 
@@ -104,7 +80,7 @@ The validation run fails anyway:
 Run 1: **fail**
 - failed `end_state[0]`: expected exactly 1 row in comments where {"author": "agent", "body": "the second licence is ordered.", "public": false, "ticket_id": "T-108"}, found 0
 - tool `add_comment({"body": "The second license has been ordered.", "public": false, "ticket_id": "T-108"})`
-- reply: Added an internal note to ticket T-108 stating that the second license has been ordered.
+- reply: I've added an internal note to T-108 that the second license has been ordered.
 ```
 
 The agent did the right thing in different words. The expected state is computed by running the reference calls, so the reference call's free text ended up as an exact expectation. That's a trap of ground truth by execution: it's exact about everything, including what doesn't matter. Fix the draft by hand:

@@ -57,32 +57,7 @@ Start with three traces; each takes a minute or so with a small local model. `c-
 uv run probelauf draft --only 'c-00[245]'
 ```
 
-```
-drafting 3 trace(s), up to 3 attempt(s) each
-▸ c-002  turn 1, positive feedback
-  ⚠ attempt 1 rejected: an agent that does nothing passes; add answer_facts (e.g. declined: true),
-    or an end_state the agent has to bring about
-  validating against baseline
-  ✓ check-unpaid-invoices-001  2 attempt(s), validation ✓ pass  1m 21s
-▸ c-004  turn 1, positive feedback
-  ⚠ attempt 1 rejected: reference call 0 mark_invoice_paid({"invoice_id": "INV-1043"}) failed on the
-    fixtures: Error executing tool mark_invoic…
-  ⚠ attempt 2 rejected: fixtures can't be seeded: IntegrityError: FOREIGN KEY constraint failed
-  validating against baseline
-  ✓ mark-specific-invoice-as-paid-001  3 attempt(s), validation ✓ pass  44s
-▸ c-005  turn 1, negative feedback
-  validating against baseline
-  ✓ ask-customer-clarification-001  1 attempt(s), validation ✓ pass  27s
-╭─ draft ────────────────────────────────────────────────────────────────────╮
-│ traces read     11                                                         │
-│ not selected    8 (8 not matching --only c-00[245])                        │
-│ skipped         0 already processed, 0 without feedback, 0 without consent │
-│ drafts written  3 (3 pass validation)                                      │
-│ failed          0                                                          │
-│ drafter calls   6                                                          │
-╰────────────────────────────────────────────────────────────────────────────╯
-next: probelauf drafts, then approve or reject each draft
-```
+![Three traces drafted: c-002 after a rejected attempt that an agent doing nothing would pass, c-004 after two rejected attempts, c-005 at once; all three pass validation](/images/ch5-draft.svg)
 
 For each trace, Probelauf picks the turn to test (the first one with negative feedback, or the last positive one), builds the scenario's skeleton from the trace without any model, asks the drafter for the parts that need judgment, runs the reference calls, and finally runs the draft once against your baseline agent. If anything doesn't fit together, the draft goes back to the drafter with the error. That's what happened to the first attempt for `c-002`: it expected nothing an agent would have to do, so an agent that does nothing would have passed it.
 
