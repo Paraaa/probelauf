@@ -42,17 +42,19 @@ features:
 
 Imagine you work on an invoicing system. Your support team chats with an AI assistant that looks up customers and invoices, marks invoices as paid and sends payment reminders.
 
-A colleague edits the assistant's prompt to make it "more efficient": act directly, don't ask follow-up questions. You try a few questions by hand, the answers look fine, and the change goes live.
+One day a colleague tweaks the assistant's prompt to make it "more efficient": act right away, don't ask follow-up questions. You try a few questions by hand, every answer looks fine, and the change goes live.
 
-What nobody tried: *"Please send Mark a payment reminder"*, when two customers are called Mark. The old prompt asked which one was meant. The new one usually still does, but now and then it just picks one. A few manual tries won't show that, and asking another AI whether the answers look good won't either.
+Nobody tried this one: *"Please send Mark a payment reminder."* There are two customers called Mark. The old assistant asked which one was meant. The new one usually still asks, but now and then it simply picks one, and the reminder goes to the wrong customer.
 
 ## The same change, tested with Probelauf
 
-Probelauf has turned that kind of request into a test: two customers called Mark, one message, and the right result written down, here that the assistant asks which Mark. It runs every test several times with the old prompt and with the new one, then compares the two (real run with `google/gemma-4-e4b`, 2026-12-09, on the invoicing example from the [tutorial](tutorial/index.md)):
+Probelauf keeps exactly this request as a test: two customers called Mark, one message, and the right outcome written down, namely that the assistant asks which Mark is meant and sends nothing. It runs each of its tests three times with the old prompt and three times with the new one, and compares the results:
 
-![The probelauf compare report: success rate 100% to 93%, no forbidden tool calls, pass^k 100% to 80%, one test worse: ask-customer-clarification-001 from 3 of 3 to 2 of 3, because the assistant didn't ask which customer was meant](/images/compare.svg)
+![The probelauf compare report: a red box at the top lists a forbidden send_reminder call; the success rate drops from 100% to 97%; the test ambiguous-customer-001 got worse, from 3 of 3 to 2 of 3](/images/quickstart-compare.svg)
 
-The test that always passed now fails once in three tries: the assistant picked a Mark instead of asking. The "efficient" prompt also made it 19% slower. Every line comes from a check you can open with `probelauf show`, and [tutorial chapter 7](tutorial/07-check-a-change.md) walks through the report.
+The red box at the top is the mistake: in one of three tries, the new prompt sent a reminder nobody asked for. Further down, the same test is listed as **worse**: it passed 3 of 3 times before, and 2 of 3 times now. Your colleague's change isn't safe to ship, and you found out before a customer did.
+
+*A real run with `google/gemma-4-e4b` on 2026-12-10, on the invoicing example that comes with Probelauf. The [quickstart](concepts/quickstart.md) runs it on your machine.*
 
 ## How it works
 

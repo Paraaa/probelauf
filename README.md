@@ -11,9 +11,9 @@ Probelauf tests AI agents that work with tools, such as a support assistant in f
 
 **[Documentation](https://paraaa.github.io/probelauf/)** · [Quickstart](https://paraaa.github.io/probelauf/concepts/quickstart) · [Tutorial](https://paraaa.github.io/probelauf/tutorial/)
 
-![The probelauf compare report: success rate 100% to 93%, no forbidden tool calls, pass^k 100% to 80%, one scenario worse because the agent didn't ask which of two customers was meant](https://raw.githubusercontent.com/Paraaa/probelauf/main/docs/public/images/compare.svg)
+![The probelauf compare report: a red box at the top lists a forbidden send_reminder call; the success rate drops from 100% to 97%; one test got worse, from 3 of 3 to 2 of 3](https://raw.githubusercontent.com/Paraaa/probelauf/main/docs/public/images/quickstart-compare.svg)
 
-*A prompt edit that was meant to make the agent "more efficient": one test that always passed now fails once in three tries.*
+*A prompt edit meant to make a support assistant "more efficient": in one of three tries, it sent a payment reminder to the wrong one of two customers called Mark.*
 
 ## How it works
 
