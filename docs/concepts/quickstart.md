@@ -1,6 +1,17 @@
 # Quickstart
 
-The fastest way to understand Probelauf is to watch it catch a regression. The repository ships a complete system under test, the [invoicing example](../../examples/invoicing/README.md), with two agent configs: a reasonable `baseline` and a deliberately worse `degraded`. In about fifteen minutes you run both and see the comparison catch the bad one.
+The fastest way to understand Probelauf is to watch it catch a regression. You don't need a system of your own for that: the repository ships one to test, and you only run commands. In about fifteen minutes you run its agent in two variants and see the comparison catch the worse one.
+
+## The example you'll test
+
+The [invoicing example](../../examples/invoicing/README.md) is a small accounts receivable system, the kind of thing a support team asks an AI assistant about:
+
+- **The system:** an MCP server over a SQLite database with customers and invoices. It has six tools: find customers by name, get one customer, list a customer's invoices, get today's date, mark an invoice paid, and send a payment reminder. Reminders don't send email; they land in an `outbox` table, so a test can see exactly what the agent would have sent.
+- **The agent:** a support assistant that staff chat with, e.g. *"Did Mark Weber pay all his invoices from the past three months?"* or *"Please send Mark a payment reminder."* It answers by calling the tools. Its behaviour comes from a config file with the system prompt.
+- **Two configs:** `baseline` is a reasonable prompt: check the date range, ask when a name matches several customers. `degraded` is what a well-meant "make it more efficient" edit could look like: don't ask follow-up questions, report every unpaid invoice whatever period was asked about.
+- **The benchmark:** `v1`, ten scenarios already written and released. Each one fixes the database and "today", sends one message, and says what must be true afterwards: which invoices the reply names, whether the agent asked back, which rows changed, and which tools it must not call.
+
+The question this quickstart answers: is `degraded` safe to ship? You'll let Probelauf find out instead of trying a few messages by hand.
 
 ## What you need
 
@@ -10,7 +21,7 @@ The fastest way to understand Probelauf is to watch it catch a regression. The r
 ## 1. Install
 
 ```bash
-git clone <repository url> probelauf
+git clone https://github.com/Paraaa/probelauf.git
 cd probelauf
 uv sync                 # installs the core, the examples and the dev tools
 uv run pytest           # optional: all offline tests, no model needed
