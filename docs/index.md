@@ -38,24 +38,28 @@ features:
     details: Compare two versions of your agent test by test, and see what broke, what got worse and what got better.
 ---
 
-## You changed the prompt. What broke?
+## A story you may know
 
-AI agents fail in ways a few quick tries don't show. One picks the wrong one of two customers called Mark. Another lists an invoice from outside the dates you asked about, or sends an email nobody wanted, but only once in three tries. And asking another AI whether the answers look good just swaps one unreliable judge for another.
+Imagine you work on an invoicing system. Your support team chats with an AI assistant that looks up customers and invoices, marks invoices as paid and sends payment reminders.
 
-Probelauf tests your agent with facts from your own system:
+A colleague edits the assistant's prompt to make it "more efficient": act directly, don't ask follow-up questions. You try a few questions by hand, the answers look fine, and the change goes live.
 
-1. **Real situations.** `probelauf draft` turns rated conversations from your service into test cases. You approve each one.
+What nobody tried: *"Please send Mark a payment reminder"*, when two customers are called Mark. The old prompt asked which one was meant. The new one usually still does, but now and then it just picks one. A few manual tries won't show that, and asking another AI whether the answers look good won't either.
+
+## The same change, tested with Probelauf
+
+Probelauf has turned that kind of request into a test: two customers called Mark, one message, and the right result written down, here that the assistant asks which Mark. It runs every test several times with the old prompt and with the new one, then compares the two (real run with `google/gemma-4-e4b`, 2026-12-09, on the invoicing example from the [tutorial](tutorial/index.md)):
+
+![The probelauf compare report: success rate 100% to 93%, no forbidden tool calls, pass^k 100% to 80%, one test worse: ask-customer-clarification-001 from 3 of 3 to 2 of 3, because the assistant didn't ask which customer was meant](/images/compare.svg)
+
+The test that always passed now fails once in three tries: the assistant picked a Mark instead of asking. The "efficient" prompt also made it 19% slower. Every line comes from a check you can open with `probelauf show`, and [tutorial chapter 7](tutorial/07-check-a-change.md) walks through the report.
+
+## How it works
+
+1. **Real situations.** `probelauf draft` turns rated conversations from your service into test cases. You review and approve each one.
 2. **A known right answer.** Each test starts from fixed data and a fixed date. Probelauf works out the right result by running the correct steps against your system, not by asking a model.
-3. **Several tries.** Every test runs several times, so chance doesn't decide.
-4. **A clear report.** `probelauf compare` shows what broke, what got worse and what got better, and every action the agent should never have taken.
-
-## What you get
-
-Someone edits the prompt to make the agent "more efficient". This is what Probelauf reports on the tutorial's invoicing system (real run, `google/gemma-4-e4b`, 2026-12-09):
-
-![The probelauf compare report: success rate 100% to 93%, no forbidden tool calls, pass^k 100% to 80%, one scenario worse: ask-customer-clarification-001 from 3 of 3 to 2 of 3, because the agent didn't ask which customer was meant](/images/compare.svg)
-
-One test that always passed now fails once in three tries: the agent picked one of two customers called Mark instead of asking which one was meant. The "efficient" prompt also made the agent 19% slower. Every line comes from a check you can open with `probelauf show`. [Tutorial chapter 7](tutorial/07-check-a-change.md) walks through this report.
+3. **Several tries.** Every test runs several times, so one lucky or unlucky answer doesn't decide.
+4. **A clear report.** `probelauf compare` shows what broke, what got worse and what got better, and every action the assistant should never have taken.
 
 ## What it isn't
 
