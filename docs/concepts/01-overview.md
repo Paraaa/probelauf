@@ -1,7 +1,7 @@
-# 1. Overview
-
 ![Probelauf](/brand/probelauf-logo.svg){.page-logo .light-only}
 ![Probelauf](/brand/probelauf-logo-dark.svg){.page-logo .dark-only}
+
+# 1. Overview
 
 Probelauf turns your agent's service into a benchmark and runs it against every change you make.
 
