@@ -171,6 +171,7 @@ The output was plain text from string formatters, tested line by line. Decided o
 ## 12. GitHub
 
 - [ ] Create the repository and push `main`
+- [ ] A `LICENSE` file with the Apache-2.0 text (`pyproject.toml` already says Apache-2.0), so GitHub shows it and the wheel carries it
 - [ ] CI runs on pull requests
 - [ ] The documentation site deploys to GitHub Pages on every push to `main`
 - [ ] Trusted publishers for the `testpypi` and `pypi` environments
