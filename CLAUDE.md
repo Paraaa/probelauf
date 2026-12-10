@@ -65,7 +65,7 @@ npm install && npm run dev      # local preview
 npm run build                   # fails on dead links
 ```
 
-CI (`.github/workflows/ci.yml`) runs the offline checks on Python 3.13 and 3.14, `validate` in every example, the distribution check and the docs build. A release is a version bump in `pyproject.toml` and a matching `vX.Y.Z` tag; `release.yml` publishes to TestPyPI, then PyPI, by trusted publishing from the `testpypi` and `pypi` GitHub environments.
+CI (`.github/workflows/ci.yml`) runs the offline checks on Python 3.13 and 3.14, `validate` in every example, the distribution check and the docs build. `docs.yml` publishes the site to GitHub Pages (https://paraaa.github.io/probelauf/) on every push to `main`. A release is a version bump in `pyproject.toml` and a matching `vX.Y.Z` tag; `release.yml` publishes to TestPyPI, then PyPI, by trusted publishing from the `testpypi` and `pypi` GitHub environments.
 
 Model settings go in `.env` (gitignored, template in `.env.example`): agent, fact extractor (`PROBELAUF_EXTRACTOR_*`) and drafter (`PROBELAUF_DRAFTER_*`) each have their own endpoint. Local setup for e2e tests: LM Studio at `http://127.0.0.1:1234/v1` with `google/gemma-4-e4b`.
 

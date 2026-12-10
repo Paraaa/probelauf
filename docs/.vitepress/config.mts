@@ -8,13 +8,18 @@ import { readingMinutes } from './reading-time'
 // files outside docs/ (source code, examples) point there. Without it they render as plain text.
 const repoUrl = process.env.DOCS_REPO_URL
 
+// Path the site is served under: '/' locally, '/probelauf/' on GitHub Pages (set by docs.yml).
+const base = process.env.DOCS_BASE ?? '/'
+
 export default defineConfig({
   title: 'Probelauf',
   description: 'Trial runs for your agents before they meet real users.',
   lang: 'en-US',
+  base,
   cleanUrls: true,
   lastUpdated: true,
-  head: [['link', { rel: 'icon', type: 'image/svg+xml', href: '/brand/probelauf-app-icon.svg' }]],
+  // The favicon isn't rewritten by VitePress, so it gets the base itself.
+  head: [['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}brand/probelauf-app-icon.svg` }]],
 
   // concepts/README.md stays the entry page on GitHub and becomes /concepts/ on the site.
   rewrites: {
