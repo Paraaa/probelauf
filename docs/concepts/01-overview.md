@@ -3,27 +3,27 @@
 
 # Overview
 
-Probelauf turns your agent's service into a benchmark that you run whenever you change something.
+This page explains how Probelauf fits together: what a test looks like, what happens when it runs, and what you have to build. If you'd rather see it work first, start with the [quickstart](quickstart.md).
 
-It drafts test cases from real conversations with your service, then works out the correct outcome by running tool calls against your own system. A person approves each test case. Probelauf then runs your agent several times on each one and tells you, test case by test case, what a change broke or fixed.
+## In short
 
-Everything except that approval is automatic: drafting, computing the expected outcome, running and comparing. People stay **in the loop** where judgment matters: deciding what counts as correct, and whether a change is good enough to ship.
+You change something about your agent: the system prompt, a tool description, the model. Trying a few questions by hand tells you little, because the agent answers differently every time and the case that breaks is rarely the one you try. Asking another model whether the answers were good swaps one unreliable judge for another.
 
-It's built for **tool-using LLM agents**: agents that answer users by calling tools, such as an MCP server in front of a database.
+Probelauf tests the change instead:
 
-## The problem
+- It keeps **real situations** from your users' conversations as tests. An LLM drafts them; a person checks and approves each one.
+- It knows the **right outcome** because it runs the correct tool calls against your own system, not because a model says so.
+- It runs every test **several times** with the old and the new version of your agent, and tells you test by test what the change broke or fixed.
 
-You change something about your agent: the system prompt, a tool description, the model, the server. Did it get better? Did anything break? Two things make that hard to answer.
+Whether to ship stays your call, now with evidence. Probelauf is built for **tool-using LLM agents**: agents that answer users by calling tools, such as an MCP server in front of a database.
 
-**A benchmark is slow to build.** Writing test cases by hand takes time, and you only write the ones you think of. The requests that actually trip your agent up are in your production traffic, not in your head.
-
-**Checking a change by trying it out is unreliable.** The agent is nondeterministic, so one good answer proves little, and the case that broke is rarely the one you tried. Asking another LLM whether the answers were "good" swaps one unreliable judge for another.
-
-Probelauf answers both with data. It builds the benchmark from your service's real conversations, with a person approving each case. Then it runs your agent against it, checks what actually happened, and tells you **per test case** what your change broke or fixed. Whether to ship it stays your call, now with evidence.
+::: info Two example systems
+The concept pages use a small online shop as their example: customers, orders, an email outbox. The quickstart and the tutorial use the invoicing system that comes with Probelauf.
+:::
 
 ## An example
 
-Take a shop assistant with tools for orders and emails. One test case, a **scenario**, looks like this:
+Take a shop assistant with tools for orders and emails. In Probelauf, one test is called a **scenario**: a YAML file that sets up the data, sends one message and says what must be true afterwards.
 
 ```yaml
 id: unshipped-orders-last-week-001
@@ -49,9 +49,9 @@ expected:
   tools_forbidden: [cancel_order, send_email]
 ```
 
-The expected answer follows from the fixtures, not from anyone's opinion: ORD-18 is the only pending order from last week. ORD-12 is pending too, but older. It's there to catch an agent that ignores the date range.
+The expected answer follows from the **fixtures**, the data the test starts with, not from anyone's opinion: ORD-18 is the only pending order from last week. ORD-12 is pending too, but older. It's there to catch an agent that ignores the date range.
 
-Now you shorten the system prompt and want to know whether that's safe. You run the benchmark three times per scenario with the current config and with the change, and compare:
+Now you shorten the system prompt and want to know whether that's safe. You run every scenario three times with the current version of the agent (`baseline`) and three times with the change (`candidate`), and compare the two. `v1` is the frozen set of scenarios both run on, explained [below](#from-one-scenario-to-a-comparison):
 
 ```bash
 probelauf run -c baseline -b v1 -k 3
