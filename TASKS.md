@@ -195,6 +195,7 @@ Let an optimizer improve the system prompt and the tool descriptions against a b
 - [x] `probelauf table`: several runs side by side, one column per config (pooled over its runs), one row per scenario
 - [x] Property tests for the split and the config round trip; fakes and tests for the loop and the command
 - [x] Concept page, CLI, project setup, errors, glossary, architecture
+- [x] Tutorial part 3, chapter 10: optimize the degraded config of part 1 (output measured on 2026-12-13 on the replayed tutorial project)
 - [x] One optimization with a real model on the invoicing example (`pytest -m e2e`, gemma-4-e4b, 2026-12-13)
 
 **Done when:** `probelauf optimize` proposes a config for the invoicing example and the report shows how it does on the test set.

@@ -97,6 +97,11 @@ export default defineConfig({
         ],
       },
       {
+        text: 'Tutorial: improve the agent',
+        collapsed: false,
+        items: [{ text: '10. Let a model improve the prompt', link: '/tutorial/10-optimize' }],
+      },
+      {
         text: 'Concepts',
         items: [
           { text: 'Scenario', link: '/concepts/02-scenario' },

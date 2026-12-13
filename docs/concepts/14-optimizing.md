@@ -1,5 +1,9 @@
 # Optimizing prompts
 
+::: tip Try it first
+[Tutorial chapter 10](../tutorial/10-optimize.md) runs an optimization on the invoicing example, step by step.
+:::
+
 A benchmark tells you what a change broke or fixed. It can also find the change for you: `probelauf optimize` rewrites the agent's **system prompt** and **tool descriptions**, measures every candidate on the benchmark, and proposes the best one as a new agent config. You review it and decide whether to adopt it.
 
 ```bash

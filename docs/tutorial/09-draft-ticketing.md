@@ -139,3 +139,5 @@ On a system that wasn't built to be tested, you:
 ## Your own system
 
 That's the whole procedure. For your own agent, start with `probelauf init` in its repository, or with the skill, and keep [Integrating your own system](../concepts/11-integrating.md) open next to it. Expect most of the work where it was here: resetting the data, keeping volatile fields out of the snapshot, capturing side effects, and turning your tools' results into fixture rows.
+
+**Next:** [part 3, let a model improve the prompt](10-optimize.md).
