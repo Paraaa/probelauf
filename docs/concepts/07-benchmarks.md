@@ -1,4 +1,4 @@
-# 7. Benchmarks and versioning
+# Benchmarks and versioning
 
 A **benchmark** is a released, frozen set of scenarios, e.g. `v1`. Results are only compared within one benchmark. That's what keeps a comparison fair: if baseline and candidate ran on different scenarios, a change in score could come from the scenarios instead of from your change.
 

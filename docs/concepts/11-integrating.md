@@ -1,4 +1,4 @@
-# 11. Integrating your own system
+# Integrating your own system
 
 What you need to build to test your own agent with Probelauf, step by step. For a complete, working reference of every step, see [`examples/`](../../examples/README.md).
 

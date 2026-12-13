@@ -1,4 +1,4 @@
-# 8. Comparing runs
+# Comparing runs
 
 Comparing answers the question Probelauf exists for: **what did my change break or fix?** You compare a **baseline** run (e.g. the production config) with a **candidate** run (the change), on the same benchmark.
 

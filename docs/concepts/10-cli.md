@@ -1,4 +1,4 @@
-# 10. CLI
+# CLI
 
 Everything is available through the `probelauf` command. Run it with `uv run probelauf ...` inside a project (see [Project setup](09-project-setup.md)).
 

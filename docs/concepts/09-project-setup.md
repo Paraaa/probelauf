@@ -1,4 +1,4 @@
-# 9. Project setup
+# Project setup
 
 A **Probelauf project** is a `.probelauf/` folder at the root of the system you test. Everything Probelauf owns lives there, apart from your system's own code, much like `.github/`.
 

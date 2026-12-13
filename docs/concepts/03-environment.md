@@ -1,4 +1,4 @@
-# 3. Environment
+# Environment
 
 The **environment** is the system your agent works on: the MCP servers it calls, and whatever is behind them, such as a database, an API or files. Together with the agent, it's the *system under test*.
 

@@ -1,4 +1,4 @@
-# 2. Scenario
+# Scenario
 
 A **scenario** is one test case for your agent. It's a YAML file that says:
 

@@ -1,4 +1,4 @@
-# 12. Drafting from traces
+# Drafting from traces
 
 Writing scenarios by hand is slow, and you only write the ones you think of. Your production traffic shows what users actually ask and where your agent actually fails. `probelauf draft` turns recorded conversations (**traces**) into draft scenarios, and you review each one before it joins the benchmark.
 

@@ -1,4 +1,4 @@
-# 13. Writing good scenarios
+# Writing good scenarios
 
 A scenario that passes tells you little unless it could have failed. This page collects what makes a scenario catch real mistakes. The format itself is described in [Scenario](02-scenario.md), the checks in [Checks](05-checks.md).
 

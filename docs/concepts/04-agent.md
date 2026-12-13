@@ -1,4 +1,4 @@
-# 4. Agent
+# Agent
 
 The **agent under test** is your agent: the thing that reads a user message, calls tools and writes a reply. Probelauf needs very little from it, and knows nothing about how it works inside: which model, framework or prompt.
 

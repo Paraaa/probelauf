@@ -1,4 +1,4 @@
-# 5. Checks
+# Checks
 
 After the agent's turn, Probelauf grades the attempt with the **checks** the scenario defines. An attempt **passes only if every check passes**.
 

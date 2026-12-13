@@ -1,4 +1,4 @@
-# 6. Run
+# Run
 
 A **run** executes a set of scenarios **k times each** with one agent config, grades every attempt, and stores everything on disk.
 
