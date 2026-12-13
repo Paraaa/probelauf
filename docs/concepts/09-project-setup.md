@@ -46,6 +46,10 @@ configs_dir = "configs"       # default
 traces_dir = "traces"         # traces in Probelauf's JSON format
 policy_config = "baseline"
 
+[optimize]                    # optional, for `probelauf optimize`
+test_share = 0.3              # expected share of the test set (default 0.3)
+rounds = 5                    # candidates per optimization (default 5)
+
 [pricing."gpt-5.1"]           # optional, per model the agent reports in its usage
 input = 1.25                  # per million input tokens
 output = 10.0                 # per million output tokens
@@ -60,9 +64,10 @@ output = 10.0                 # per million output tokens
 | `run.k` | Default repeats per scenario, overridden by `-k`. |
 | `run.max_steps_default` | Tool call budget for scenarios that don't set `expected.max_steps`. |
 | `run.scenarios_dir`, `run.configs_dir` | Relative to `.probelauf/`. |
+| `optimize.*` | Optional. Settings for optimizing prompts: `test_share`, `rounds`, the config keys `system_prompt_field` and `tool_descriptions_field`, and `optimizer` (a factory for your own), see [Optimizing prompts](14-optimizing.md). |
 | `pricing."<model>"` | Optional. Price per million `input` and `output` tokens of a model. An attempt whose agent reports [usage](04-agent.md) for that model without a cost gets its cost computed from it. One currency for all models. |
 
-`benchmarks/` and `runs/` are always inside `.probelauf/`. Unknown keys are rejected.
+`benchmarks/`, `runs/` and `optimizations/` are always inside `.probelauf/`. Unknown keys are rejected.
 
 **Factories** are imported by name. Your adapter module can be part of an installed package, a plain file inside `.probelauf/`, or a module in the project folder: both `.probelauf/` and the folder that contains it are put on `sys.path` while the module is imported. So `.probelauf/my_adapters.py` can be referenced as `my_adapters:make_environment`, and `my_shop/probelauf_adapter.py` next to `.probelauf/` as `my_shop.probelauf_adapter:make_environment`, without installing `my_shop`. Probelauf checks that the factories return objects implementing the protocols, and reports clearly if they don't.
 
@@ -82,6 +87,9 @@ Probelauf reads its model endpoints from environment variables and from the near
 | `PROBELAUF_DRAFTER_MODEL` | drafting: model name. Required for `probelauf draft`. |
 | `PROBELAUF_DRAFTER_BASE_URL` | drafting: OpenAI-compatible endpoint |
 | `PROBELAUF_DRAFTER_API_KEY` | drafting: API key |
+| `PROBELAUF_OPTIMIZER_MODEL` | optimizing: model name. Required for `probelauf optimize` with the built-in optimizer. |
+| `PROBELAUF_OPTIMIZER_BASE_URL` | optimizing: OpenAI-compatible endpoint |
+| `PROBELAUF_OPTIMIZER_API_KEY` | optimizing: API key |
 | anything your agent or system needs | your adapters, not Probelauf itself; e.g. the agent's model endpoint and key |
 
 Probelauf only reads `.env`; it doesn't load it into the process environment. Your adapters read their own settings, for example with pydantic-settings from the same `.env`, as the invoicing example's agent does with `AGENT_MODEL`, `OPENAI_BASE_URL` and `OPENAI_API_KEY`. Keeping them in one file is convenient: one file configures a whole run. Settings that change the agent's behaviour, such as the model, belong in the agent config instead, because only the config is hashed (see [Agent](04-agent.md#agent-configs)). Any OpenAI-compatible server works for the extractor, including local ones such as LM Studio or Ollama.

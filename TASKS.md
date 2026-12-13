@@ -1,6 +1,6 @@
 # Probelauf – Tasks
 
-The plan for v1: thirteen steps, each building on the ones before. `[ ]` is open, `[x]` is done. Why the plan looks like this is recorded in [decisions.md](docs/decisions.md#scope-of-v1); what was cut is in [docs/ideas.md](docs/ideas.md). What is already built is listed per module at the end.
+The plan for v1: fourteen steps, each building on the ones before. `[ ]` is open, `[x]` is done. Why the plan looks like this is recorded in [decisions.md](docs/decisions.md#scope-of-v1); what was cut is in [docs/ideas.md](docs/ideas.md). What is already built is listed per module at the end.
 
 **v1 is done when** the whole loop has run with a real model on the invoicing example (draft, review, release, run two configs, compare), a second example system was integrated by the skill, and Probelauf is released on PyPI with its documentation site, whose tutorial can be followed from `pip install` on.
 
@@ -20,7 +20,8 @@ The plan for v1: thirteen steps, each building on the ones before. `[ ]` is open
 | 10 | [Documentation](#10-documentation) | docs | L |
 | 11 | [Terminal output with rich](#11-terminal-output-with-rich) | cli, comparing, running, drafting | M |
 | 12 | [GitHub](#12-github) | release | S |
-| 13 | [Release 0.1.0](#13-release-010) | release | S |
+| 13 | [Optimizing prompts](#13-optimizing-prompts) | optimizing, core, cli | L |
+| 14 | [Release 0.1.0](#14-release-010) | release | S |
 
 ---
 
@@ -181,7 +182,23 @@ The output was plain text from string formatters, tested line by line. Decided o
 
 **Done when:** a pull request shows the checks, and the documentation site is online.
 
-## 13. Release 0.1.0
+## 13. Optimizing prompts
+
+Let an optimizer improve the system prompt and the tool descriptions against a benchmark, without fooling ourselves: a training set to learn from, a test set to judge on. Decided on 2026-12-13, see [decisions.md](docs/decisions.md#optimizing-prompts) and issue #3.
+
+- [x] Training and test set computed from the scenario id (or its source trace), `[optimize] test_share`; `run --split`, recorded in `run.json`, never a `config@benchmark` baseline, not comparable across sets
+- [x] `Prompts` read from and written to the agent config; tool descriptions as overrides, only where they differ from the server's
+- [x] `Evaluator`: prompts on one set, the environment set up once; the metric for optimizers with their own loop
+- [x] The `Optimizer` protocol and a factory in `[optimize] optimizer`
+- [x] `LlmOptimizer`: reflects on the failed attempts of the training set, `PROBELAUF_OPTIMIZER_*`
+- [x] `probelauf optimize`: rounds on the training set, kept if better and nothing broke, the best judged on the test set and written to `configs/<out>.yaml`; report, progress, Ctrl-C
+- [x] Property tests for the split and the config round trip; fakes and tests for the loop and the command
+- [x] Concept page, CLI, project setup, errors, glossary, architecture
+- [ ] One optimization with a real model on the invoicing example (`pytest -m e2e`)
+
+**Done when:** `probelauf optimize` proposes a config for the invoicing example and the report shows how it does on the test set.
+
+## 14. Release 0.1.0
 
 - [ ] Play through the tutorial once locally, in an empty folder with the locally built wheel
 - [ ] Tag `v0.1.0`; the release workflow publishes to TestPyPI
@@ -224,6 +241,11 @@ The output was plain text from string formatters, tested line by line. Decided o
 
 - [x] Classes per scenario (broke, fixed, stable, noise, missing), metrics including tokens and cost
 - [x] Text and JSON reports; run summary and attempt view
+
+### Optimizing prompts
+`src/probelauf/optimizing/`, see [Optimizing prompts](docs/concepts/14-optimizing.md)
+
+- [x] Training and test set, `Prompts` in the agent config, `Evaluator`, `Optimizer` protocol, `LlmOptimizer`, `probelauf optimize`
 
 ### Drafting from traces
 `src/probelauf/drafting/`, see [Drafting from traces](docs/concepts/12-drafting.md)

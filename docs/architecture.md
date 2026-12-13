@@ -20,6 +20,7 @@ Everything lives in `src/probelauf/`, grouped into one subpackage per stage of t
 | `cli/constants.py` | Colours, symbols, the width without a terminal, report limits |
 | **`core/`** | **Shapes every other part uses** |
 | `core/toolcall.py` | `ToolCall`, the one shape of a tool call everywhere |
+| `core/split.py` | The training and test set, computed from the scenario id |
 | `core/scenario.py` | The scenario model, loading YAML, the content hash, whether doing nothing passes |
 | `core/values.py` | Comparing JSON values the way grading does |
 | `core/adapters.py` | The two protocols you implement, the optional ones for drafting (`DraftingEnvironment`, `FixtureBuilder`), plus `McpServer`, `AgentTurn`, `Snapshot` |
@@ -53,6 +54,13 @@ Everything lives in `src/probelauf/`, grouped into one subpackage per stage of t
 | `drafting/events.py` | What drafting reports while it works, one event per step of a trace |
 | `drafting/review.py` | Draft and review files, `approve()`, `reject()` |
 | `drafting/constants.py` | The drafter system prompt, prompt and step limits, scaffold thresholds, review file names |
+| **`optimizing/`** | **Optimizing the system prompt and tool descriptions**, see [Optimizing prompts](concepts/14-optimizing.md#in-the-code) |
+| `optimizing/prompts.py` | `Prompts`, and reading and writing them in an agent config |
+| `optimizing/evaluate.py` | `Evaluator`: runs prompts on one set in an environment set up once; the metric for any optimizer |
+| `optimizing/optimizer.py` | The `Optimizer` protocol, the built-in `LlmOptimizer`, loading the project's optimizer |
+| `optimizing/optimize.py` | The loop, the acceptance rule and `OptimizationReport` |
+| `optimizing/events.py` | What an optimization reports while it works |
+| `optimizing/constants.py` | The optimizer prompt, limits of what it's shown, file names |
 
 ## Flow
 
@@ -68,6 +76,11 @@ cli ──► store (load runs) ──► compare ──► reports (output mode
 cli ──► pipeline ──► trace ──► cut ──► scaffold ──► draft (llm) ──► truth ──► review (drafts/)
            │                                                          │
            └──► run (validation against the policy config)            └──► adapters (call_tool)
+
+cli ──► optimize ──► evaluator ──► run (training set) ──► store
+           │            ▲
+           └──► optimizer (llm) ── proposes prompts ──┘
+           └──► evaluator ──► run (test set) ──► compare ──► report, configs/<out>.yaml
 ```
 
 Every command ends the same way: its stage returns an output model (`CompareReport`, `RunReport`, `ProjectValidation`, …), and the CLI prints it as JSON (`-f json`) or renders it with rich. While `run` and `draft` work, they report events to a listener, which the CLI turns into progress lines and a live bar.
@@ -81,3 +94,4 @@ Every command ends the same way: its stage returns an output model (`CompareRepo
 | Hard checks (state, tools, steps) | Yes, plain code. |
 | Fact extraction | An LLM reads the reply, at temperature 0, without seeing the expected values. Code does the comparison. |
 | Compare | Yes, plain code over stored results. |
+| Optimizer | No. An LLM proposes prompts; whether one is kept is decided by code over the runs. |

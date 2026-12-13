@@ -8,7 +8,7 @@ uv run probelauf compare baseline@v1 candidate@v1
 
 ## Requirements
 
-- Both runs must be on the **same released benchmark**. `compare` refuses draft runs and runs on different benchmarks with an error.
+- Both runs must be on the **same released benchmark**, and on the same scenarios: both on all of them, or both on the same [training or test set](14-optimizing.md#training-and-test-set). `compare` refuses draft runs, runs on different benchmarks and runs on different sets with an error.
 - `k` may differ between the two runs.
 - If more than 10 % of a run's attempts are errors, or a run has no results, the report starts with a warning: the comparison may not hold.
 

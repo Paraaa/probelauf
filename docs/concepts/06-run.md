@@ -14,6 +14,7 @@ uv run probelauf run --config baseline --benchmark v1 -k 3
 | `--benchmark NAME` | Run a released benchmark. Without it, it's a **draft run** over the current scenarios. |
 | `-k N` | Repeats per scenario. Default: `k` from `probelauf.toml` (3). |
 | `--only GLOB` | Only scenarios whose id matches, e.g. `--only 'cancel-*'`. |
+| `--split train\|test` | Only the [training or test set](14-optimizing.md#training-and-test-set). Recorded in `run.json` as `split`; such a run is never picked by `config@benchmark` and is compared only with runs on the same set. |
 
 Draft runs are for writing and debugging scenarios. Only runs of a released benchmark can be compared (see [Benchmarks and versioning](07-benchmarks.md)).
 
@@ -90,7 +91,7 @@ Each run gets a directory `.probelauf/runs/<run-id>/`. The run id is `YYYYMMDD-H
 }
 ```
 
-`finished_at` is `null` while the run is going, or if it crashed.
+`finished_at` is `null` while the run is going, or if it crashed. A run limited to the training or test set also has `"split": "train"` or `"test"`.
 
 **`results.json`** is an indented JSON array:
 

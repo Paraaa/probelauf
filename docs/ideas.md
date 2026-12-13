@@ -37,11 +37,15 @@ The loop:
 
 Prior work: DSPy and GEPA optimize prompts against a metric. What Probelauf adds is a deterministic metric on real end state instead of an LLM's opinion, and a per-scenario comparison with broke/fixed results.
 
+::: info Built in 0.1.0
+`probelauf optimize` does the first version: system prompt and tool descriptions (as overrides in the agent config), a training and test set computed from the scenario id, an `Optimizer` protocol, a built-in LLM optimizer and the `Evaluator` as the metric for optimizers with their own loop. See [Optimizing prompts](concepts/14-optimizing.md) and the [decision](decisions.md#optimizing-prompts). What follows is still open.
+:::
+
 Open points:
 
-- **Splits come first.** Without held-out scenarios the optimizer overfits to the fixtures. Held-out scenarios per `template_id`, so that variants of one template never end up on both sides, are a prerequisite, as noted in `decisions.md`.
-- **Versioning.** Tool descriptions are part of what is tested. An optimized description changes the agent config or the environment version, and the run must record which, so comparisons stay valid.
-- **Scope.** Start with tool descriptions and the system prompt. Tool schemas and names touch the software itself.
+- **Several candidates per round.** The built-in optimizer proposes one candidate per round and keeps it only if it beats the best. GEPA keeps a Pareto front of candidates that are best on different scenarios and combines them; with k repeats per candidate that is expensive, but it finds more.
+- **Noise in the acceptance rule.** A candidate is kept if its success rate on the training set is higher. With small k, a lucky roll can win. A rule that needs the gain to exceed the noise (e.g. a bootstrap over repeats) would keep fewer lucky candidates.
+- **Tool schemas and names.** They touch the software itself, so they stay out of scope.
 
 **Multi-objective optimization.** With cost and latency recorded, the optimization no longer has one metric but several: pass rate, cost, latency, steps. A candidate isn't simply better, it sits somewhere on a Pareto front ("2 % fewer passes for half the cost"). That opens questions such as choosing the cheapest model that still passes the gate. Hard constraints (no broke scenario in the safety category, see [Policies and guards](#policies-and-guards)) stay constraints and are never traded against cost.
 

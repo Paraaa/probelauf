@@ -32,4 +32,5 @@ Probelauf turns a tool-using LLM agent's service into a benchmark that you run w
 | 11 | [Integrating your own system](11-integrating.md) | What do you have to build to test your own agent? |
 | 12 | [Drafting from traces](12-drafting.md) | How do production conversations become reviewed scenarios? |
 | 13 | [Writing good scenarios](13-writing-scenarios.md) | What makes a scenario catch real mistakes? |
+| 14 | [Optimizing prompts](14-optimizing.md) | How do you let a model improve the prompts, without fooling yourself? |
 
