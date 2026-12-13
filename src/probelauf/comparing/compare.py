@@ -22,6 +22,7 @@ from typing import Literal
 
 from probelauf.comparing.constants import ERROR_SHARE_LIMIT
 from probelauf.comparing.exceptions import CompareError
+from probelauf.core.split import Split
 from probelauf.project.constants import DRAFT
 from probelauf.project.store import Result, Run
 
@@ -182,13 +183,16 @@ def compare(baseline: Run, candidate: Run) -> Comparison:
         Comparison: Classes, metrics, changed axes and warnings, see :class:`Comparison`.
 
     Raises:
-        CompareError: A run is a draft run, or the runs are on different benchmarks.
+        CompareError: A run is a draft run, or the runs are on different benchmarks or
+            different scenario sets (training, test, all).
     """
     a, b = baseline.info, candidate.info
     if DRAFT in (a.benchmark, b.benchmark):
         raise CompareError("draft runs can't be compared; run a released benchmark")
     if a.benchmark != b.benchmark:
         raise CompareError(f"different benchmarks: {a.benchmark} vs {b.benchmark}")
+    if a.split != b.split:
+        raise CompareError(f"different scenario sets: {_set(a.split)} vs {_set(b.split)}")
 
     config_changed = a.config != b.config
     environment_changed = a.environment_version != b.environment_version
@@ -205,7 +209,7 @@ def compare(baseline: Run, candidate: Run) -> Comparison:
                 f"(more than {ERROR_SHARE_LIMIT:.0%}); the comparison may not hold"
             )
 
-    old, new = _outcomes(baseline.results), _outcomes(candidate.results)
+    old, new = outcomes(baseline.results), outcomes(candidate.results)
     scenarios = [
         ScenarioComparison(
             scenario_id=sid,
@@ -263,11 +267,23 @@ def metrics(results: list[Result]) -> Metrics:
     )
 
 
+def _set(split: Split | None) -> str:
+    return {"train": "training set", "test": "test set", None: "all scenarios"}[split]
+
+
 def _mean(values: list[float] | list[int]) -> float | None:
     return sum(values) / len(values) if values else None
 
 
-def _outcomes(results: list[Result]) -> dict[str, Outcome]:
+def outcomes(results: list[Result]) -> dict[str, Outcome]:
+    """Count each scenario's passed, failed and error results.
+
+    Args:
+        results (list[Result]): Results of one or more runs.
+
+    Returns:
+        dict[str, Outcome]: Scenario id to its :class:`Outcome`.
+    """
     counts: dict[str, list[int]] = {}
     for r in results:
         c = counts.setdefault(r.scenario_id, [0, 0, 0])

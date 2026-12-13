@@ -26,6 +26,7 @@ The terms used throughout these pages, in alphabetical order. Each links to the 
 | **history** | The conversation before the message under test, for multi-turn scenarios. [Scenario](02-scenario.md#multi-turn-conversations) |
 | **k** | How many times each scenario is repeated in a run. Default 3. |
 | **noise** | A scenario whose results are mixed, e.g. 3/3 → 2/3. It isn't counted as broke or fixed; if its pass share dropped, the report lists it as *worse*. [Comparing runs](08-comparing-runs.md#classifying-each-scenario) |
+| **optimization** | A run of `probelauf optimize`: rounds of candidate prompts, each measured on the training set, the best judged on the test set and proposed as a new config. [Optimizing prompts](14-optimizing.md) |
 | **outbox** | Where the system under test records side effects (emails, payments) instead of executing them, so they can be graded. [Environment](03-environment.md) |
 | **pass^k** | Share of scenarios that passed in *every* repeat. Stricter than the success rate: it measures reliability. [Comparing runs](08-comparing-runs.md#metrics) |
 | **policy config** | The agent config whose content defines correct behaviour for drafting. [Drafting](12-drafting.md#the-policy) |
@@ -35,6 +36,8 @@ The terms used throughout these pages, in alphabetical order. Each links to the 
 | **scenario** | One test case: start state (fixtures, clock), the user message, and what must be true afterwards. [Scenario](02-scenario.md) |
 | **snapshot** | The state of the system as `{table: [rows]}`, taken before and after the agent's turn. [Environment](03-environment.md#the-snapshot) |
 | **success rate** | Passed attempts divided by valid (non-error) attempts. [Comparing runs](08-comparing-runs.md#metrics) |
+| **test set** | The scenarios kept out of an optimizer's sight, to judge its best candidate on. Computed from the scenario id with `test_share`. [Optimizing prompts](14-optimizing.md#training-and-test-set) |
 | **trace** | A recorded production conversation, the raw material for drafting. [Drafting](12-drafting.md#traces) |
+| **training set** | The scenarios an optimizer measures its candidates on and learns from. [Optimizing prompts](14-optimizing.md#training-and-test-set) |
 | **transcript** | Everything that happened in one attempt: messages, tool calls, snapshots, extracted facts. Shown by `probelauf show`. [Run](06-run.md#what-gets-stored) |
 | **worse** | A `noise` scenario whose pass share dropped, e.g. 3/3 → 1/3. Listed in the report right after the broke ones. [Comparing runs](08-comparing-runs.md#classifying-each-scenario) |

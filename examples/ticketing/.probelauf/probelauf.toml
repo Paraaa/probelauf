@@ -11,3 +11,6 @@ max_steps_default = 8    # the agent's own default for max_tool_calls
 [draft]
 traces_dir = "../traces"   # the helpdesk exports its chats in Probelauf's trace format
 policy_config = "baseline" # the config whose prompt defines correct behaviour
+
+[optimize]
+tool_descriptions_field = ""   # the agent shows the server's tool descriptions as they are

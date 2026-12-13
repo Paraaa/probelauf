@@ -30,6 +30,7 @@ from probelauf.core.scenario import (
     load_scenarios,
     read_scenarios,
 )
+from probelauf.core.split import Split
 from probelauf.core.toolcall import ToolCall
 from probelauf.project.config import AgentConfig, Project
 from probelauf.project.constants import DRAFT, NAME_PATTERN
@@ -231,6 +232,8 @@ class RunInfo(Model):
         interrupted (bool): The run was stopped early, e.g. by Ctrl-C.
         probelauf_version (str): Version of Probelauf that ran it.
         extractor_model (str | None): Fact extraction model, if any scenario needed one.
+        split (Split | None): The set the run was limited to, see :mod:`probelauf.core.split`;
+            ``None`` for a run over every scenario.
     """
 
     run_id: str
@@ -243,6 +246,7 @@ class RunInfo(Model):
     interrupted: bool = False
     probelauf_version: str
     extractor_model: str | None = None
+    split: Split | None = None
 
     @property
     def complete(self) -> bool:
@@ -377,6 +381,7 @@ class RunWriter:
         environment_version: str,
         k: int,
         extractor_model: str | None = None,
+        split: Split | None = None,
     ) -> None:
         """Create ``<runs_dir>/<run-id>/`` and write ``run.json``.
 
@@ -388,6 +393,7 @@ class RunWriter:
             environment_version (str): From :meth:`~probelauf.core.adapters.Environment.version`.
             k (int): Repeats per scenario.
             extractor_model (str | None): Fact extraction model, if any.
+            split (Split | None): The set the run is limited to, if any.
         """
         started_at = datetime.now(UTC)
         run_id = f"{started_at:%Y%m%d-%H%M%S}-{config.name}-{secrets.token_hex(2)}"
@@ -402,6 +408,7 @@ class RunWriter:
             started_at=started_at,
             probelauf_version=_package_version("probelauf"),
             extractor_model=extractor_model,
+            split=split,
         )
         self._results: list[Result] = []
         self._write_info()
@@ -573,7 +580,7 @@ def latest_run(project: Project, config: str, benchmark: str) -> RunInfo | None:
     """Return the newest complete run of a config on a benchmark.
 
     Runs that are still going, crashed or were interrupted are skipped, so a partial run
-    never becomes a baseline.
+    never becomes a baseline. So are runs limited to the training or test set.
 
     Args:
         project (Project): Provides :attr:`~probelauf.project.config.Project.runs_dir`.
@@ -586,7 +593,7 @@ def latest_run(project: Project, config: str, benchmark: str) -> RunInfo | None:
     matching = [
         i
         for i in list_runs(project)
-        if i.config.name == config and i.benchmark == benchmark and i.complete
+        if i.config.name == config and i.benchmark == benchmark and i.complete and i.split is None
     ]
     return matching[-1] if matching else None
 

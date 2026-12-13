@@ -23,8 +23,9 @@ ProbelaufError
 │   ├── AgentError
 │   └── GradingError
 ├── CompareError                         comparing
-└── TraceError, ScaffoldError,           drafting
-    GroundTruthError, DraftError, ReviewError
+├── TraceError, ScaffoldError,           drafting
+│   GroundTruthError, DraftError, ReviewError
+└── OptimizeError, ProposalError         optimizing
 ```
 
 ## Scenarios (`core`)
@@ -71,7 +72,7 @@ If more than 10 % of a run's attempts are errors, `compare` warns that the compa
 
 | Error | Meaning | Typical causes |
 |---|---|---|
-| `CompareError` | Two runs can't be compared. | One of them is a `draft` run; they ran on different benchmarks. |
+| `CompareError` | Two runs can't be compared. | One of them is a `draft` run; they ran on different benchmarks, or on different scenario sets (one on the training set, one on all scenarios). |
 
 ## Drafting (`drafting`)
 
@@ -85,10 +86,17 @@ If more than 10 % of a run's attempts are errors, `compare` warns that the compa
 
 `GroundTruthError` and `DraftError` don't stop `draft`. Their message goes back to the drafter as feedback, up to `max_retries` times. If no attempt succeeds, the trace counts as failed, the last message is shown, and `draft` goes on with the next trace (see [Drafting from traces](12-drafting.md)).
 
+## Optimizing (`optimizing`)
+
+| Error | Meaning | Typical causes |
+|---|---|---|
+| `OptimizeError` | An optimization can't start. | The output config already exists (choose another with `--out`); the training or test set is empty (change `test_share`); the config has no `system_prompt`, or its description overrides aren't a mapping of known tool names to strings. |
+| `ProposalError` | An optimizer proposed prompts that can't be used. | The model's reply isn't valid JSON, also after one retry; it names an unknown tool, leaves a description empty, or changes descriptions the agent can't override. Doesn't stop `optimize`: the round is skipped and the report says why. |
+
 ## Models
 
 | Error | Meaning | Typical causes |
 |---|---|---|
-| `LlmError` | A request to a model server failed. | Server not running or wrong `base_url`, unknown model name, rejected request. Stops `draft` when the drafter fails; for the extractor it becomes an `ExtractionError`. |
+| `LlmError` | A request to a model server failed. | Server not running or wrong `base_url`, unknown model name, rejected request. Stops `draft` when the drafter fails; for the extractor it becomes an `ExtractionError`; for the optimizer, `optimize` skips the round and the report says why. |
 
 The code behind this page: [Architecture](../architecture.md#errors).

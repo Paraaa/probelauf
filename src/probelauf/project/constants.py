@@ -14,6 +14,15 @@ ENV_FILE = ".env"
 DEFAULT_MAX_STEPS = 10
 """Step budget for scenarios that don't set ``max_steps``, unless ``probelauf.toml`` changes it."""
 
+DEFAULT_TEST_SHARE = 0.3
+"""Expected share of scenarios in the test set, unless ``[optimize] test_share`` changes it."""
+
+DEFAULT_ROUNDS = 5
+"""Candidates an optimization tries, unless ``[optimize] rounds`` or ``--rounds`` change it."""
+
+OPTIMIZATIONS_DIR = "optimizations"
+"""Folder inside :data:`PROJECT_DIR` with one folder per optimization."""
+
 DRAFT = "draft"
 """Benchmark name of a run over the current scenarios instead of a release."""
 

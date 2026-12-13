@@ -18,6 +18,7 @@ Don't break these without a recorded decision:
 
 - Ground truth comes from the fixtures, the policy and executed reference calls, never from an LLM's opinion or a recorded trace. The only LLM use in grading is fact extraction.
 - An LLM may draft scenarios, but a person approves each one. Never run `probelauf approve` on your own.
+- An optimizer may propose prompts, but a person adopts them: `optimize` writes a new config and never overwrites one. The optimizer never sees the test set.
 - Errors in the environment or the harness never count as agent failures: an `AttemptError` makes the attempt an `error`, never a `fail`.
 - Released benchmarks are immutable.
 - Examples integrate only through the public API (`from probelauf import ...`). Example agents don't import `probelauf` at all.
@@ -26,11 +27,11 @@ Don't break these without a recorded decision:
 
 ```
 src/probelauf/          core library, public API re-exported in __init__.py
-  core/ project/ running/ comparing/ drafting/   one subpackage per stage, see docs/architecture.md
+  core/ project/ running/ comparing/ drafting/ optimizing/   one subpackage per stage, see docs/architecture.md
   cli/                  the probelauf command; the only place that imports rich
 tests/                  core tests; tests/fakes.py holds fake adapters
 examples/<name>/        one system under test per folder, each its own uv workspace member
-  .probelauf/           probelauf.toml, scenarios/, configs/, benchmarks/ (committed), runs/ (gitignored)
+  .probelauf/           probelauf.toml, scenarios/, configs/, benchmarks/ (committed), runs/ and optimizations/ (gitignored)
 docs/                   VitePress site (config in docs/.vitepress/, own package.json)
 skills/<name>/          Claude Code skills for Probelauf users, versioned with the CLI they call
 scripts/                release helpers (check-dist.sh), sync-examples.py for the example copies in the package
@@ -50,11 +51,13 @@ uv run ty check                 # type check src, examples and tests
 
 # inside a project (e.g. cd examples/invoicing)
 uv run probelauf validate [--env]           # --env: re-run history tool calls against the fixtures
-uv run probelauf run -c baseline [-b v1] [-k 3] [--only 'invoice-*']
+uv run probelauf run -c baseline [-b v1] [-k 3] [--only 'invoice-*'] [--split train|test]
 uv run probelauf runs | show RUN [SCENARIO] | release v1
 uv run probelauf compare baseline@v1 candidate@v1 [-f json]
+uv run probelauf table RUN RUN [RUN ...]      # one column per config, one row per scenario
 uv run probelauf draft [--only 'c-00*'] [--limit N]
 uv run probelauf drafts | approve ID | reject ID --reason '...'
+uv run probelauf optimize -c baseline -b v1 [--rounds N] [-k N] [--out NAME]   # writes configs/<out>.yaml
 
 # distribution: build, then twine check and a clean install that runs init, validate, run
 uv build --package probelauf -o dist && scripts/check-dist.sh dist
@@ -67,7 +70,7 @@ npm run build                   # fails on dead links
 
 CI (`.github/workflows/ci.yml`) runs the offline checks on Python 3.13 and 3.14, `validate` in every example, the distribution check and the docs build. `docs.yml` publishes the site to GitHub Pages (https://paraaa.github.io/probelauf/) when a push to `main` changes `docs/` or `examples/`. A release is a version bump in `pyproject.toml` and a matching `vX.Y.Z` tag; `release.yml` publishes to TestPyPI, then PyPI, by trusted publishing from the `testpypi` and `pypi` GitHub environments.
 
-Model settings go in `.env` (gitignored, template in `.env.example`): agent, fact extractor (`PROBELAUF_EXTRACTOR_*`) and drafter (`PROBELAUF_DRAFTER_*`) each have their own endpoint. Local setup for e2e tests: LM Studio at `http://127.0.0.1:1234/v1` with `google/gemma-4-e4b`.
+Model settings go in `.env` (gitignored, template in `.env.example`): agent, fact extractor (`PROBELAUF_EXTRACTOR_*`), drafter (`PROBELAUF_DRAFTER_*`) and optimizer (`PROBELAUF_OPTIMIZER_*`) each have their own endpoint. Local setup for e2e tests: LM Studio at `http://127.0.0.1:1234/v1` with `google/gemma-4-e4b`.
 
 ## Stack
 
@@ -76,7 +79,7 @@ Python ≥ 3.13, uv workspace, pydantic v2 with pydantic-settings, Typer, PyYAML
 ## Coding guidelines
 
 - The core is synchronous and sequential. Examples may be async internally but expose sync entry points.
-- Keep modules small, each in the subpackage of its stage (`core`, `project`, `running`, `comparing`, `drafting`). Subpackage `__init__.py` files hold only a docstring. Module-level constants (limits, names, patterns, prompts) go into the subpackage's `constants.py`, each with a docstring below it; lookup tables of classes (`TypeAdapter`s) stay next to the code. Error classes go into the subpackage's `exceptions.py` (top-level modules use `probelauf/exceptions.py`) and derive from `ProbelaufError`. Add new public names to `src/probelauf/__init__.py` and `__all__`; code outside the core imports only from `probelauf`.
+- Keep modules small, each in the subpackage of its stage (`core`, `project`, `running`, `comparing`, `drafting`, `optimizing`). Subpackage `__init__.py` files hold only a docstring. Module-level constants (limits, names, patterns, prompts) go into the subpackage's `constants.py`, each with a docstring below it; lookup tables of classes (`TypeAdapter`s) stay next to the code. Error classes go into the subpackage's `exceptions.py` (top-level modules use `probelauf/exceptions.py`) and derive from `ProbelaufError`. Add new public names to `src/probelauf/__init__.py` and `__all__`; code outside the core imports only from `probelauf`.
 - Full type hints everywhere, with built-in generics (`list[str]`, `X | None`). ty checks `src`, `examples` and `tests` (config in `pyproject.toml`; warnings fail too, and an `Any` must not leak into a typed value) and must pass, like ruff and pytest. Use `cast` or a `# ty: ignore[rule]` only where the data really is unknown, e.g. right after parsing YAML or JSON, or for a deliberately wrong argument in a test. `# type: ignore` doesn't count.
 - No `from __future__ import annotations`. Import annotated types directly; on an import cycle, restructure or quote the single annotation (`"Scenario"`).
 - Validate external input (YAML, TOML, fixtures, CLI args) at the boundary. Each module raises its own error types (`ScenarioError`, `ConfigError`, ...) from its subpackage's `exceptions.py`, whose message names the offending file, field or value. The CLI prints any `ProbelaufError` as one line.

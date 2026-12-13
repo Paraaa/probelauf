@@ -32,4 +32,5 @@ Probelauf turns real conversations with your agent into tests. You change the pr
 | [Integrating your own system](11-integrating.md) | What do you have to build to test your own agent? |
 | [Drafting from traces](12-drafting.md) | How do production conversations become reviewed scenarios? |
 | [Writing good scenarios](13-writing-scenarios.md) | What makes a scenario catch real mistakes? |
+| [Optimizing prompts](14-optimizing.md) | How do you let a model improve the prompts, without fooling yourself? |
 

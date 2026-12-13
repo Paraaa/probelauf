@@ -1,10 +1,10 @@
 """Model endpoint settings, read from environment variables and a ``.env`` file.
 
-Each endpoint has its own prefix: ``PROBELAUF_EXTRACTOR_`` for the fact extractor and
-``PROBELAUF_DRAFTER_`` for the scenario drafter, each with ``MODEL``, ``BASE_URL`` and
-``API_KEY``. A variable in the environment wins over the same one in ``.env``; an empty value
-counts as unset. The ``.env`` file is only read, never loaded into ``os.environ``, so the
-system under test reads its own settings.
+Each endpoint has its own prefix: ``PROBELAUF_EXTRACTOR_`` for the fact extractor,
+``PROBELAUF_DRAFTER_`` for the scenario drafter and ``PROBELAUF_OPTIMIZER_`` for the optimizer,
+each with ``MODEL``, ``BASE_URL`` and ``API_KEY``. A variable in the environment wins over the
+same one in ``.env``; an empty value counts as unset. The ``.env`` file is only read, never
+loaded into ``os.environ``, so the system under test reads its own settings.
 """
 
 from pathlib import Path
@@ -140,3 +140,11 @@ class DrafterEndpoint(ModelEndpoint):
     model_config = SettingsConfigDict(env_prefix="PROBELAUF_DRAFTER_")
 
     purpose: ClassVar[str] = "drafting"
+
+
+class OptimizerEndpoint(ModelEndpoint):
+    """The built-in optimizer, from ``PROBELAUF_OPTIMIZER_*``. Needed for ``probelauf optimize``."""
+
+    model_config = SettingsConfigDict(env_prefix="PROBELAUF_OPTIMIZER_")
+
+    purpose: ClassVar[str] = "optimizing prompts"

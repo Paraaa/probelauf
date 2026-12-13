@@ -116,6 +116,7 @@ export default defineConfig({
           { text: 'Integrating your own system', link: '/concepts/11-integrating' },
           { text: 'Drafting from traces', link: '/concepts/12-drafting' },
           { text: 'Writing good scenarios', link: '/concepts/13-writing-scenarios' },
+          { text: 'Optimizing prompts', link: '/concepts/14-optimizing' },
         ],
       },
       {

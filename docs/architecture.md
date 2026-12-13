@@ -20,6 +20,7 @@ Everything lives in `src/probelauf/`, grouped into one subpackage per stage of t
 | `cli/constants.py` | Colours, symbols, the width without a terminal, report limits |
 | **`core/`** | **Shapes every other part uses** |
 | `core/toolcall.py` | `ToolCall`, the one shape of a tool call everywhere |
+| `core/split.py` | The training and test set, computed from the scenario id |
 | `core/scenario.py` | The scenario model, loading YAML, the content hash, whether doing nothing passes |
 | `core/values.py` | Comparing JSON values the way grading does |
 | `core/adapters.py` | The two protocols you implement, the optional ones for drafting (`DraftingEnvironment`, `FixtureBuilder`), plus `McpServer`, `AgentTurn`, `Snapshot` |
@@ -53,6 +54,13 @@ Everything lives in `src/probelauf/`, grouped into one subpackage per stage of t
 | `drafting/events.py` | What drafting reports while it works, one event per step of a trace |
 | `drafting/review.py` | Draft and review files, `approve()`, `reject()` |
 | `drafting/constants.py` | The drafter system prompt, prompt and step limits, scaffold thresholds, review file names |
+| **`optimizing/`** | **Optimizing the system prompt and tool descriptions**, see [Optimizing prompts](#optimizing-prompts) |
+| `optimizing/prompts.py` | `Prompts`, and reading and writing them in an agent config |
+| `optimizing/evaluate.py` | `Evaluator`: runs prompts on one set in an environment set up once; the metric for any optimizer |
+| `optimizing/optimizer.py` | The `Optimizer` protocol, the built-in `LlmOptimizer`, loading the project's optimizer |
+| `optimizing/optimize.py` | The loop, the acceptance rule and `OptimizationReport` |
+| `optimizing/events.py` | What an optimization reports while it works |
+| `optimizing/constants.py` | The optimizer prompt, limits of what it's shown, file names |
 
 ## Flow
 
@@ -68,6 +76,11 @@ cli ──► store (load runs) ──► compare ──► reports (output mode
 cli ──► pipeline ──► trace ──► cut ──► scaffold ──► draft (llm) ──► truth ──► review (drafts/)
            │                                                          │
            └──► run (validation against the policy config)            └──► adapters (call_tool)
+
+cli ──► optimize ──► evaluator ──► run (training set) ──► store
+           │            ▲
+           └──► optimizer (llm) ── proposes prompts ──┘
+           └──► evaluator ──► run (test set) ──► compare ──► report, configs/<out>.yaml
 ```
 
 Every command ends the same way: its stage returns an output model (`CompareReport`, `RunReport`, `ProjectValidation`, …), and the CLI prints it as JSON (`-f json`) or renders it with rich. While `run` and `draft` work, they report events to a listener, which the CLI turns into progress lines and a live bar.
@@ -81,6 +94,7 @@ Every command ends the same way: its stage returns an output model (`CompareRepo
 | Hard checks (state, tools, steps) | Yes, plain code. |
 | Fact extraction | An LLM reads the reply, at temperature 0, without seeing the expected values. Code does the comparison. |
 | Compare | Yes, plain code over stored results. |
+| Optimizer | No. An LLM proposes prompts; whether one is kept is decided by code over the runs. |
 
 ## The code behind each page
 
@@ -117,14 +131,14 @@ Page: [Benchmarks and versioning](concepts/07-benchmarks.md).
 Page: [Comparing runs](concepts/08-comparing-runs.md).
 
 - [`comparing/compare.py`](../src/probelauf/comparing/compare.py): `compare()`, `metrics()`, and the `Comparison`, `ScenarioComparison`, `ForbiddenCall`, `Outcome` and `Metrics` types. Both functions are pure: they take loaded runs and touch no files. `compare()` raises `CompareError` for runs that can't be compared.
-- [`comparing/reports.py`](../src/probelauf/comparing/reports.py): `compare_report()` builds the `CompareReport` that `compare` prints, as JSON or for the terminal; `run_report()`, `run_list()` and `attempts_report()` build the models of `run`, `runs` and `show`
+- [`comparing/reports.py`](../src/probelauf/comparing/reports.py): `compare_report()` builds the `CompareReport` that `compare` prints, as JSON or for the terminal; `run_report()`, `run_list()` and `attempts_report()` build the models of `run`, `runs` and `show`; `run_table()` builds the `RunTable` of `table`, several runs side by side
 - [`cli/render.py`](../src/probelauf/cli/render.py): the terminal view of each model
 
 ### Project setup
 
 Page: [Project setup](concepts/09-project-setup.md).
 
-[`project/settings.py`](../src/probelauf/project/settings.py): `ExtractorEndpoint`, `DrafterEndpoint` and `find_env_file()`. [`project/config.py`](../src/probelauf/project/config.py): `load_project()`, `Project` (with `scenarios_dir`, `configs_dir`, `benchmarks_dir`, `runs_dir`, `make_environment()`, `make_agent()` and `make_trace_source()`), `import_factory()`, `load_agent_config()`
+[`project/settings.py`](../src/probelauf/project/settings.py): `ExtractorEndpoint`, `DrafterEndpoint`, `OptimizerEndpoint` and `find_env_file()`. [`project/config.py`](../src/probelauf/project/config.py): `load_project()`, `Project` (with `scenarios_dir`, `configs_dir`, `benchmarks_dir`, `runs_dir`, `make_environment()`, `make_agent()` and `make_trace_source()`), `import_factory()`, `load_agent_config()`
 
 ### CLI
 
@@ -147,8 +161,23 @@ Page: [Drafting from traces](concepts/12-drafting.md).
 | [`drafting/review.py`](../src/probelauf/drafting/review.py) | draft and review files, `approve()`, `reject()`, `processed_trace_ids()` |
 | [`llm.py`](../src/probelauf/llm.py) | `JsonCompleter`, the drafter's model client |
 
+### Optimizing prompts
+
+Page: [Optimizing prompts](concepts/14-optimizing.md).
+
+| Module | Contents |
+|---|---|
+| [`core/split.py`](../src/probelauf/core/split.py) | `split_of()`, `in_split()`: the training and test set |
+| [`optimizing/prompts.py`](../src/probelauf/optimizing/prompts.py) | `Prompts`, `read_prompts()`, `apply_prompts()`: prompts in and out of an agent config |
+| [`optimizing/evaluate.py`](../src/probelauf/optimizing/evaluate.py) | `Evaluator`, `Evaluation`, `AttemptFeedback`: running prompts on a set |
+| [`optimizing/optimizer.py`](../src/probelauf/optimizing/optimizer.py) | the `Optimizer` protocol, `LlmOptimizer`, `load_optimizer()` |
+| [`optimizing/optimize.py`](../src/probelauf/optimizing/optimize.py) | `optimize()`, the acceptance rule `judge()`, `OptimizationReport` |
+| [`optimizing/events.py`](../src/probelauf/optimizing/events.py) | what an optimization reports while it works |
+
+`run()` takes a `split`, and `run_set_up()` runs scenarios in an environment that is already set up, which the `Evaluator` uses for one run after another.
+
 ### Errors
 
 Page: [Errors](concepts/errors.md).
 
-Each subpackage defines its errors in its own `exceptions.py`: [`core`](../src/probelauf/core/exceptions.py), [`project`](../src/probelauf/project/exceptions.py), [`running`](../src/probelauf/running/exceptions.py), [`comparing`](../src/probelauf/comparing/exceptions.py), [`drafting`](../src/probelauf/drafting/exceptions.py). `ProbelaufError` and `LlmError` are in [`exceptions.py`](../src/probelauf/exceptions.py). The runner wraps exceptions into `AttemptError`s in [`running/run.py`](../src/probelauf/running/run.py).
+Each subpackage defines its errors in its own `exceptions.py`: [`core`](../src/probelauf/core/exceptions.py), [`project`](../src/probelauf/project/exceptions.py), [`running`](../src/probelauf/running/exceptions.py), [`comparing`](../src/probelauf/comparing/exceptions.py), [`drafting`](../src/probelauf/drafting/exceptions.py), [`optimizing`](../src/probelauf/optimizing/exceptions.py). `ProbelaufError` and `LlmError` are in [`exceptions.py`](../src/probelauf/exceptions.py). The runner wraps exceptions into `AttemptError`s in [`running/run.py`](../src/probelauf/running/run.py).
