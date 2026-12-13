@@ -194,7 +194,7 @@ Let an optimizer improve the system prompt and the tool descriptions against a b
 - [x] `probelauf optimize`: rounds on the training set, kept if better and nothing broke, the best judged on the test set and written to `configs/<out>.yaml`; report, progress, Ctrl-C
 - [x] Property tests for the split and the config round trip; fakes and tests for the loop and the command
 - [x] Concept page, CLI, project setup, errors, glossary, architecture
-- [ ] One optimization with a real model on the invoicing example (`pytest -m e2e`)
+- [x] One optimization with a real model on the invoicing example (`pytest -m e2e`, gemma-4-e4b, 2026-12-13)
 
 **Done when:** `probelauf optimize` proposes a config for the invoicing example and the report shows how it does on the test set.
 
