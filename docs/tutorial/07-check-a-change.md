@@ -69,4 +69,17 @@ The report says `changed environment`, because the adapter's `version()` changed
 
 All sources: [References](../references.md).
 
-**Next:** [where to go from here](08-next-steps.md).
+## What you've learned
+
+That's the whole loop, on a system that was made to be tested:
+
+1. An **adapter** lets Probelauf reset the system, read its data and talk to the agent.
+2. **Scenarios** pin down the world and the clock, and say what must be true afterwards.
+3. **Runs** repeat each scenario k times, because one pass proves nothing.
+4. **Drafting** turns real conversations into scenarios, with ground truth from executed reference calls, and **you** approve each one.
+5. A **release** freezes the scenarios, so results stay comparable.
+6. **`compare`** tells what a change broke, made worse or fixed, and what is noise.
+
+Most real systems need more work than this one to become testable: a clock you can freeze, an outbox instead of real emails, a database you can reset. [Part 2](08-integrate.md) practises that on a helpdesk that wasn't built with Probelauf in mind, with the integration skill writing the first draft. To go deeper instead, read [Writing good scenarios](../concepts/13-writing-scenarios.md), [Checks](../concepts/05-checks.md) and [Comparing runs](../concepts/08-comparing-runs.md).
+
+**Next:** [part 2, integrate a system](08-integrate.md).

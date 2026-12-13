@@ -1,10 +1,10 @@
-# 9. Integrate the ticketing example
+# 8. Integrate the ticketing example
 
 ::: info Measured output
 The integration skill ran on 2026-12-08 with Claude Code. The command output on this page is from replaying its result in a fresh folder on 2026-12-09, with `google/gemma-4-e4b` in LM Studio as agent and extractor. Your skill run will write different code and scenarios, and your model different replies.
 :::
 
-In part 1 you connected a system that was built to be tested: it had a clock you could set, an outbox instead of real emails, and functions to empty and fill its database. Most systems have none of that. This part connects one that doesn't: a small helpdesk with an MCP server and a support agent, which knows nothing about Probelauf. You let the integration skill write the first version, then check what it wrote with what you learned in part 1. In the [next chapter](10-draft-ticketing.md) you draft scenarios from its recorded chats.
+In part 1 you connected a system that was built to be tested: it had a clock you could set, an outbox instead of real emails, and functions to empty and fill its database. Most systems have none of that. This part connects one that doesn't: a small helpdesk with an MCP server and a support agent, which knows nothing about Probelauf. You let the integration skill write the first version, then check what it wrote with what you learned in part 1. In the [next chapter](09-draft-ticketing.md) you draft scenarios from its recorded chats.
 
 ## Setup
 
@@ -100,4 +100,4 @@ The reply is right: T-101 is the only urgent open ticket. The **extractor** got 
 
 From here it's the loop from part 1: run the scenarios a few more times, `release v1`, and compare every change against it. You have a benchmark for a system you didn't build.
 
-**Next:** [draft scenarios from the helpdesk's chats](10-draft-ticketing.md).
+**Next:** [draft scenarios from the helpdesk's chats](09-draft-ticketing.md).

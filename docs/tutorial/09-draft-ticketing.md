@@ -1,4 +1,4 @@
-# 10. Draft from the helpdesk's chats
+# 9. Draft from the helpdesk's chats
 
 ::: info Measured output
 The output on this page is from a real run on 2026-12-09 with `google/gemma-4-e4b` in LM Studio as drafter, agent and extractor, replayed in a fresh folder. Draft ids and contents depend on the drafter: yours will differ.

@@ -28,14 +28,13 @@ Part 2 does the integration again on a helpdesk that wasn't built to be tested, 
 | 5 | [Scenarios from traces](05-drafting.md) | `draft`, `drafts`, `approve`, `reject` | reference calls, ground truth by execution, review |
 | 6 | [Release a benchmark](06-release.md) | `release v1`, bump a version | immutable benchmarks |
 | 7 | [Check a change](07-check-a-change.md) | write a worse config, `compare`, `show --failed` | broke, worse, fixed, noise |
-| 8 | [Next steps](08-next-steps.md) | – | where to go from here |
 
 ## Part 2: integrate a system
 
 | # | Chapter | You do | You learn |
 |---|---|---|---|
-| 9 | [Integrate the ticketing example](09-integrate.md) | let the skill write the adapters, check them, `run`, `show` | reset and snapshot without test hooks, extractor slips |
-| 10 | [Draft from the helpdesk's chats](10-draft-ticketing.md) | `fixtures_from_calls`, `draft`, fix and approve drafts | fixtures from joined views, drafts that are too strict |
+| 8 | [Integrate the ticketing example](08-integrate.md) | let the skill write the adapters, check them, `run`, `show` | reset and snapshot without test hooks, extractor slips |
+| 9 | [Draft from the helpdesk's chats](09-draft-ticketing.md) | `fixtures_from_calls`, `draft`, fix and approve drafts | fixtures from joined views, drafts that are too strict |
 
 ## What you need
 
