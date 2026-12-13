@@ -1,7 +1,7 @@
 # Tutorial
 
 ::: info Measured output
-The command output in this tutorial is real: part 1 was measured on 2026-12-08, part 2 on 2026-12-09, both with `google/gemma-4-e4b` in LM Studio. Your model will answer differently, and each page says what to expect.
+The command output in this tutorial is real: part 1 was measured on 2026-12-08, part 2 on 2026-12-09, part 3 on 2026-12-13, all with `google/gemma-4-e4b` in LM Studio. Your model will answer differently, and each page says what to expect.
 :::
 
 The [quickstart](../concepts/quickstart.md) shows what Probelauf is good for. This tutorial teaches you how to use it, by doing every step yourself on a small invoicing system that comes with Probelauf.
@@ -16,6 +16,8 @@ You start with a working system: an MCP server for customers and invoices, a sup
 - a report that shows what a prompt change you made broke.
 
 Part 2 does the integration again on a helpdesk that wasn't built to be tested, this time with the integration skill. You check what it wrote, and teach the adapter to draft from tool results that aren't table rows.
+
+Part 3 goes back to the invoicing project of part 1 and lets a model repair the prompt that chapter 7 made worse, measured on scenarios it learns from and judged on one it never sees.
 
 ## Part 1: Probelauf on the invoicing example
 
@@ -35,6 +37,12 @@ Part 2 does the integration again on a helpdesk that wasn't built to be tested, 
 |---|---|---|---|
 | 8 | [Integrate the ticketing example](08-integrate.md) | let the skill write the adapters, check them, `run`, `show` | reset and snapshot without test hooks, extractor slips |
 | 9 | [Draft from the helpdesk's chats](09-draft-ticketing.md) | `fixtures_from_calls`, `draft`, fix and approve drafts | fixtures from joined views, drafts that are too strict |
+
+## Part 3: improve the agent
+
+| # | Chapter | You do | You learn |
+|---|---|---|---|
+| 10 | [Let a model improve the prompt](10-optimize.md) | `optimize` the degraded config of part 1, read the report, `table` | training and test set, why a gain must hold on scenarios the optimizer never saw |
 
 ## What you need
 
