@@ -21,6 +21,12 @@ An optimizer that is judged on the scenarios it learns from will fit those scena
 
 The set is computed from a hash of the scenario id, so a released benchmark stays unchanged and a scenario keeps its set in every benchmark version. Scenarios drafted from the same trace always land in the same set, so a variant of a test scenario never ends up in training. `test_share` under [`[optimize]`](09-project-setup.md#probelauf-toml) sets the expected share of the test set (default `0.3`); with few scenarios the actual share varies. If a set is empty, `optimize` stops with an error that names `test_share`.
 
+### How many scenarios
+
+The more, the better, on both sides. The optimizer learns only from what fails on the training set: a weakness that no training scenario touches stays in the prompt. And the test set can only confirm a gain on scenarios where the starting config fails: with a handful of test scenarios that all pass already, it says "nothing lost", not "better". The agent's noise adds to this: with few scenarios and a small k, a candidate can win a round by luck.
+
+As a rough guide, have several scenarios for every behaviour you care about before you optimize, so both sets get some of each, and raise `k` when results are mixed. The tutorial's benchmark of five scenarios, with one in the test set, is enough to see how it works, not to trust a result.
+
 `probelauf run --split train` or `--split test` runs one set by hand. Such a run is marked with its set (`v1 (train)` in `probelauf runs`), is never picked by `config@benchmark`, and is compared only with runs on the same set.
 
 ## The loop
