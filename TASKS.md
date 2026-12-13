@@ -172,7 +172,7 @@ The output was plain text from string formatters, tested line by line. Decided o
 
 - [x] Create the repository and push `main` (github.com/Paraaa/probelauf, 2026-12-10)
 - [x] A `LICENSE` file with the Apache-2.0 text (`pyproject.toml` already says Apache-2.0), so GitHub shows it and the wheel carries it
-- [ ] CI runs on pull requests
+- [x] CI runs on pull requests (PR #1); pushes run CI only on `main`, so a PR branch isn't checked twice
 - [x] The documentation site deploys to GitHub Pages on every push to `main` (`docs.yml`; Pages source must be "GitHub Actions" in the repository settings)
 - [ ] Trusted publishers for the `testpypi` and `pypi` environments
 - [x] `[project.urls]` in `pyproject.toml`; `DOCS_REPO_URL` for the site
