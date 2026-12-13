@@ -58,7 +58,7 @@ Two details make it testable, and your own system will need them too:
 
 The [invoicing README](../../examples/invoicing/README.md#clock-and-outbox-the-pattern-your-real-system-needs) explains both patterns.
 
-The agent in `agent.py` is a plain tool loop over the OpenAI Chat Completions API. Its system prompt and model come from a config file; you write one in the next chapter.
+The agent in `agent.py` is a plain tool loop over the OpenAI Chat Completions API. Its system prompt comes from a config file, which you write in the next chapter. The model comes from `AGENT_MODEL` in `.env`, unless the config sets `model:`.
 
 ## Point it at your model
 
