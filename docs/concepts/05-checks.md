@@ -34,9 +34,13 @@ orders[ORD-18] cancelled_at: null → '2026-03-12T10:00:00Z', status: 'pending' 
 - customers[C-2]: {"id": "C-2", "name": "Janet Doerr"}
 ```
 
+::: details How rows are matched and how the diff is cut
+
 - Rows are matched by their `id` column if every row in the table has a unique one, otherwise by position.
 - `+` marks an added row, `-` a removed one. Added or removed tables are listed too.
 - After 20 lines, the rest is summarized as `… N more change(s)`.
+
+:::
 
 ## `end_state`
 
@@ -79,12 +83,16 @@ Compares the number of tool calls with the budget. The detail is always the coun
 
 ## How values are compared
 
+::: details The exact rules
+
 `state_unchanged` and `end_state` compare values strictly:
 
 - Ints and floats compare numerically: `1 == 1.0`.
 - A bool never equals a number. In Python `True == 1` holds, but here it doesn't, so a predicate expecting `refunded: true` can't match a row with `1`.
 - Strings must match exactly. `"1"` isn't `1`.
 - Dicts and lists compare element by element with the same rules.
+
+:::
 
 ## `answer_facts`
 
@@ -102,6 +110,9 @@ Checking them takes two steps.
 
 - The extractor **never sees the expected values**. It gets only the field names and a type hint, e.g. `unshipped (list of text values)`, `all_shipped (true or false)`. Changing an expected value leaves the prompt identical.
 - It's told to report only what the reply states, not to judge correctness, and to give **bare values**: `ORD-18`, not `Order ORD-18` or `ORD-18 (2 items)`.
+
+::: details The schema the extractor fills in, and what happens on invalid output
+
 - The output must match a JSON schema built from the expected types:
 
   | Expected value | Field type |
@@ -113,6 +124,8 @@ Checking them takes two steps.
   | a list of numbers | array of numbers, or null |
 
 - The request uses `response_format={"type": "json_schema"}` at temperature 0. If the server rejects that, the extractor falls back to `{"type": "json_object"}` with the schema in the prompt, and stays on the fallback. Invalid output is retried once, with the error added to the conversation.
+
+:::
 
 **2. Comparison** in code, field by field:
 
@@ -152,7 +165,4 @@ If the extractor can't be reached, or returns invalid output twice, the attempt 
 
 A scenario with `answer_facts` and no configured extractor is an error too, never a silent skip.
 
-## In the code
-
-- [`running/grade.py`](../../src/probelauf/running/grade.py): `grade()`, one function per hard check, `diff_snapshots()`. `values_equal()` is in [`core/values.py`](../../src/probelauf/core/values.py); `Scenario.passes_inaction` and `StatePredicate.holds()` in [`core/scenario.py`](../../src/probelauf/core/scenario.py)
-- [`running/extract.py`](../../src/probelauf/running/extract.py): `Extractor`, `build_schema()`, `build_prompt()`, `compare_facts()`
+The code behind this page: [Architecture](../architecture.md#checks).

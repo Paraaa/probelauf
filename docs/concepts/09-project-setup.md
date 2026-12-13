@@ -64,7 +64,11 @@ output = 10.0                 # per million output tokens
 
 `benchmarks/` and `runs/` are always inside `.probelauf/`. Unknown keys are rejected.
 
+::: details Where Probelauf looks for your adapter module
+
 **Factories** are imported by name. Your adapter module can be part of an installed package, a plain file inside `.probelauf/`, or a module in the project folder: both `.probelauf/` and the folder that contains it are put on `sys.path` while the module is imported. So `.probelauf/my_adapters.py` can be referenced as `my_adapters:make_environment`, and `my_shop/probelauf_adapter.py` next to `.probelauf/` as `my_shop.probelauf_adapter:make_environment`, without installing `my_shop`. Probelauf checks that the factories return objects implementing the protocols, and reports clearly if they don't.
+
+:::
 
 ## Agent configs
 
@@ -94,6 +98,4 @@ uv run probelauf validate
 
 This loads every scenario and config, imports both factories and loads every released benchmark. It reports **all** problems at once: invalid scenarios, duplicate ids, broken configs, factories that don't import. It exits `1` if there are any. Benchmarks whose scenarios have moved on are reported as warnings.
 
-## In the code
-
-[`project/settings.py`](../../src/probelauf/project/settings.py): `ExtractorEndpoint`, `DrafterEndpoint` and `find_env_file()`. [`project/config.py`](../../src/probelauf/project/config.py): `load_project()`, `Project` (with `scenarios_dir`, `configs_dir`, `benchmarks_dir`, `runs_dir`, `make_environment()`, `make_agent()` and `make_trace_source()`), `import_factory()`, `load_agent_config()`
+The code behind this page: [Architecture](../architecture.md#project-setup).

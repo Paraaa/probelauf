@@ -138,6 +138,4 @@ uv run probelauf show <run id> my-scenario-001 --failed
 
 Use the run id printed at the end of the run: the filtered run is complete, so it's now also what `candidate@v1` refers to. Run the full benchmark again before the next `compare`, otherwise the other scenarios are `missing`.
 
-## In the code
-
-[`cli/app.py`](../../src/probelauf/cli/app.py), built with Typer. Every command is a thin wrapper around the Python API, so all of it can be used directly from Python: `init_project()`, `validate_project()`, `run()`, `release()`, `resolve_run()` (a run id or `config@benchmark`), `compare()`, `draft_traces()`. Each command's result is one output model, the same one `-f json` prints: `ProjectValidation`, `Manifest`, `RunReport`, `RunList`, `AttemptsReport`, `CompareReport`, `DraftRunSummary` and `DraftList`; the builders for the run models are `run_report()`, `run_list()`, `attempts_report()` and `compare_report()`. `run()` and `draft_traces()` report their progress as events to an `on_event` listener (`RunStarted`, `AttemptFinished`, …; `TraceStarted`, `DraftWritten`, …), never by printing. The terminal view is rendered with rich in [`cli/render.py`](../../src/probelauf/cli/render.py).
+The code behind this page: [Architecture](../architecture.md#cli).

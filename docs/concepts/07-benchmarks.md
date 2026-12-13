@@ -51,7 +51,7 @@ Released scenarios are never edited in place. To change one:
 
 After the bump, `v1` can no longer be loaded. `probelauf validate` reports it as a warning, not an error: retiring old releases this way is normal. The `id` stays the same across versions, so you can still follow one scenario over time.
 
-::: warning Why `v1` stops loading
+::: details Why `v1` stops loading
 Retiring `v1` is a deliberate design choice. A benchmark should always measure the system as it is now. Outdated scenarios describe behaviour the current system no longer has, so running them yields insights that no longer hold. Probelauf could keep old scenario versions around, but it doesn't, for three reasons:
 
 - **A bumped scenario replaces an outdated one.** You change a released scenario because it no longer describes correct behaviour: the policy changed, the expected state was wrong, or the system now works differently. A run on `v1` would measure your agent against a standard you've already rejected. A pass there means nothing, and a fail may not be a regression.
@@ -99,6 +99,4 @@ The axes only help if each one changes for its own reason. A config's hash comes
 
 A run without `--benchmark` runs the current scenarios and is recorded as benchmark `draft`. Use draft runs while writing scenarios. They can't be compared, because the scenarios behind them may have changed in between.
 
-## In the code
-
-[`project/store.py`](../../src/probelauf/project/store.py): `release()`, `load_manifest()`, `load_benchmark()`, `list_benchmarks()`, and the `Manifest` and `ScenarioRef` models. The content hash is `content_hash()` in [`core/scenario.py`](../../src/probelauf/core/scenario.py).
+The code behind this page: [Architecture](../architecture.md#benchmarks-and-versioning).
