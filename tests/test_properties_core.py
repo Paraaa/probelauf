@@ -11,7 +11,17 @@ from hypothesis import example, given
 from hypothesis import strategies as st
 from strategies import iso_dates, names, scenarios
 
-from probelauf import Expected, Scenario, UserSpec, content_hash, dump_scenario, load_scenario
+from probelauf import (
+    Expected,
+    Origin,
+    Scenario,
+    UserSpec,
+    content_hash,
+    dump_scenario,
+    in_split,
+    load_scenario,
+    split_of,
+)
 
 WITH_LINE_BREAKS = Scenario(
     id="line-breaks",
@@ -78,3 +88,45 @@ def test_dates_in_fixtures_stay_strings(
     text = text.replace(json.dumps(date), date).replace(f"'{date}'", date)
     value = _reload(text).fixtures[table][0][column]
     assert isinstance(value, str) and value == date
+
+
+# --- training and test set ---------------------------------------------------------------
+
+shares = st.floats(min_value=0.01, max_value=0.99)
+
+
+@given(scenarios, shares, shares)
+def test_a_larger_test_share_only_moves_scenarios_into_the_test_set(
+    scenario: Scenario, a: float, b: float
+) -> None:
+    low, high = sorted((a, b))
+    if split_of(scenario, low) == "test":
+        assert split_of(scenario, high) == "test"
+
+
+@given(st.lists(scenarios, max_size=8, unique_by=lambda s: s.id), shares)
+def test_the_two_sets_partition_the_scenarios_in_order(
+    scenarios_: list[Scenario], share: float
+) -> None:
+    train, test = in_split(scenarios_, "train", share), in_split(scenarios_, "test", share)
+
+    assert sorted(s.id for s in train + test) == sorted(s.id for s in scenarios_)
+    assert not {s.id for s in train} & {s.id for s in test}
+    assert train == [s for s in scenarios_ if s in train]
+
+
+@given(scenarios, scenarios, st.text(min_size=1, max_size=10), shares)
+def test_scenarios_from_the_same_trace_share_a_set(
+    a: Scenario, b: Scenario, trace: str, share: float
+) -> None:
+    a = a.model_copy(update={"origin": Origin(source_traces=[trace])})
+    b = b.model_copy(update={"origin": Origin(source_traces=[trace, "other"])})
+
+    assert split_of(a, share) == split_of(b, share)
+
+
+@given(scenarios, shares)
+def test_the_set_depends_on_the_id_not_the_content(scenario: Scenario, share: float) -> None:
+    changed = scenario.model_copy(update={"version": scenario.version + 1, "fixtures": {}})
+
+    assert split_of(changed, share) == split_of(scenario, share)

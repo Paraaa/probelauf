@@ -32,8 +32,10 @@ from probelauf.comparing.reports import (
     RunSummary,
     ScenarioReport,
 )
+from probelauf.core.split import Split
 from probelauf.drafting.pipeline import DraftRunSummary
 from probelauf.drafting.review import DraftList
+from probelauf.optimizing.optimize import OptimizationReport
 from probelauf.project.store import Manifest
 from probelauf.project.validate import ProjectValidation
 
@@ -99,7 +101,7 @@ def _compare_header(r: CompareReport) -> RenderableType:
     grid.add_column()
     for label, run in (("baseline", r.baseline), ("candidate", r.candidate)):
         grid.add_row(label, _run_identity(run))
-    grid.add_row("benchmark", Text(r.benchmark, style="id"))
+    grid.add_row("benchmark", Text(_benchmark(r.benchmark, r.baseline.split), style="id"))
     changed = [
         n for n, f in (("config", r.config_changed), ("environment", r.environment_changed)) if f
     ]
@@ -248,7 +250,7 @@ def run_view(report: RunReport, *, scenarios: bool = True) -> RenderableType:
     grid.add_column()
     grid.add_row("run", Text.assemble((s.run_id, "id"), "  ", _state(s.state)))
     grid.add_row("config", f"{s.config}@{s.config_sha256[:7]}")
-    grid.add_row("benchmark", s.benchmark)
+    grid.add_row("benchmark", _benchmark(s.benchmark, s.split))
     grid.add_row("env", s.environment_version)
     grid.add_row("extractor", info.extractor_model or Text("–", style="muted"))
     grid.add_row("k", str(s.k))
@@ -310,7 +312,7 @@ def run_list_view(report: RunList) -> RenderableType:
         table.add_row(
             Text(run.run_id, style="id"),
             run.config,
-            run.benchmark,
+            _benchmark(run.benchmark, run.split),
             run.environment_version[:8],
             str(run.k),
             _pct(m.success_rate, 0),
@@ -621,6 +623,88 @@ def reject_view(report: RejectReport) -> RenderableType:
     return line
 
 
+def optimization_view(report: OptimizationReport) -> RenderableType:
+    """Render an optimization: the sets, every round, and the best candidate on the test set.
+
+    Args:
+        report (OptimizationReport): From :func:`~probelauf.optimizing.optimize.optimize`.
+
+    Returns:
+        RenderableType: The report.
+    """
+    r = report
+    grid = Table.grid(padding=(0, 2))
+    grid.add_column(style="muted")
+    grid.add_column()
+    grid.add_row("optimization", Text(r.optimization_id, style="id"))
+    grid.add_row("config", r.config)
+    grid.add_row("benchmark", r.benchmark)
+    grid.add_row("optimizer", r.optimizer)
+    grid.add_row(
+        "scenarios",
+        f"{len(r.train_scenarios)} training, {len(r.test_scenarios)} test "
+        f"(test_share {r.test_share:g}), k={r.k}",
+    )
+    baseline = r.baseline.metrics.success_rate if r.baseline else None
+    grid.add_row("baseline", Text.assemble(_pct(baseline, 0), (" on the training set", "muted")))
+    parts: list[RenderableType] = [
+        Panel(
+            grid,
+            title=Text("optimize", style="title"),
+            title_align="left",
+            border_style="muted",
+            expand=False,
+        )
+    ]
+    if r.rounds:
+        table = _table()
+        for name, justify in (
+            ("round", "right"),
+            ("training", "right"),
+            ("pass^k", "right"),
+            ("", "left"),
+            ("why", "left"),
+        ):
+            table.add_column(name, justify=justify)
+        for x in r.rounds:
+            mark = (
+                Text("★ best", style="good")
+                if x.round == r.best_round
+                else Text("kept", style="good")
+                if x.accepted
+                else Text("–", style="muted")
+            )
+            table.add_row(str(x.round), _pct(x.success_rate, 0), _pct(x.pass_k, 0), mark, x.reason)
+        parts += [Text(), table]
+    if r.interrupted:
+        parts += [Text(), Text("⚠ interrupted: the rounds so far are listed", style="warn")]
+    if r.test is not None:
+        parts += [
+            Text(),
+            Rule(Text(" test set: baseline → best ", style="title"), align="left", style="muted"),
+            _verdict(r.test),
+            Text(),
+            _metrics_table(r.test.baseline.metrics, r.test.candidate.metrics),
+        ]
+        broke = r.test.of_class("broke")
+        if broke:
+            parts.append(Text.assemble(("broke  ", "bad"), ", ".join(s.id for s in broke)))
+    elif not r.interrupted:
+        parts += [Text(), Text("no candidate passed more than the baseline", style="muted")]
+    for w in r.warnings:
+        parts.append(Text(f"⚠ {w}", style="warn"))
+    if r.proposed_config:
+        parts += [
+            Text(),
+            Text.assemble(
+                ("proposed config  ", "muted"),
+                (r.proposed_config, "id"),
+                ("  review it, then adopt it or delete it", "muted"),
+            ),
+        ]
+    return Group(*parts)
+
+
 def _numbers(m: MetricsReport) -> Text:
     return Text.assemble(
         ("success rate ", "muted"),
@@ -664,6 +748,11 @@ def _state(state: str) -> Text:
 def _counts(passed: int, valid: int) -> Text:
     style = "good" if valid and passed == valid else "bad" if valid and passed == 0 else "warn"
     return Text(f"pass {passed}/{valid}", style=style)
+
+
+def _benchmark(benchmark: str, split: Split | None) -> str:
+    """The benchmark name, with the scenario set if the run was limited to one."""
+    return f"{benchmark} ({split})" if split else benchmark
 
 
 def _pct(value: float | None, digits: int = 1) -> Text:

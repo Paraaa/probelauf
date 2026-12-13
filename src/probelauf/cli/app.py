@@ -26,7 +26,7 @@ from probelauf import __version__
 from probelauf.cli import render
 from probelauf.cli.console import Consoles, make_consoles
 from probelauf.cli.models import ApproveReport, InitReport, RejectReport
-from probelauf.cli.progress import draft_progress, run_progress
+from probelauf.cli.progress import draft_progress, optimize_progress, run_progress
 from probelauf.comparing.compare import compare
 from probelauf.comparing.reports import attempts_report, compare_report, run_list, run_report
 from probelauf.drafting.draft import DraftModel
@@ -34,6 +34,8 @@ from probelauf.drafting.pipeline import draft_traces
 from probelauf.drafting.review import DraftList, approve, list_drafts, reject
 from probelauf.exceptions import ProbelaufError
 from probelauf.llm import JsonCompleter
+from probelauf.optimizing.optimize import optimize
+from probelauf.optimizing.optimizer import Optimizer, load_optimizer
 from probelauf.project.config import Project, load_project
 from probelauf.project.constants import PROJECT_DIR
 from probelauf.project.exceptions import StoreError
@@ -110,6 +112,14 @@ FormatOption = Annotated[
     OutputFormat,
     typer.Option("--format", "-f", help="text for the terminal, or json for other tools."),
 ]
+
+
+class SplitChoice(StrEnum):
+    """A scenario set, see :mod:`probelauf.core.split`."""
+
+    train = "train"
+    test = "test"
+
 
 RunRef = Annotated[str, typer.Argument(help="Run id, or config@benchmark for its latest run.")]
 
@@ -240,6 +250,10 @@ def run_command(
     ] = None,
     k: Annotated[int | None, typer.Option("-k", min=1, help="Repeats per scenario.")] = None,
     only: Annotated[str | None, typer.Option(help="Glob on scenario ids.")] = None,
+    split: Annotated[
+        SplitChoice | None,
+        typer.Option(help="Run only the training or the test set, see [optimize] test_share."),
+    ] = None,
     fmt: FormatOption = OutputFormat.text,
 ) -> None:
     """Run the scenarios with one agent config and record the results."""
@@ -247,7 +261,13 @@ def run_command(
     project = state.load_project()
     with run_progress(state.consoles.err) as on_event:
         run_id = run(
-            project, config, benchmark=benchmark, k=k, scenario_filter=only, on_event=on_event
+            project,
+            config,
+            benchmark=benchmark,
+            k=k,
+            scenario_filter=only,
+            split=split.value if split else None,
+            on_event=on_event,
         )
     report = run_report(load_run(project, run_id))
     _print(state, fmt, report, render.run_view(report, scenarios=False))
@@ -280,6 +300,42 @@ def draft_command(
     with draft_progress(state.consoles.err) as on_event:
         summary = draft_traces(project, model, only=only, limit=limit, on_event=on_event)
     _print(state, fmt, summary, render.draft_summary_view(summary))
+
+
+def _optimizer(project: Project) -> Optimizer:
+    """The project's optimizer, see :func:`load_optimizer`. Tests replace this function."""
+    return load_optimizer(project)
+
+
+@app.command("optimize")
+def optimize_command(
+    ctx: typer.Context,
+    config: Annotated[str, typer.Option("--config", "-c", help="Agent config to start from.")],
+    benchmark: Annotated[str, typer.Option("--benchmark", "-b", help="Released benchmark.")],
+    rounds: Annotated[
+        int | None, typer.Option(min=1, help="Candidates to try. Default: [optimize] rounds.")
+    ] = None,
+    k: Annotated[int | None, typer.Option("-k", min=1, help="Repeats per scenario.")] = None,
+    out: Annotated[
+        str | None,
+        typer.Option(help="Name of the proposed config. Default: <config>-optimized."),
+    ] = None,
+    fmt: FormatOption = OutputFormat.text,
+) -> None:
+    """Improve the system prompt and tool descriptions on the training set.
+
+    Each round, the optimizer proposes prompts; a candidate is kept if it passes more of the
+    training set and breaks no scenario. The best one is then judged on the test set and
+    written to configs/ for you to review. Nothing else changes.
+    """
+    state = _state(ctx)
+    project = state.load_project()
+    optimizer = _optimizer(project)
+    with optimize_progress(state.consoles.err) as on_event:
+        report = optimize(
+            project, config, benchmark, optimizer, rounds=rounds, k=k, out=out, on_event=on_event
+        )
+    _print(state, fmt, report, render.optimization_view(report))
 
 
 @app.command("drafts")

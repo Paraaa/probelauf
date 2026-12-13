@@ -20,6 +20,7 @@ from probelauf.comparing.compare import (
     metrics,
 )
 from probelauf.comparing.constants import COMPARE_REPORT_VERSION
+from probelauf.core.split import Split
 from probelauf.project.store import Result, Run, RunInfo, Status, Transcript
 from probelauf.running.grade import diff_snapshots
 
@@ -62,6 +63,7 @@ class RunSummary(Model):
         config (str): Agent config name.
         config_sha256 (str): Agent config hash.
         benchmark (str): Benchmark name, or ``draft``.
+        split (Split | None): The scenario set the run was limited to, if any.
         environment_version (str): Environment version.
         k (int): Repeats per scenario.
         state (RunState): Whether the run finished.
@@ -72,6 +74,7 @@ class RunSummary(Model):
     config: str
     config_sha256: str
     benchmark: str
+    split: Split | None = None
     environment_version: str
     k: int
     state: RunState = "complete"
@@ -382,6 +385,7 @@ def _summary(run: Run, m: Metrics) -> RunSummary:
         config=info.config.name,
         config_sha256=info.config.sha256,
         benchmark=info.benchmark,
+        split=info.split,
         environment_version=info.environment_version,
         k=info.k,
         state=run_state(info),

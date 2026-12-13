@@ -14,6 +14,7 @@ wheels/
 
 # Probelauf run results
 **/.probelauf/runs/
+**/.probelauf/optimizations/
 
 # Documentation site (VitePress)
 node_modules/

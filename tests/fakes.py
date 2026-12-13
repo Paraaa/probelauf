@@ -3,6 +3,7 @@
 import copy
 import json
 import os
+import re
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -19,6 +20,9 @@ from probelauf.core.adapters import (
 from probelauf.core.scenario import Fixtures, HistoryMessage, Scenario
 from probelauf.drafting.trace import parse_trace
 from probelauf.llm import ChatMessage
+from probelauf.optimizing.evaluate import Evaluation
+from probelauf.optimizing.optimizer import Proposal, RoundResult
+from probelauf.optimizing.prompts import Prompts
 
 type ScriptEntry = AgentTurn | Callable[[FakeEnvironment], AgentTurn]
 """A fixed :class:`~probelauf.core.adapters.AgentTurn`, or a function that builds one."""
@@ -293,28 +297,42 @@ class FakeDraftingEnvironment(FakeEnvironment):
             invoices.
         """
         self.tool_calls.append(name)
-        invoices = self.tables.get("invoices", [])
-        if name == "get_invoices":
-            customer = args.get("customer_id")
-            if not any(c["id"] == customer for c in self.tables.get("customers", [])):
-                return ToolCall(name=name, args=args, error=f"customer {customer} not found")
-            return ToolCall(
-                name=name,
-                args=args,
-                result=[dict(i) for i in invoices if i["customer_id"] == customer],
-            )
-        invoice = next((i for i in invoices if i["id"] == args.get("invoice_id")), None)
-        if name not in ("mark_invoice_paid", "send_reminder"):
-            return ToolCall(name=name, args=args, error=f"unknown tool {name}")
-        if invoice is None:
-            return ToolCall(
-                name=name, args=args, error=f"invoice {args.get('invoice_id')} not found"
-            )
-        if name == "mark_invoice_paid":
-            invoice["status"] = "paid"
-            return ToolCall(name=name, args=args, result=dict(invoice))
-        self.tables.setdefault("outbox", []).append({"invoice_id": invoice["id"]})
-        return ToolCall(name=name, args=args, result={"sent": True})
+        return run_invoice_tool(self.tables, name, args)
+
+
+def run_invoice_tool(
+    tables: dict[str, list[dict[str, Any]]], name: str, args: dict[str, Any]
+) -> ToolCall:
+    """Run ``get_invoices``, ``mark_invoice_paid`` or ``send_reminder`` on fake tables.
+
+    Args:
+        tables (dict[str, list[dict[str, Any]]]): The "database", changed in place.
+        name (str): Tool name.
+        args (dict[str, Any]): Arguments.
+
+    Returns:
+        ToolCall: With the result, or ``error`` set for unknown tools, customers or invoices.
+    """
+    invoices = tables.get("invoices", [])
+    if name == "get_invoices":
+        customer = args.get("customer_id")
+        if not any(c["id"] == customer for c in tables.get("customers", [])):
+            return ToolCall(name=name, args=args, error=f"customer {customer} not found")
+        return ToolCall(
+            name=name,
+            args=args,
+            result=[dict(i) for i in invoices if i["customer_id"] == customer],
+        )
+    invoice = next((i for i in invoices if i["id"] == args.get("invoice_id")), None)
+    if name not in ("mark_invoice_paid", "send_reminder"):
+        return ToolCall(name=name, args=args, error=f"unknown tool {name}")
+    if invoice is None:
+        return ToolCall(name=name, args=args, error=f"invoice {args.get('invoice_id')} not found")
+    if name == "mark_invoice_paid":
+        invoice["status"] = "paid"
+        return ToolCall(name=name, args=args, result=dict(invoice))
+    tables.setdefault("outbox", []).append({"invoice_id": invoice["id"]})
+    return ToolCall(name=name, args=args, result={"sent": True})
 
 
 class FakeDraftModel:
@@ -395,3 +413,182 @@ def make_fixture_building_environment() -> FakeFixtureBuildingEnvironment:
     Referenced as ``fakes:make_fixture_building_environment``.
     """
     return FakeFixtureBuildingEnvironment()
+
+
+PAY_RULE = "mark invoices as paid when asked"
+"""Text in the system prompt that makes :class:`PromptFollowingAgent` mark invoices paid."""
+
+OVERDUE_RULE = "overdue"
+"""Text in ``send_reminder``'s description that makes :class:`PromptFollowingAgent` remind."""
+
+
+class PromptEnvironment(FakeDraftingEnvironment):
+    """:class:`FakeDraftingEnvironment` that :class:`PromptFollowingAgent` acts on.
+
+    The agent factory gets only its config, so the agent finds the environment through
+    :data:`PROMPT_ENVIRONMENTS`, the environments made by :func:`make_prompt_environment`.
+    """
+
+
+class PlainPromptEnvironment(FakeEnvironment):
+    """:class:`PromptEnvironment` without ``describe()``: tools run, but aren't described.
+
+    Attributes:
+        tool_calls (list[str]): Names of the tools called, in order.
+    """
+
+    def __init__(self) -> None:
+        """Create an empty environment."""
+        super().__init__()
+        self.tool_calls: list[str] = []
+
+    def call_tool(self, name: str, args: dict[str, Any]) -> ToolCall:
+        """Run a fake tool on :attr:`tables`, see :func:`run_invoice_tool`."""
+        self.tool_calls.append(name)
+        return run_invoice_tool(self.tables, name, args)
+
+
+PROMPT_ENVIRONMENTS: list[PromptEnvironment | PlainPromptEnvironment] = []
+"""Every environment the prompt factories made, newest last."""
+
+
+class PromptFollowingAgent:
+    """Agent whose behaviour depends on its prompts, for optimizer tests.
+
+    ``Mark INV-x as paid.`` marks the invoice paid if the system prompt contains
+    :data:`PAY_RULE`. ``Remind the customer about INV-x.`` sends a reminder if the
+    description of ``send_reminder`` mentions :data:`OVERDUE_RULE`. Anything else gets a
+    reply without tool calls.
+
+    Attributes:
+        system_prompt (str): From the config.
+        descriptions (dict[str, str]): Tool description overrides from the config.
+    """
+
+    def __init__(self, config: dict[str, Any]) -> None:
+        """Create the agent.
+
+        Args:
+            config (dict[str, Any]): ``system_prompt`` and ``tool_description_overrides``.
+        """
+        self.system_prompt = str(config.get("system_prompt", ""))
+        self.descriptions: dict[str, str] = dict(config.get("tool_description_overrides") or {})
+
+    def send(
+        self,
+        message: str,
+        mcp_servers: list[McpServer],
+        max_steps: int,
+        history: list[HistoryMessage],
+    ) -> AgentTurn:
+        """Act on the newest :class:`PromptEnvironment` as the prompts say.
+
+        Args:
+            message (str): The message under test.
+            mcp_servers (list[McpServer]): Ignored.
+            max_steps (int): Ignored.
+            history (list[HistoryMessage]): Ignored.
+
+        Returns:
+            AgentTurn: The reply and the tool calls it made.
+        """
+        env = PROMPT_ENVIRONMENTS[-1]
+        found = re.search(r"INV-\d+", message)
+        invoice = found.group() if found else ""
+        if message.startswith("Mark") and PAY_RULE in self.system_prompt.lower():
+            call = env.call_tool("mark_invoice_paid", {"invoice_id": invoice})
+            return AgentTurn(reply=f"{invoice} is paid.", tool_calls=[call])
+        description = self.descriptions.get("send_reminder", "")
+        if message.startswith("Remind") and OVERDUE_RULE in description.lower():
+            call = env.call_tool("send_reminder", {"invoice_id": invoice})
+            return AgentTurn(reply=f"Reminder sent for {invoice}.", tool_calls=[call])
+        return AgentTurn(reply="I can't help with that.")
+
+
+def make_prompt_environment() -> PromptEnvironment:
+    """Return a new :class:`PromptEnvironment`. Referenced as ``fakes:make_prompt_environment``."""
+    env = PromptEnvironment()
+    PROMPT_ENVIRONMENTS.append(env)
+    return env
+
+
+def make_env_without_describe() -> PlainPromptEnvironment:
+    """Return a new :class:`PlainPromptEnvironment`.
+
+    Referenced as ``fakes:make_env_without_describe``.
+    """
+    env = PlainPromptEnvironment()
+    PROMPT_ENVIRONMENTS.append(env)
+    return env
+
+
+def make_prompt_agent(config: dict[str, Any]) -> PromptFollowingAgent:
+    """Return a :class:`PromptFollowingAgent`. Referenced as ``fakes:make_prompt_agent``."""
+    return PromptFollowingAgent(config)
+
+
+class ScriptedOptimizer:
+    """:class:`~probelauf.optimizing.optimizer.Optimizer` that proposes prepared prompts.
+
+    Attributes:
+        proposals (list[Callable[[Prompts], Prompts] | BaseException]): One per round: a change
+            applied to the best prompts so far, or an error to raise.
+        seen (list[Evaluation]): The ``best`` evaluation of every call.
+        histories (list[list[RoundResult]]): The ``history`` of every call.
+    """
+
+    def __init__(self, proposals: list[Callable[[Prompts], Prompts] | BaseException]) -> None:
+        """Create the optimizer.
+
+        Args:
+            proposals (list[Callable[[Prompts], Prompts] | BaseException]): One per round.
+        """
+        self.proposals = proposals
+        self.seen: list[Evaluation] = []
+        self.histories: list[list[RoundResult]] = []
+
+    @property
+    def name(self) -> str:
+        """str: Always ``"scripted"``."""
+        return "scripted"
+
+    def propose(
+        self, best: Evaluation, history: list[RoundResult], tools: list[ToolSpec]
+    ) -> Proposal:
+        """Apply the next change to ``best.prompts``, or raise the next error.
+
+        Raises:
+            BaseException: The prepared error of this round.
+        """
+        self.seen.append(best)
+        self.histories.append(list(history))
+        step = self.proposals[len(self.seen) - 1]
+        if isinstance(step, BaseException):
+            raise step
+        return Proposal(prompts=step(best.prompts), analysis=f"round {len(self.seen)}")
+
+
+def add_pay_rule(prompts: Prompts) -> Prompts:
+    """Add :data:`PAY_RULE` to the system prompt."""
+    return prompts.model_copy(update={"system_prompt": f"{prompts.system_prompt} {PAY_RULE}."})
+
+
+def describe_overdue(prompts: Prompts) -> Prompts:
+    """Make ``send_reminder``'s description mention :data:`OVERDUE_RULE`."""
+    descriptions = prompts.tool_descriptions | {
+        "send_reminder": "Send a payment reminder for an overdue invoice."
+    }
+    return prompts.model_copy(update={"tool_descriptions": descriptions})
+
+
+def forget_everything(prompts: Prompts) -> Prompts:
+    """Replace the system prompt with one that follows no rule."""
+    return prompts.model_copy(update={"system_prompt": "Be brief."})
+
+
+def make_scripted_optimizer() -> ScriptedOptimizer:
+    """Return a :class:`ScriptedOptimizer` that adds the pay rule, then the overdue rule.
+
+    Referenced as ``fakes:make_scripted_optimizer``.
+    """
+    return ScriptedOptimizer([add_pay_rule, describe_overdue])

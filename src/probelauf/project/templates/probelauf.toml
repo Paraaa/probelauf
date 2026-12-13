@@ -13,3 +13,9 @@ max_steps_default = 10   # tool calls allowed when a scenario doesn't set max_st
 [draft]                    # for `probelauf draft`, which needs PROBELAUF_DRAFTER_* in .env
 traces_dir = "traces"      # one JSON file per trace in Probelauf's format, see /schema/trace.json
 policy_config = "baseline" # the reference config whose behaviour drafts expect
+
+[optimize]                 # for `probelauf optimize`, which needs PROBELAUF_OPTIMIZER_* in .env
+test_share = 0.3           # share of scenarios kept out of the optimizer's sight, to judge it
+rounds = 5                 # candidates per optimization
+system_prompt_field = "system_prompt"                     # key in the agent config
+tool_descriptions_field = "tool_description_overrides"    # "" if the agent can't override them

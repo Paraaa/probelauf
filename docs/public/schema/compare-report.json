@@ -244,7 +244,7 @@
     },
     "RunSummary": {
       "additionalProperties": false,
-      "description": "A run's identity and summary numbers.\n\nAttributes:\n    run_id (str): The run id.\n    config (str): Agent config name.\n    config_sha256 (str): Agent config hash.\n    benchmark (str): Benchmark name, or ``draft``.\n    environment_version (str): Environment version.\n    k (int): Repeats per scenario.\n    state (RunState): Whether the run finished.\n    metrics (MetricsReport): The run's summary numbers.",
+      "description": "A run's identity and summary numbers.\n\nAttributes:\n    run_id (str): The run id.\n    config (str): Agent config name.\n    config_sha256 (str): Agent config hash.\n    benchmark (str): Benchmark name, or ``draft``.\n    split (Split | None): The scenario set the run was limited to, if any.\n    environment_version (str): Environment version.\n    k (int): Repeats per scenario.\n    state (RunState): Whether the run finished.\n    metrics (MetricsReport): The run's summary numbers.",
       "properties": {
         "run_id": {
           "title": "Run Id",
@@ -261,6 +261,17 @@
         "benchmark": {
           "title": "Benchmark",
           "type": "string"
+        },
+        "split": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Split"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "environment_version": {
           "title": "Environment Version",
@@ -340,6 +351,13 @@
       ],
       "title": "ScenarioReport",
       "type": "object"
+    },
+    "Split": {
+      "enum": [
+        "train",
+        "test"
+      ],
+      "type": "string"
     }
   },
   "additionalProperties": false,

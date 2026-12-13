@@ -21,6 +21,7 @@ from pathlib import Path
 from probelauf.core.adapters import AgentTurn, AgentUnderTest, Environment, Snapshot, Usage
 from probelauf.core.constants import INACTION_WARNING
 from probelauf.core.scenario import Scenario, load_scenarios
+from probelauf.core.split import Split, in_split
 from probelauf.project.config import (
     AgentConfig,
     Price,
@@ -102,6 +103,7 @@ def run(
     k: int | None = None,
     scenario_filter: str | None = None,
     *,
+    split: Split | None = None,
     extractor: FactExtractor | None = None,
     grade: Grader | None = None,
     on_event: RunListener | None = None,
@@ -116,6 +118,8 @@ def run(
         k (int | None): Repeats per scenario, defaults to
             :attr:`~probelauf.project.config.Project.k`.
         scenario_filter (str | None): Glob on the scenario id, e.g. ``"invoice-*"``.
+        split (Split | None): Run only the training or the test set, see
+            :mod:`probelauf.core.split`. Recorded in ``run.json``.
         extractor (FactExtractor | None): Fact extractor for ``answer_facts``. Defaults to
             one from :class:`~probelauf.project.settings.ExtractorEndpoint` if a scenario needs one.
         grade (Grader | None): Grades each repeat, see :data:`Grader`. Defaults to
@@ -131,20 +135,11 @@ def run(
             extractor and ``PROBELAUF_EXTRACTOR_*`` isn't set or is invalid.
         ScenarioError: A scenario file is invalid (draft runs).
         StoreError: The benchmark doesn't exist or doesn't match its scenarios.
-        RunError: No scenario matches ``scenario_filter``.
+        RunError: No scenario matches ``scenario_filter`` and ``split``.
         SetupError: The environment setup failed.
     """
     config = load_agent_config(project, config_name)
-    if benchmark is None:
-        scenarios = load_scenarios(project.scenarios_dir)
-    else:
-        scenarios = load_benchmark(project, benchmark)
-    if scenario_filter is not None:
-        scenarios = [s for s in scenarios if fnmatch.fnmatchcase(s.id, scenario_filter)]
-    if not scenarios:
-        raise RunError(
-            f"no scenarios match {scenario_filter!r}" if scenario_filter else "no scenarios"
-        )
+    scenarios = select_scenarios(project, benchmark, scenario_filter, split)
     emit = on_event or _ignore
     for s in scenarios:
         if s.passes_inaction:
@@ -166,7 +161,52 @@ def run(
         extractor=extractor,
         grade=grade,
         on_event=on_event,
+        split=split,
     )
+
+
+def select_scenarios(
+    project: Project,
+    benchmark: str | None,
+    scenario_filter: str | None = None,
+    split: Split | None = None,
+) -> list[Scenario]:
+    """Load the scenarios a run covers.
+
+    Args:
+        project (Project): The project.
+        benchmark (str | None): Released benchmark name, or ``None`` for the current
+            scenarios.
+        scenario_filter (str | None): Glob on the scenario id.
+        split (Split | None): Keep only the training or the test set, by
+            :attr:`~probelauf.project.config.OptimizeSettings.test_share`.
+
+    Returns:
+        list[Scenario]: The scenarios, in order. Never empty.
+
+    Raises:
+        ScenarioError: A scenario file is invalid (current scenarios).
+        StoreError: The benchmark doesn't exist or doesn't match its scenarios.
+        RunError: No scenario is left after ``scenario_filter`` and ``split``.
+    """
+    if benchmark is None:
+        scenarios = load_scenarios(project.scenarios_dir)
+    else:
+        scenarios = load_benchmark(project, benchmark)
+    if scenario_filter is not None:
+        scenarios = [s for s in scenarios if fnmatch.fnmatchcase(s.id, scenario_filter)]
+    if split is not None:
+        scenarios = in_split(scenarios, split, project.optimize.test_share)
+    if not scenarios:
+        parts = [f"match {scenario_filter!r}" if scenario_filter else ""]
+        if split is not None:
+            parts.append(
+                f"are in the {split} set (test_share = {project.optimize.test_share} in "
+                "[optimize] of probelauf.toml)"
+            )
+        reason = " and ".join(p for p in parts if p)
+        raise RunError(f"no scenarios {reason}" if reason else "no scenarios")
+    return scenarios
 
 
 def run_scenarios(
@@ -183,6 +223,7 @@ def run_scenarios(
     extractor: FactExtractor | None = None,
     grade: Grader | None = None,
     on_event: RunListener | None = None,
+    split: Split | None = None,
 ) -> str:
     """Run the given scenarios k times with ready-made adapters.
 
@@ -210,6 +251,8 @@ def run_scenarios(
             :func:`~probelauf.running.grade.grade` with ``extractor``.
         on_event (RunListener | None): Receives the progress, see
             :mod:`~probelauf.running.events`.
+        split (Split | None): The scenario set ``scenarios`` was taken from, recorded in
+            ``run.json``.
 
     Returns:
         str: The run id.
@@ -217,14 +260,69 @@ def run_scenarios(
     Raises:
         SetupError: ``env.setup()`` failed.
     """
+    with running_environment(env, on_event):
+        return run_set_up(
+            env,
+            agent,
+            config,
+            scenarios,
+            runs_dir=runs_dir,
+            benchmark=benchmark,
+            k=k,
+            max_steps_default=max_steps_default,
+            pricing=pricing,
+            extractor=extractor,
+            grade=grade,
+            on_event=on_event,
+            split=split,
+        )
+
+
+def run_set_up(
+    env: Environment,
+    agent: AgentUnderTest,
+    config: AgentConfig,
+    scenarios: list[Scenario],
+    *,
+    runs_dir: Path,
+    benchmark: str,
+    k: int,
+    max_steps_default: int = DEFAULT_MAX_STEPS,
+    pricing: dict[str, Price] | None = None,
+    extractor: FactExtractor | None = None,
+    grade: Grader | None = None,
+    on_event: RunListener | None = None,
+    split: Split | None = None,
+) -> str:
+    """Run the given scenarios k times in an environment that is already set up.
+
+    Like :func:`run_scenarios`, without setting up and tearing down ``env``: for several
+    runs in one environment, inside :func:`running_environment`.
+
+    Args:
+        env (Environment): Set up.
+        agent (AgentUnderTest): The agent, built from ``config``.
+        config (AgentConfig): Recorded in ``run.json``.
+        scenarios (list[Scenario]): What to run, in order.
+        runs_dir (Path): Where the run directory is created.
+        benchmark (str): Benchmark name, or :data:`~probelauf.project.constants.DRAFT`.
+        k (int): Repeats per scenario.
+        max_steps_default (int): Step budget for scenarios that don't set ``max_steps``.
+        pricing (dict[str, Price] | None): Model prices for the cost of each attempt.
+        extractor (FactExtractor | None): Fact extractor for ``answer_facts``.
+        grade (Grader | None): Grades each repeat. Defaults to
+            :func:`~probelauf.running.grade.grade` with ``extractor``.
+        on_event (RunListener | None): Receives the progress.
+        split (Split | None): The scenario set ``scenarios`` was taken from.
+
+    Returns:
+        str: The run id.
+    """
     if grade is None:
         grade = functools.partial(default_grade, extractor=extractor)
     extractor_model = extractor.model if extractor is not None else None
     emit = on_event or _ignore
-    with (
-        running_environment(env, emit),
-        RunWriter(runs_dir, benchmark, config, env.version(), k, extractor_model) as writer,
-    ):
+    with RunWriter(runs_dir, benchmark, config, env.version(), k, extractor_model, split) as writer:
         emit(RunStarted(writer.run_id, config.name, len(scenarios), k))
         try:
             for scenario in scenarios:

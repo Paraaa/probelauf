@@ -22,6 +22,7 @@ from typing import Literal
 
 from probelauf.comparing.constants import ERROR_SHARE_LIMIT
 from probelauf.comparing.exceptions import CompareError
+from probelauf.core.split import Split
 from probelauf.project.constants import DRAFT
 from probelauf.project.store import Result, Run
 
@@ -182,13 +183,16 @@ def compare(baseline: Run, candidate: Run) -> Comparison:
         Comparison: Classes, metrics, changed axes and warnings, see :class:`Comparison`.
 
     Raises:
-        CompareError: A run is a draft run, or the runs are on different benchmarks.
+        CompareError: A run is a draft run, or the runs are on different benchmarks or
+            different scenario sets (training, test, all).
     """
     a, b = baseline.info, candidate.info
     if DRAFT in (a.benchmark, b.benchmark):
         raise CompareError("draft runs can't be compared; run a released benchmark")
     if a.benchmark != b.benchmark:
         raise CompareError(f"different benchmarks: {a.benchmark} vs {b.benchmark}")
+    if a.split != b.split:
+        raise CompareError(f"different scenario sets: {_set(a.split)} vs {_set(b.split)}")
 
     config_changed = a.config != b.config
     environment_changed = a.environment_version != b.environment_version
@@ -261,6 +265,10 @@ def metrics(results: list[Result]) -> Metrics:
         mean_tokens=_mean([r.usage.tokens for r in results if r.usage]),
         cost=sum(costs) if costs else None,
     )
+
+
+def _set(split: Split | None) -> str:
+    return {"train": "training set", "test": "test set", None: "all scenarios"}[split]
 
 
 def _mean(values: list[float] | list[int]) -> float | None:

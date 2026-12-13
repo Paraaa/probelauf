@@ -8,6 +8,7 @@ under test, separate from the system's own code::
         scenarios/       scenario YAML files
         configs/         agent config YAML files
         drafts/          drafted scenarios waiting for review
+        optimizations/   one folder per optimization (gitignored)
 """
 
 import hashlib
@@ -26,10 +27,14 @@ from pydantic import Field, ValidationError
 
 from probelauf._model import Model
 from probelauf.core.adapters import AgentUnderTest, Environment, Usage
+from probelauf.core.constants import YAML_LINE_BREAKS
 from probelauf.drafting.trace import JsonTraceSource, TraceSource
 from probelauf.project.constants import (
     DEFAULT_MAX_STEPS,
+    DEFAULT_ROUNDS,
+    DEFAULT_TEST_SHARE,
     NAME_PATTERN,
+    OPTIMIZATIONS_DIR,
     PROJECT_DIR,
     PROJECT_FILE,
 )
@@ -55,6 +60,14 @@ class _Draft(Model):
     drafts_dir: str = "drafts"
     max_retries: int = Field(default=2, ge=0)
     validation_k: int = Field(default=1, ge=1)
+
+
+class _Optimize(Model):
+    test_share: float = Field(default=DEFAULT_TEST_SHARE, gt=0, lt=1)
+    rounds: int = Field(default=DEFAULT_ROUNDS, ge=1)
+    system_prompt_field: str = "system_prompt"
+    tool_descriptions_field: str | None = "tool_description_overrides"
+    optimizer: str | None = None
 
 
 class Price(Model):
@@ -84,6 +97,7 @@ class _ProjectFile(Model):
     adapters: _Adapters
     run: _Run = _Run()
     draft: _Draft = _Draft()
+    optimize: _Optimize = _Optimize()
     pricing: dict[str, Price] = {}
 
 
@@ -110,6 +124,31 @@ class DraftSettings:
 
 
 @dataclass(frozen=True)
+class OptimizeSettings:
+    """The ``[optimize]`` section of ``probelauf.toml``.
+
+    Attributes:
+        test_share (float): Expected share of scenarios in the test set, see
+            :func:`~probelauf.core.split.split_of`.
+        rounds (int): Candidates an optimization tries, unless the command says otherwise.
+        system_prompt_field (str): Key of the system prompt in the agent config.
+        tool_descriptions_field (str | None): Key of the mapping from tool name to the
+            description the agent shows the model instead of the server's. ``None`` (an empty
+            string in ``probelauf.toml``) if the agent can't override tool descriptions; then
+            only the system prompt is optimized.
+        optimizer (str | None): ``module:function`` that returns an
+            :class:`~probelauf.optimizing.optimizer.Optimizer`. ``None`` uses the built-in
+            :class:`~probelauf.optimizing.optimizer.LlmOptimizer`.
+    """
+
+    test_share: float = DEFAULT_TEST_SHARE
+    rounds: int = DEFAULT_ROUNDS
+    system_prompt_field: str = "system_prompt"
+    tool_descriptions_field: str | None = "tool_description_overrides"
+    optimizer: str | None = None
+
+
+@dataclass(frozen=True)
 class AgentConfig:
     """An agent config file. Its content is opaque to Probelauf.
 
@@ -122,6 +161,19 @@ class AgentConfig:
     name: str
     data: dict[str, Any]
     sha256: str
+
+    @classmethod
+    def from_data(cls, name: str, data: dict[str, Any]) -> "AgentConfig":
+        """Make a config that exists only in memory, e.g. a candidate of an optimization.
+
+        Args:
+            name (str): Config name, recorded with its runs.
+            data (dict[str, Any]): The config's content.
+
+        Returns:
+            AgentConfig: The config with its hash.
+        """
+        return cls(name=name, data=data, sha256=_hash(data))
 
 
 @dataclass(frozen=True)
@@ -144,6 +196,7 @@ class Project:
         scenarios_dir (Path): Absolute path of the scenarios directory.
         configs_dir (Path): Absolute path of the agent configs directory.
         draft (DraftSettings): Settings for drafting scenarios from traces.
+        optimize (OptimizeSettings): Settings for optimizing prompts.
         pricing (dict[str, Price]): Model name to its :class:`Price`, for the cost of runs.
     """
 
@@ -157,6 +210,7 @@ class Project:
     configs_dir: Path
     draft: DraftSettings
     pricing: dict[str, Price] = field(default_factory=dict[str, Price])
+    optimize: OptimizeSettings = field(default_factory=OptimizeSettings)
 
     @property
     def benchmarks_dir(self) -> Path:
@@ -167,6 +221,11 @@ class Project:
     def runs_dir(self) -> Path:
         """Path: ``.probelauf/runs/``, the run results (gitignored)."""
         return self.root / "runs"
+
+    @property
+    def optimizations_dir(self) -> Path:
+        """Path: ``.probelauf/optimizations/``, one folder per optimization (gitignored)."""
+        return self.root / OPTIMIZATIONS_DIR
 
     def make_environment(self) -> Environment:
         """Call the environment factory.
@@ -274,6 +333,13 @@ def load_project(path: str | Path = ".") -> Project:
             validation_k=parsed.draft.validation_k,
         ),
         pricing=parsed.pricing,
+        optimize=OptimizeSettings(
+            test_share=parsed.optimize.test_share,
+            rounds=parsed.optimize.rounds,
+            system_prompt_field=parsed.optimize.system_prompt_field,
+            tool_descriptions_field=parsed.optimize.tool_descriptions_field or None,
+            optimizer=parsed.optimize.optimizer,
+        ),
     )
 
 
@@ -379,6 +445,35 @@ def load_agent_config(project: Project, name: str) -> AgentConfig:
         raise ConfigError(f"{file}: expected a mapping at the top level")
     mapping = cast(dict[str, Any], data)
     return AgentConfig(name=name, data=mapping, sha256=_hash(mapping))
+
+
+def dump_agent_config(data: dict[str, Any]) -> str:
+    """Render an agent config as YAML, with multi-line strings as literal blocks.
+
+    :func:`load_agent_config` reads the result back to the same data.
+
+    Args:
+        data (dict[str, Any]): The config's content.
+
+    Returns:
+        str: The YAML text.
+    """
+    return yaml.dump(data, Dumper=_ConfigDumper, sort_keys=False, allow_unicode=True, width=100)
+
+
+class _ConfigDumper(yaml.SafeDumper):
+    """SafeDumper that writes multi-line strings as ``|`` blocks and escapes odd line breaks."""
+
+
+def _represent_str(dumper: yaml.SafeDumper, data: str) -> yaml.ScalarNode:
+    if any(c in data for c in YAML_LINE_BREAKS):
+        return dumper.represent_scalar("tag:yaml.org,2002:str", data, style='"')
+    if "\n" in data:
+        return dumper.represent_scalar("tag:yaml.org,2002:str", data, style="|")
+    return dumper.represent_str(data)
+
+
+_ConfigDumper.add_representer(str, _represent_str)
 
 
 def _hash(data: dict[str, Any]) -> str:

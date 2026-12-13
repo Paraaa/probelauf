@@ -34,6 +34,14 @@ from probelauf.drafting.events import (
     TraceFailed,
     TraceStarted,
 )
+from probelauf.optimizing.events import (
+    EvaluationStarted,
+    OptimizationStarted,
+    OptimizeEvent,
+    OptimizeListener,
+    Proposing,
+    RoundFinished,
+)
 from probelauf.running.events import (
     AttemptFinished,
     Notice,
@@ -52,6 +60,8 @@ class _Bar:
         self.task: TaskID | None = None
 
     def start(self, description: str, total: int) -> None:
+        if self.task is not None:
+            self.progress.remove_task(self.task)
         self.task = self.progress.add_task(description, total=total)
 
     def advance(self) -> None:
@@ -215,6 +225,76 @@ def draft_progress(console: Console) -> Generator[DraftListener]:
                     bar.hanging(Text("⚠ ", style="warn"), Text(event.message, style="warn"))
 
         yield on_event
+
+
+@contextmanager
+def optimize_progress(console: Console) -> Generator[OptimizeListener]:
+    """Show an optimization's progress while the block runs.
+
+    One line per phase and round, and a progress bar for the run in progress. Single
+    attempts aren't listed; each run ends with its pass count.
+
+    Args:
+        console (Console): Where to write, the stderr console.
+
+    Yields:
+        OptimizeListener: Pass it to :func:`~probelauf.optimizing.optimize.optimize` as
+        ``on_event``.
+    """
+    with _bar(console) as bar:
+        counts = [0, 0, 0]
+        total = [0]
+
+        def on_event(event: OptimizeEvent) -> None:
+            match event:
+                case OptimizationStarted():
+                    bar.line(
+                        Text.assemble(
+                            ("optimize ", "muted"),
+                            (event.optimization_id, "id"),
+                            (
+                                f"  {event.train} training / {event.test} test scenario(s) "
+                                f"× {event.k}, up to {event.rounds} round(s)",
+                                "muted",
+                            ),
+                        )
+                    )
+                case EvaluationStarted():
+                    bar.line(
+                        Text.assemble(("▸ ", "muted"), event.label, (f" on {event.split}", "muted"))
+                    )
+                case RunStarted():
+                    counts[:], total[0] = [0, 0, 0], event.attempts
+                    bar.start("attempts", event.attempts)
+                case AttemptFinished():
+                    r = event.result
+                    counts[0 if r.status == "pass" else 1 if r.status == "fail" else 2] += 1
+                    bar.advance()
+                    if sum(counts) == total[0]:
+                        bar.line(_passed_line(*counts))
+                case Proposing():
+                    bar.line(Text(f"▸ round {event.round}: asking the optimizer", style="muted"))
+                case RoundFinished():
+                    bar.hanging(
+                        Text(
+                            "  ✓ kept  " if event.accepted else "  · not kept  ",
+                            style="good" if event.accepted else "muted",
+                        ),
+                        Text(event.reason),
+                    )
+                case RunInterrupted():
+                    bar.line(Text("⚠ interrupted: the results so far are saved", style="warn"))
+                case Notice():
+                    bar.hanging(Text("⚠ ", style="warn"), Text(event.message, style="warn"))
+
+        yield on_event
+
+
+def _passed_line(passed: int, failed: int, errors: int) -> Text:
+    line = Text.assemble(("  passed ", "muted"), f"{passed}/{passed + failed}")
+    if errors:
+        line.append(f"  {errors} error(s)", style="warn")
+    return line
 
 
 def _duration(seconds: float) -> str:
