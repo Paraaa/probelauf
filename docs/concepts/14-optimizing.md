@@ -70,6 +70,12 @@ The proposed config is the starting config with the new prompts; every other key
 
 The report lists every round with its success rate on the training set and why it was kept or not, then the comparison of baseline and best candidate on the test set: success rate, forbidden calls, metrics, and the scenarios that broke. The runs are ordinary runs: `probelauf show RUN --failed` opens what went wrong in a round.
 
+To see the starting config, the best candidate and any other config on every scenario at once, put their runs in one table; the runs on the two sets share a column per config:
+
+```bash
+uv run probelauf table baseline@v1 <run ids of the optimization>
+```
+
 `optimizations/` is gitignored, like `runs/`. Ctrl-C stops the optimization; the report then lists the rounds done so far, and no config is written.
 
 ## The built-in optimizer

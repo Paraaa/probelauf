@@ -18,8 +18,10 @@ from probelauf.comparing.compare import (
     ScenarioClass,
     ScenarioComparison,
     metrics,
+    outcomes,
 )
 from probelauf.comparing.constants import COMPARE_REPORT_VERSION
+from probelauf.comparing.exceptions import CompareError
 from probelauf.core.split import Split
 from probelauf.project.store import Result, Run, RunInfo, Status, Transcript
 from probelauf.running.grade import diff_snapshots
@@ -242,6 +244,59 @@ class RunList(Model):
     runs: list[RunSummary]
 
 
+class TableColumn(Model):
+    """One column of :class:`RunTable`: an agent config, over one or more runs.
+
+    Attributes:
+        label (str): The heading: the config name of the newest run, with ``@`` and the
+            short hash if another column has the same name.
+        configs (list[str]): Every name the config ran under, e.g. an optimization round's
+            candidate and the config it was saved as.
+        config_sha256 (str): Agent config hash; it identifies the column.
+        run_ids (list[str]): The runs pooled in this column, in the order given.
+        environment_versions (list[str]): Their environment versions, each once.
+        metrics (MetricsReport): Summary numbers over all their results.
+    """
+
+    label: str
+    configs: list[str]
+    config_sha256: str
+    run_ids: list[str]
+    environment_versions: list[str]
+    metrics: MetricsReport
+
+
+class TableRow(Model):
+    """One scenario of :class:`RunTable`.
+
+    Attributes:
+        id (str): The scenario id.
+        split (Split | None): The scenario set, if a run limited to one set covered it.
+        cells (list[OutcomeReport | None]): Results per column, in column order; ``None``
+            where no run of the column covered the scenario.
+    """
+
+    id: str
+    split: Split | None = None
+    cells: list[OutcomeReport | None]
+
+
+class RunTable(Model):
+    """Several runs side by side, one column per config, as ``probelauf table`` prints them.
+
+    Attributes:
+        benchmark (str): The benchmark all runs are on.
+        columns (list[TableColumn]): One per config, in the order of their first run.
+        scenarios (list[TableRow]): One per scenario in any run, by id.
+        warnings (list[str]): Caveats for reading the table.
+    """
+
+    benchmark: str
+    columns: list[TableColumn]
+    scenarios: list[TableRow]
+    warnings: list[str] = []
+
+
 class AttemptReport(Model):
     """One attempt in detail.
 
@@ -334,6 +389,77 @@ def run_list(runs: list[Run]) -> RunList:
     return RunList(runs=[_summary(r, metrics(r.results)) for r in runs])
 
 
+def run_table(runs: list[Run]) -> RunTable:
+    """Put runs side by side: one column per agent config, one row per scenario.
+
+    Runs of the same config share a column, and their results are pooled, e.g. a config's
+    run on the training set and its run on the test set. The same config is the same hash:
+    an optimization's candidate and the config it was saved as share a column too. Unlike
+    :func:`~probelauf.comparing.compare.compare`, nothing is classified.
+
+    Args:
+        runs (list[Run]): At least one run, all on the same benchmark.
+
+    Returns:
+        RunTable: The columns with their metrics, and per scenario the results per column.
+
+    Raises:
+        CompareError: No run is given, or the runs are on different benchmarks.
+    """
+    if not runs:
+        raise CompareError("no runs to show")
+    benchmarks = sorted({r.info.benchmark for r in runs})
+    if len(benchmarks) > 1:
+        raise CompareError(f"different benchmarks: {', '.join(benchmarks)}")
+    groups: dict[str, list[Run]] = {}
+    for r in runs:
+        groups.setdefault(r.info.config.sha256, []).append(r)
+    newest = {
+        sha: max(group, key=lambda r: (r.info.started_at, r.info.run_id)).info.config.name
+        for sha, group in groups.items()
+    }
+    names = Counter(newest.values())
+    columns: list[TableColumn] = []
+    per_column: list[dict[str, Outcome]] = []
+    for sha, group in groups.items():
+        results = [x for r in group for x in r.results]
+        envs = list(dict.fromkeys(r.info.environment_version for r in group))
+        name = newest[sha]
+        columns.append(
+            TableColumn(
+                label=f"{name}@{sha[:7]}" if names[name] > 1 else name,
+                configs=list(dict.fromkeys(r.info.config.name for r in group)),
+                config_sha256=sha,
+                run_ids=[r.info.run_id for r in group],
+                environment_versions=envs,
+                metrics=_metrics_report(results, metrics(results)),
+            )
+        )
+        per_column.append(outcomes(results))
+    splits: dict[str, Split] = {}
+    for r in runs:
+        if r.info.split is not None:
+            for x in r.results:
+                splits.setdefault(x.scenario_id, r.info.split)
+    ids = sorted({sid for o in per_column for sid in o})
+    warnings: list[str] = []
+    if len({e for c in columns for e in c.environment_versions}) > 1:
+        warnings.append("the runs used different environment versions")
+    return RunTable(
+        benchmark=benchmarks[0],
+        columns=columns,
+        scenarios=[
+            TableRow(
+                id=sid,
+                split=splits.get(sid),
+                cells=[_outcome(o[sid]) if sid in o else None for o in per_column],
+            )
+            for sid in ids
+        ],
+        warnings=warnings,
+    )
+
+
 def attempts_report(
     run_id: str, attempts: list[tuple[Result, Transcript | None]]
 ) -> AttemptsReport:
@@ -379,7 +505,6 @@ def run_state(info: RunInfo) -> RunState:
 
 def _summary(run: Run, m: Metrics) -> RunSummary:
     info = run.info
-    counts = Counter(r.error_type or "unknown" for r in run.results if r.error is not None)
     return RunSummary(
         run_id=info.run_id,
         config=info.config.name,
@@ -389,17 +514,22 @@ def _summary(run: Run, m: Metrics) -> RunSummary:
         environment_version=info.environment_version,
         k=info.k,
         state=run_state(info),
-        metrics=MetricsReport(
-            success_rate=m.success_rate,
-            pass_k=m.pass_k,
-            errors=m.errors,
-            error_types=dict(sorted(counts.items(), key=lambda x: (-x[1], x[0]))),
-            results=m.results,
-            mean_steps=m.mean_steps,
-            mean_duration_s=m.mean_duration_s,
-            mean_tokens=m.mean_tokens,
-            cost=m.cost,
-        ),
+        metrics=_metrics_report(run.results, m),
+    )
+
+
+def _metrics_report(results: list[Result], m: Metrics) -> MetricsReport:
+    counts = Counter(r.error_type or "unknown" for r in results if r.error is not None)
+    return MetricsReport(
+        success_rate=m.success_rate,
+        pass_k=m.pass_k,
+        errors=m.errors,
+        error_types=dict(sorted(counts.items(), key=lambda x: (-x[1], x[0]))),
+        results=m.results,
+        mean_steps=m.mean_steps,
+        mean_duration_s=m.mean_duration_s,
+        mean_tokens=m.mean_tokens,
+        cost=m.cost,
     )
 
 

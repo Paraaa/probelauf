@@ -131,7 +131,7 @@ Page: [Benchmarks and versioning](concepts/07-benchmarks.md).
 Page: [Comparing runs](concepts/08-comparing-runs.md).
 
 - [`comparing/compare.py`](../src/probelauf/comparing/compare.py): `compare()`, `metrics()`, and the `Comparison`, `ScenarioComparison`, `ForbiddenCall`, `Outcome` and `Metrics` types. Both functions are pure: they take loaded runs and touch no files. `compare()` raises `CompareError` for runs that can't be compared.
-- [`comparing/reports.py`](../src/probelauf/comparing/reports.py): `compare_report()` builds the `CompareReport` that `compare` prints, as JSON or for the terminal; `run_report()`, `run_list()` and `attempts_report()` build the models of `run`, `runs` and `show`
+- [`comparing/reports.py`](../src/probelauf/comparing/reports.py): `compare_report()` builds the `CompareReport` that `compare` prints, as JSON or for the terminal; `run_report()`, `run_list()` and `attempts_report()` build the models of `run`, `runs` and `show`; `run_table()` builds the `RunTable` of `table`, several runs side by side
 - [`cli/render.py`](../src/probelauf/cli/render.py): the terminal view of each model
 
 ### Project setup

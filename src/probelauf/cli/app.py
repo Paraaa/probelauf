@@ -28,7 +28,13 @@ from probelauf.cli.console import Consoles, make_consoles
 from probelauf.cli.models import ApproveReport, InitReport, RejectReport
 from probelauf.cli.progress import draft_progress, optimize_progress, run_progress
 from probelauf.comparing.compare import compare
-from probelauf.comparing.reports import attempts_report, compare_report, run_list, run_report
+from probelauf.comparing.reports import (
+    attempts_report,
+    compare_report,
+    run_list,
+    run_report,
+    run_table,
+)
 from probelauf.drafting.draft import DraftModel
 from probelauf.drafting.pipeline import draft_traces
 from probelauf.drafting.review import DraftList, approve, list_drafts, reject
@@ -412,6 +418,26 @@ def compare_command(
         compare(resolve_run(project, baseline), resolve_run(project, candidate))
     )
     _print(state, fmt, report, render.compare_view(report))
+
+
+@app.command("table")
+def table_command(
+    ctx: typer.Context,
+    runs: Annotated[
+        list[str],
+        typer.Argument(help="Run ids, or config@benchmark for a config's latest run."),
+    ],
+    fmt: FormatOption = OutputFormat.text,
+) -> None:
+    """Show runs side by side: one column per config, one row per scenario.
+
+    Runs of the same config share a column, e.g. its run on the training set and its run
+    on the test set. All runs must be on the same benchmark.
+    """
+    state = _state(ctx)
+    project = state.load_project()
+    report = run_table([resolve_run(project, ref) for ref in runs])
+    _print(state, fmt, report, render.table_view(report))
 
 
 @app.command("show")

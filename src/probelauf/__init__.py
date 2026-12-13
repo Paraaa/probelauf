@@ -10,6 +10,7 @@ from probelauf.comparing.compare import (
     ScenarioClass,
     ScenarioComparison,
     compare,
+    outcomes,
 )
 from probelauf.comparing.constants import COMPARE_REPORT_VERSION
 from probelauf.comparing.exceptions import CompareError
@@ -26,13 +27,17 @@ from probelauf.comparing.reports import (
     RunReport,
     RunState,
     RunSummary,
+    RunTable,
     ScenarioReport,
     ScenarioStatuses,
+    TableColumn,
+    TableRow,
     attempts_report,
     compare_report,
     run_list,
     run_report,
     run_state,
+    run_table,
 )
 from probelauf.core.adapters import (
     AgentTurn,
@@ -345,6 +350,7 @@ __all__ = [
     "RunStarted",
     "RunState",
     "RunSummary",
+    "RunTable",
     "RunWriter",
     "Scaffold",
     "ScaffoldError",
@@ -364,6 +370,8 @@ __all__ = [
     "StatePredicate",
     "Status",
     "StoreError",
+    "TableColumn",
+    "TableRow",
     "ToolArgs",
     "ToolCall",
     "ToolSpec",
@@ -419,6 +427,7 @@ __all__ = [
     "load_traces",
     "load_transcript",
     "optimize",
+    "outcomes",
     "parse_trace",
     "processed_trace_ids",
     "read_prompts",
@@ -435,6 +444,7 @@ __all__ = [
     "run_scenarios",
     "run_set_up",
     "run_state",
+    "run_table",
     "running_environment",
     "select_cut",
     "select_scenarios",

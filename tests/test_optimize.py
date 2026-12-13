@@ -36,6 +36,7 @@ from probelauf import (
     RoundResult,
     RunError,
     RunReport,
+    RunTable,
     Status,
     ToolSpec,
     apply_prompts,
@@ -565,3 +566,27 @@ def test_run_split_runs_one_set(project: Path) -> None:
     report = RunReport.model_validate_json(result.stdout)
     assert report.summary.split == "test"
     assert sorted(s.id for s in report.scenarios) == TEST
+
+
+def test_the_table_command_puts_the_optimization_runs_side_by_side(project: Path) -> None:
+    report = _optimize(project, ScriptedOptimizer([add_pay_rule, describe_overdue]))
+    assert report.test is not None
+    run_ids = [
+        report.test.baseline.run_id,
+        report.test.candidate.run_id,
+        *(r.run_id for r in report.rounds if r.run_id),
+    ]
+
+    result = CliRunner().invoke(cli_app.app, ["table", *run_ids, "-f", "json"])
+
+    assert result.exit_code == 0, result.output
+    table = RunTable.model_validate_json(result.stdout)
+    assert [c.label for c in table.columns] == [
+        "baseline",
+        "baseline-optimized",
+        "baseline-optimized-r1",
+    ]
+    assert table.columns[1].configs == ["baseline-optimized", "baseline-optimized-r2"]
+    assert {r.split for r in table.scenarios} == {"train", "test"}
+    text = CliRunner().invoke(cli_app.app, ["table", *run_ids])
+    assert "training set" in text.stdout and "test set" in text.stdout

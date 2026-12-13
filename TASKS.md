@@ -192,6 +192,7 @@ Let an optimizer improve the system prompt and the tool descriptions against a b
 - [x] The `Optimizer` protocol and a factory in `[optimize] optimizer`
 - [x] `LlmOptimizer`: reflects on the failed attempts of the training set, `PROBELAUF_OPTIMIZER_*`
 - [x] `probelauf optimize`: rounds on the training set, kept if better and nothing broke, the best judged on the test set and written to `configs/<out>.yaml`; report, progress, Ctrl-C
+- [x] `probelauf table`: several runs side by side, one column per config (pooled over its runs), one row per scenario
 - [x] Property tests for the split and the config round trip; fakes and tests for the loop and the command
 - [x] Concept page, CLI, project setup, errors, glossary, architecture
 - [x] One optimization with a real model on the invoicing example (`pytest -m e2e`, gemma-4-e4b, 2026-12-13)

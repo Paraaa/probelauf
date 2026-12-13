@@ -6,6 +6,8 @@ Comparing answers the question Probelauf exists for: **what did my change break 
 uv run probelauf compare baseline@v1 candidate@v1
 ```
 
+To see more than two configs at once, `probelauf table RUN RUN RUN` puts runs side by side: one column per config, one row per scenario, without classes. See [CLI](10-cli.md#commands).
+
 ## Requirements
 
 - Both runs must be on the **same released benchmark**, and on the same scenarios: both on all of them, or both on the same [training or test set](14-optimizing.md#training-and-test-set). `compare` refuses draft runs, runs on different benchmarks and runs on different sets with an error.

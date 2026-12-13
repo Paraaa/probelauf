@@ -27,10 +27,13 @@ from probelauf.comparing.reports import (
     CompareReport,
     FailedAttempt,
     MetricsReport,
+    OutcomeReport,
     RunList,
     RunReport,
     RunSummary,
+    RunTable,
     ScenarioReport,
+    TableRow,
 )
 from probelauf.core.split import Split
 from probelauf.drafting.pipeline import DraftRunSummary
@@ -281,6 +284,60 @@ def run_view(report: RunReport, *, scenarios: bool = True) -> RenderableType:
             Text(row.id, style="id"), marks, Text(", ".join(row.failed_checks), style="bad")
         )
     return Group(header, table)
+
+
+def table_view(report: RunTable) -> RenderableType:
+    """Render runs side by side: metrics per config, then every scenario.
+
+    Scenarios are grouped by set (training, test) when runs were limited to one.
+
+    Args:
+        report (RunTable): From :func:`~probelauf.comparing.reports.run_table`.
+
+    Returns:
+        RenderableType: The two tables.
+    """
+    r = report
+    header = Text.assemble(("benchmark ", "muted"), (r.benchmark, "id"))
+    metrics = _table()
+    metrics.add_column("")
+    for c in r.columns:
+        metrics.add_column(c.label, justify="right")
+    rows: list[tuple[str, list[Text]]] = [
+        ("success rate", [_pct(c.metrics.success_rate, 0) for c in r.columns]),
+        ("pass^k", [_pct(c.metrics.pass_k, 0) for c in r.columns]),
+        ("errors", [_num(c.metrics.errors, "d") for c in r.columns]),
+        ("steps/attempt", [_num(c.metrics.mean_steps, ".1f") for c in r.columns]),
+        ("tokens/attempt", [_num(c.metrics.mean_tokens, ",.0f") for c in r.columns]),
+        ("time/attempt (s)", [_num(c.metrics.mean_duration_s, ".1f") for c in r.columns]),
+        ("cost", [_num(c.metrics.cost, ".4f") for c in r.columns]),
+        ("runs", [Text(str(len(c.run_ids)), style="muted") for c in r.columns]),
+    ]
+    for label, cells in rows:
+        metrics.add_row(label, *cells)
+    parts: list[RenderableType] = [header, Text(), metrics]
+    groups: list[tuple[str | None, list[TableRow]]] = []
+    for split in ("train", "test", None):
+        group = [s for s in r.scenarios if s.split == split]
+        if group:
+            groups.append((split, group))
+    for split, group in groups:
+        title = {"train": "training set", "test": "test set", None: "scenarios"}[split]
+        if len(groups) == 1:
+            title = "scenarios"
+        table = _table()
+        table.add_column(title)
+        for c in r.columns:
+            table.add_column(c.label, justify="right")
+        for s in group:
+            table.add_row(
+                Text(s.id, style="id"),
+                *[_cell(o) for o in s.cells],
+            )
+        parts += [Text(), table]
+    for w in r.warnings:
+        parts.append(Text(f"⚠ {w}", style="warn"))
+    return Group(*parts)
 
 
 def run_list_view(report: RunList) -> RenderableType:
@@ -757,6 +814,18 @@ def _benchmark(benchmark: str, split: Split | None) -> str:
 
 def _pct(value: float | None, digits: int = 1) -> Text:
     return Text("–", style="muted") if value is None else Text(f"{value:.{digits}%}")
+
+
+def _cell(o: OutcomeReport | None) -> Text:
+    """One scenario in one column: ``2/3`` passed, ``+1 err`` for errors, ``–`` if not run."""
+    if o is None:
+        return Text("–", style="muted")
+    valid = o.passed + o.failed
+    style = "good" if valid and o.passed == valid else "bad" if valid and o.passed == 0 else "warn"
+    text = Text(f"{o.passed}/{valid}", style=style if valid else "muted")
+    if o.errors:
+        text.append(f" +{o.errors} err", style="warn")
+    return text
 
 
 def _num(value: float | None, fmt: str) -> Text:

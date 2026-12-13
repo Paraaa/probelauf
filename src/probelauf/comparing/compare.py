@@ -209,7 +209,7 @@ def compare(baseline: Run, candidate: Run) -> Comparison:
                 f"(more than {ERROR_SHARE_LIMIT:.0%}); the comparison may not hold"
             )
 
-    old, new = _outcomes(baseline.results), _outcomes(candidate.results)
+    old, new = outcomes(baseline.results), outcomes(candidate.results)
     scenarios = [
         ScenarioComparison(
             scenario_id=sid,
@@ -275,7 +275,15 @@ def _mean(values: list[float] | list[int]) -> float | None:
     return sum(values) / len(values) if values else None
 
 
-def _outcomes(results: list[Result]) -> dict[str, Outcome]:
+def outcomes(results: list[Result]) -> dict[str, Outcome]:
+    """Count each scenario's passed, failed and error results.
+
+    Args:
+        results (list[Result]): Results of one or more runs.
+
+    Returns:
+        dict[str, Outcome]: Scenario id to its :class:`Outcome`.
+    """
     counts: dict[str, list[int]] = {}
     for r in results:
         c = counts.setdefault(r.scenario_id, [0, 0, 0])

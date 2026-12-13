@@ -54,6 +54,7 @@ uv run probelauf validate [--env]           # --env: re-run history tool calls a
 uv run probelauf run -c baseline [-b v1] [-k 3] [--only 'invoice-*'] [--split train|test]
 uv run probelauf runs | show RUN [SCENARIO] | release v1
 uv run probelauf compare baseline@v1 candidate@v1 [-f json]
+uv run probelauf table RUN RUN [RUN ...]      # one column per config, one row per scenario
 uv run probelauf draft [--only 'c-00*'] [--limit N]
 uv run probelauf drafts | approve ID | reject ID --reason '...'
 uv run probelauf optimize -c baseline -b v1 [--rounds N] [-k N] [--out NAME]   # writes configs/<out>.yaml
