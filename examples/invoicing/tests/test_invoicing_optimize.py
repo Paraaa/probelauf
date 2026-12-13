@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from invoicing_example.agent import AgentConfig as InvoicingAgentConfig
+from invoicing_example.agent import AgentSettings
 from invoicing_example.probelauf_adapter import InvoicingEnvironment
 from probelauf import (
     Extractor,
@@ -48,7 +49,8 @@ def test_the_agent_accepts_the_configs_the_optimizer_writes(env: InvoicingEnviro
     )
 
     written = apply_prompts(baseline, changed, project.optimize, tools, "candidate")
-    agent_config = InvoicingAgentConfig.from_dict(written.data)
+    settings = AgentSettings(agent_model="test-model")
+    agent_config = InvoicingAgentConfig.from_dict(written.data, settings)
 
     assert agent_config.tool_description_overrides == {
         "send_reminder": "Send a payment reminder for one overdue invoice."
