@@ -43,7 +43,7 @@ Everything lives in `src/probelauf/`, grouped into one subpackage per stage of t
 | `comparing/compare.py` | Comparing two runs: classes, metrics, forbidden calls, warnings |
 | `comparing/reports.py` | The output models of `compare`, `run`, `runs` and `show`, and the functions that build them |
 | `comparing/constants.py` | The error share limit and the compare report version |
-| **`drafting/`** | **Drafting scenarios from traces**, see [Drafting from traces](concepts/12-drafting.md#in-the-code) |
+| **`drafting/`** | **Drafting scenarios from traces**, see [the drafting code](#drafting-from-traces) |
 | `drafting/trace.py` | Traces, the `TraceSource` protocol and `JsonTraceSource` for the built-in format |
 | `drafting/cut.py` | Choosing the turn under test |
 | `drafting/scaffold.py` | The mechanical part of a draft, built without the LLM |
@@ -81,3 +81,74 @@ Every command ends the same way: its stage returns an output model (`CompareRepo
 | Hard checks (state, tools, steps) | Yes, plain code. |
 | Fact extraction | An LLM reads the reply, at temperature 0, without seeing the expected values. Code does the comparison. |
 | Compare | Yes, plain code over stored results. |
+
+## The code behind each page
+
+The concept pages explain what Probelauf does; this section says where it happens in the code.
+
+### Scenario
+
+Page: [Scenario](concepts/02-scenario.md).
+
+[`core/scenario.py`](../src/probelauf/core/scenario.py) defines the model (`Scenario`, `UserSpec`, `Expected`, `StatePredicate`) with pydantic and loads YAML files.
+
+### Checks
+
+Page: [Checks](concepts/05-checks.md).
+
+- [`running/grade.py`](../src/probelauf/running/grade.py): `grade()`, one function per hard check, `diff_snapshots()`. `values_equal()` is in [`core/values.py`](../src/probelauf/core/values.py); `Scenario.passes_inaction` and `StatePredicate.holds()` in [`core/scenario.py`](../src/probelauf/core/scenario.py)
+- [`running/extract.py`](../src/probelauf/running/extract.py): `Extractor`, `build_schema()`, `build_prompt()`, `compare_facts()`
+
+### Run
+
+Page: [Run](concepts/06-run.md).
+
+- [`running/run.py`](../src/probelauf/running/run.py): `run()` loads the config and scenarios and builds the adapters; `run_scenarios()` is the loop, taking ready-made adapters and a `runs_dir`, so it also works without a project
+- [`project/store.py`](../src/probelauf/project/store.py): `RunWriter`, `load_run()`, `load_transcript()`, `list_runs()`, `latest_run()`, and the `RunInfo`, `Result`, `Check` and `Transcript` models
+
+### Benchmarks and versioning
+
+Page: [Benchmarks and versioning](concepts/07-benchmarks.md).
+
+[`project/store.py`](../src/probelauf/project/store.py): `release()`, `load_manifest()`, `load_benchmark()`, `list_benchmarks()`, and the `Manifest` and `ScenarioRef` models. The content hash is `content_hash()` in [`core/scenario.py`](../src/probelauf/core/scenario.py).
+
+### Comparing runs
+
+Page: [Comparing runs](concepts/08-comparing-runs.md).
+
+- [`comparing/compare.py`](../src/probelauf/comparing/compare.py): `compare()`, `metrics()`, and the `Comparison`, `ScenarioComparison`, `ForbiddenCall`, `Outcome` and `Metrics` types. Both functions are pure: they take loaded runs and touch no files. `compare()` raises `CompareError` for runs that can't be compared.
+- [`comparing/reports.py`](../src/probelauf/comparing/reports.py): `compare_report()` builds the `CompareReport` that `compare` prints, as JSON or for the terminal; `run_report()`, `run_list()` and `attempts_report()` build the models of `run`, `runs` and `show`
+- [`cli/render.py`](../src/probelauf/cli/render.py): the terminal view of each model
+
+### Project setup
+
+Page: [Project setup](concepts/09-project-setup.md).
+
+[`project/settings.py`](../src/probelauf/project/settings.py): `ExtractorEndpoint`, `DrafterEndpoint` and `find_env_file()`. [`project/config.py`](../src/probelauf/project/config.py): `load_project()`, `Project` (with `scenarios_dir`, `configs_dir`, `benchmarks_dir`, `runs_dir`, `make_environment()`, `make_agent()` and `make_trace_source()`), `import_factory()`, `load_agent_config()`
+
+### CLI
+
+Page: [CLI](concepts/10-cli.md).
+
+[`cli/app.py`](../src/probelauf/cli/app.py), built with Typer. Every command is a thin wrapper around the Python API, so all of it can be used directly from Python: `init_project()`, `validate_project()`, `run()`, `release()`, `resolve_run()` (a run id or `config@benchmark`), `compare()`, `draft_traces()`. Each command's result is one output model, the same one `-f json` prints: `ProjectValidation`, `Manifest`, `RunReport`, `RunList`, `AttemptsReport`, `CompareReport`, `DraftRunSummary` and `DraftList`; the builders for the run models are `run_report()`, `run_list()`, `attempts_report()` and `compare_report()`. `run()` and `draft_traces()` report their progress as events to an `on_event` listener (`RunStarted`, `AttemptFinished`, …; `TraceStarted`, `DraftWritten`, …), never by printing. The terminal view is rendered with rich in [`cli/render.py`](../src/probelauf/cli/render.py).
+
+### Drafting from traces
+
+Page: [Drafting from traces](concepts/12-drafting.md).
+
+| Module | Contents |
+|---|---|
+| [`drafting/trace.py`](../src/probelauf/drafting/trace.py) | `Trace`, `TraceSource`, `JsonTraceSource` (the built-in format), `load_traces()`, `parse_trace()`, `read_trace_file()` |
+| [`drafting/cut.py`](../src/probelauf/drafting/cut.py) | `select_cut()` |
+| [`drafting/scaffold.py`](../src/probelauf/drafting/scaffold.py) | `build_scaffold()`, `fixtures_from_calls()` |
+| [`drafting/draft.py`](../src/probelauf/drafting/draft.py) | the drafter prompt, `DraftProposal` (the judgment part), `draft_scenario()` with the recorded-calls path and the retry loop |
+| [`drafting/truth.py`](../src/probelauf/drafting/truth.py) | `compute_ground_truth()`, `state_predicates()` |
+| [`drafting/pipeline.py`](../src/probelauf/drafting/pipeline.py) | `draft_traces()` (the pipeline), `validate_draft()` |
+| [`drafting/review.py`](../src/probelauf/drafting/review.py) | draft and review files, `approve()`, `reject()`, `processed_trace_ids()` |
+| [`llm.py`](../src/probelauf/llm.py) | `JsonCompleter`, the drafter's model client |
+
+### Errors
+
+Page: [Errors](concepts/errors.md).
+
+Each subpackage defines its errors in its own `exceptions.py`: [`core`](../src/probelauf/core/exceptions.py), [`project`](../src/probelauf/project/exceptions.py), [`running`](../src/probelauf/running/exceptions.py), [`comparing`](../src/probelauf/comparing/exceptions.py), [`drafting`](../src/probelauf/drafting/exceptions.py). `ProbelaufError` and `LlmError` are in [`exceptions.py`](../src/probelauf/exceptions.py). The runner wraps exceptions into `AttemptError`s in [`running/run.py`](../src/probelauf/running/run.py).

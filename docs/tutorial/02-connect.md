@@ -73,7 +73,7 @@ The agent itself doesn't import Probelauf, and it shouldn't: the adapter transla
 
 <<< @/../examples/invoicing/.probelauf/configs/baseline.yaml
 
-Everything that can differ between two versions of your agent belongs in a config: the prompt, the model, the temperature. Probelauf hashes the config and records the hash with every run, so you always know what was tested. The model comes from `AGENT_MODEL` in `.env` unless you set `model:` here.
+Everything that can differ between two versions of your agent belongs in a config: the prompt, the model, the temperature. Probelauf hashes the config and records the hash with every run, so you always know what was tested. The model comes from `AGENT_MODEL` in `.env` unless you set `model:` here. That's convenient while one model runs everything, but the hash doesn't see `.env`: to compare two models, set `model:` in each config.
 
 ## Check it
 

@@ -1,4 +1,4 @@
-# 10. CLI
+# CLI
 
 Everything is available through the `probelauf` command. Run it with `uv run probelauf ...` inside a project (see [Project setup](09-project-setup.md)).
 
@@ -29,7 +29,7 @@ Colours mean the same everywhere: red is worse or forbidden, yellow needs attent
 
 | Command | Does |
 |---|---|
-| `init [PATH] [--example NAME]` | Creates `.probelauf/` in `PATH` (default: the current directory) with `probelauf.toml`, a `baseline` config, an example scenario, an example trace and adapter templates to fill in. With `--example NAME` it copies a bundled example system instead (`invoicing` or `ticketing`), next to an empty `.probelauf/`, to follow the [tutorial](../tutorial/index.md) with; that needs `pip install 'probelauf[examples]'`. Refuses to overwrite existing files. |
+| `init [PATH] [--example NAME]` | Creates `.probelauf/` in `PATH` (default: the current directory) with `probelauf.toml`, a `baseline` config, an example scenario, an example trace and adapter templates to fill in. With `--example NAME` it copies a bundled example system instead (`invoicing` or `ticketing`), next to an empty `.probelauf/`, to follow the [tutorial](../tutorial/index.md) with; that needs the `examples` extra (`probelauf[examples]`). Refuses to overwrite existing files. |
 | `validate [--env]` | Checks scenarios, configs, adapter factories, the policy config and benchmarks, and warns about drafts that don't load. With `--env` it also starts the environment and re-runs the tool calls in each scenario's history against its fixtures (needs a [`DraftingEnvironment`](12-drafting.md)). Exit `1` on any error. |
 | `release NAME` | Freezes the current scenarios as benchmark `NAME`, recording the environment version. |
 | `run -c CONFIG [-b BENCHMARK] [-k N] [--only GLOB]` | Runs the scenarios, shows one line per attempt and the progress, then the run's summary. Without `-b` it's a draft run. |
@@ -138,6 +138,4 @@ uv run probelauf show <run id> my-scenario-001 --failed
 
 Use the run id printed at the end of the run: the filtered run is complete, so it's now also what `candidate@v1` refers to. Run the full benchmark again before the next `compare`, otherwise the other scenarios are `missing`.
 
-## In the code
-
-[`cli/app.py`](../../src/probelauf/cli/app.py), built with Typer. Every command is a thin wrapper around the Python API, so all of it can be used directly from Python: `init_project()`, `validate_project()`, `run()`, `release()`, `resolve_run()` (a run id or `config@benchmark`), `compare()`, `draft_traces()`. Each command's result is one output model, the same one `-f json` prints: `ProjectValidation`, `Manifest`, `RunReport`, `RunList`, `AttemptsReport`, `CompareReport`, `DraftRunSummary` and `DraftList`; the builders for the run models are `run_report()`, `run_list()`, `attempts_report()` and `compare_report()`. `run()` and `draft_traces()` report their progress as events to an `on_event` listener (`RunStarted`, `AttemptFinished`, …; `TraceStarted`, `DraftWritten`, …), never by printing. The terminal view is rendered with rich in [`cli/render.py`](../../src/probelauf/cli/render.py).
+The code behind this page: [Architecture](../architecture.md#cli).

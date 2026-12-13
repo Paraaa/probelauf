@@ -1,4 +1,4 @@
-# 2. Scenario
+# Scenario
 
 A **scenario** is one test case for your agent. It's a YAML file that says:
 
@@ -124,9 +124,13 @@ They're optional. Without them, the agent only sees what was said and has to loo
 
 Tool results are a second copy of the world, so they must agree with the fixtures. If the fixtures held a third Mark, the agent would have seen him in `find_customers`. `probelauf validate --env` starts the environment and re-runs the calls against each scenario's fixtures:
 
+::: details What `validate --env` compares
+
 - A call must return what was recorded. Lists may come back in any order, and the actual result may have extra fields.
 - A recorded error must still be an error, and a success still a success.
 - Calls before a writing call aren't compared: they saw the state before that write, while the fixtures hold the state after it. Writing calls themselves aren't re-run either.
+
+:::
 
 Drafting runs the same check on every draft (see [Drafting from traces](12-drafting.md)).
 
@@ -153,8 +157,10 @@ Grading never looks at `origin`; a scenario passes or fails the same with or wit
 
 ORD-12 in the anatomy example is a **distractor**: a record that's there to catch a sloppy agent. How to place distractors, and what else makes a scenario catch real mistakes, is on its own page: [Writing good scenarios](13-writing-scenarios.md).
 
-## In the code
+## Loading rules
 
-- [`src/probelauf/core/scenario.py`](../../src/probelauf/core/scenario.py) defines the model (`Scenario`, `UserSpec`, `Expected`, `StatePredicate`) with pydantic and loads YAML files. Unknown fields are rejected, so a typo like `tool_forbidden` fails loudly instead of being ignored.
+- Unknown fields are rejected, so a typo like `tool_forbidden` fails loudly instead of being ignored.
 - Dates in YAML stay strings (`2026-03-04` isn't turned into a date object), so fixtures reach your system exactly as written.
-- `probelauf validate` loads every scenario and reports every invalid file.
+- `probelauf validate` loads every scenario and reports every invalid file at once.
+
+The code behind this page: [Architecture](../architecture.md#scenario).

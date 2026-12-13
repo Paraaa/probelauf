@@ -44,11 +44,26 @@ export default defineConfig({
     logo: { light: '/brand/probelauf-logo.svg', dark: '/brand/probelauf-logo-dark.svg', alt: 'Probelauf' },
     siteTitle: false,
     nav: [
-      { text: 'Guide', link: '/concepts/01-overview' },
       { text: 'Quickstart', link: '/concepts/quickstart' },
       { text: 'Tutorial', link: '/tutorial/' },
-      { text: 'Decisions', link: '/decisions' },
-      { text: 'Ideas', link: '/ideas' },
+      { text: 'Guide', link: '/concepts/01-overview' },
+      {
+        text: 'Reference',
+        items: [
+          { text: 'CLI', link: '/concepts/10-cli' },
+          { text: 'Glossary', link: '/concepts/glossary' },
+          { text: 'Errors', link: '/concepts/errors' },
+          { text: 'All pages', link: '/concepts/' },
+        ],
+      },
+      {
+        text: 'Design',
+        items: [
+          { text: 'Architecture', link: '/architecture' },
+          { text: 'Decisions', link: '/decisions' },
+          { text: 'Ideas', link: '/ideas' },
+        ],
+      },
     ],
 
     sidebar: [
@@ -60,7 +75,7 @@ export default defineConfig({
         ],
       },
       {
-        text: 'Tutorial',
+        text: 'Tutorial: the basics',
         collapsed: false,
         items: [
           { text: 'Introduction', link: '/tutorial/' },
@@ -71,9 +86,14 @@ export default defineConfig({
           { text: '5. Scenarios from traces', link: '/tutorial/05-drafting' },
           { text: '6. Release a benchmark', link: '/tutorial/06-release' },
           { text: '7. Check a change', link: '/tutorial/07-check-a-change' },
-          { text: '8. Next steps', link: '/tutorial/08-next-steps' },
-          { text: '9. Integrate a system', link: '/tutorial/09-integrate' },
-          { text: '10. Draft from its chats', link: '/tutorial/10-draft-ticketing' },
+        ],
+      },
+      {
+        text: 'Tutorial: integrate a system',
+        collapsed: false,
+        items: [
+          { text: '8. Integrate a system', link: '/tutorial/08-integrate' },
+          { text: '9. Draft from its chats', link: '/tutorial/09-draft-ticketing' },
         ],
       },
       {
