@@ -23,3 +23,6 @@ docs/.vitepress/dist/
 
 # Replays of the tutorial for the documented output (see TASKS.md, step 11)
 .replays/
+
+# Claude Code worktrees and local settings
+.claude/

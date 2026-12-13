@@ -1,8 +1,10 @@
-# Offline checks on every push and pull request. Nothing here calls a model.
+# Offline checks on pull requests and on pushes to main. Nothing here calls a model.
+# Pushes to other branches run only through their pull request, so they don't run twice.
 name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
