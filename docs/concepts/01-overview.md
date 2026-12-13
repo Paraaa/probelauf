@@ -116,7 +116,7 @@ The repository contains two complete example systems in [`examples/`](../../exam
 
 ## Where to go next
 
-- Want to see it work first: the [Quickstart](quickstart.md) runs the example and catches a regression in about fifteen minutes.
+- Want to see it work first: the [Quickstart](quickstart.md) runs the example and catches a regression.
 - New to the idea: read the concept pages in order, starting with [Scenario](02-scenario.md). Unsure about a term: [Glossary](glossary.md).
 - Ready to try it on your system: [Integrating your own system](11-integrating.md).
 - Have production traces: [Drafting from traces](12-drafting.md).

@@ -1,6 +1,6 @@
 # Quickstart
 
-The fastest way to understand Probelauf is to watch it catch a regression. You don't need a system of your own for that: the repository ships one to test, and you only run commands. In about fifteen minutes you run its agent in two variants and see the comparison catch the worse one.
+The fastest way to understand Probelauf is to watch it catch a regression. You don't need a system of your own for that: the repository ships one to test, and you only run commands. You run its agent in two variants and see the comparison catch the worse one.
 
 ## The example you'll test
 
@@ -17,6 +17,10 @@ The question this quickstart answers: is `degraded` safe to ship? You'll let Pro
 
 - [uv](https://docs.astral.sh/uv/) and Python 3.13 or newer.
 - An OpenAI-compatible model server with a model that can call tools. Locally, [LM Studio](https://lmstudio.ai/) with `google/gemma-4-e4b` works. A hosted API works too.
+
+::: tip How long it takes
+Each run below is 30 conversations with the agent, so most of the time is spent waiting for the model. How long that takes depends mostly on your setup: a small model on your own machine can need several minutes per run, a hosted API is usually much faster.
+:::
 
 ## 1. Install
 
@@ -73,8 +77,6 @@ uv run probelauf run -c baseline -b v1 -k 3
 Probelauf starts the example's MCP server once, then runs each of the ten scenarios three times. Before every attempt it resets the database to the scenario's fixtures and freezes the clock. You get one line per attempt and a summary at the end:
 
 ![Thirty attempts of the baseline on benchmark v1, then the run summary](/images/quickstart-run.svg)
-
-Thirty attempts take a few minutes with a small local model.
 
 ## 5. Run the change and compare
 
