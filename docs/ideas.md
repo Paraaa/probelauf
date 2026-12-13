@@ -1,5 +1,9 @@
 # Ideas
 
+::: warning Not built
+Nothing on this page exists in Probelauf yet. These are ideas for later versions, kept for contributors; none of them is decided.
+:::
+
 Ideas beyond v1. The plan for v1 is in [TASKS.md](../TASKS.md); nothing here is decided. When an idea is accepted, move it into `TASKS.md` and record the decision in [decisions.md](decisions.md).
 
 ## Variant generator: mutating traces and scenarios

@@ -12,10 +12,10 @@ hero:
   actions:
     - theme: brand
       text: Get started
-      link: /concepts/01-overview
-    - theme: alt
-      text: Quickstart
       link: /concepts/quickstart
+    - theme: alt
+      text: How it works
+      link: /concepts/01-overview
     - theme: alt
       text: Tutorial
       link: /tutorial/
