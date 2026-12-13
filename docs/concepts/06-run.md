@@ -1,4 +1,4 @@
-# 6. Run
+# Run
 
 A **run** executes a set of scenarios **k times each** with one agent config, grades every attempt, and stores everything on disk.
 
@@ -74,6 +74,8 @@ Each run gets a directory `.probelauf/runs/<run-id>/`. The run id is `YYYYMMDD-H
     └── ...
 ```
 
+::: details The files `run.json` and `results.json` in detail
+
 **`run.json`** records everything needed to compare this run later, including the **three axes**: benchmark, agent config and environment.
 
 ```json
@@ -113,6 +115,8 @@ Each run gets a directory `.probelauf/runs/<run-id>/`. The run id is `YYYYMMDD-H
 ]
 ```
 
+:::
+
 **A transcript** holds everything that happened in one attempt: the opening message, the reply, every tool call with arguments and result, the snapshots before and after, and the extracted facts. It's the first place to look when a scenario fails. `probelauf show RUN SCENARIO` prints it readably.
 
 All three files are written atomically (temp file, then rename), and `results.json` is rewritten after every attempt. A crash leaves valid files with everything up to that point.
@@ -129,7 +133,4 @@ uv run probelauf show baseline@v1 cancel-order-001 -r 2   # one repeat
 
 `config@benchmark` means the newest **complete** run (finished, not interrupted) of that config on that benchmark. A run id works everywhere too.
 
-## In the code
-
-- [`running/run.py`](../../src/probelauf/running/run.py): `run()` loads the config and scenarios and builds the adapters; `run_scenarios()` is the loop, taking ready-made adapters and a `runs_dir`, so it also works without a project
-- [`project/store.py`](../../src/probelauf/project/store.py): `RunWriter`, `load_run()`, `load_transcript()`, `list_runs()`, `latest_run()`, and the `RunInfo`, `Result`, `Check` and `Transcript` models
+The code behind this page: [Architecture](../architecture.md#run).

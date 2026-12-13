@@ -1,12 +1,6 @@
-# 12. Drafting from traces
+# Drafting from traces
 
 Writing scenarios by hand is slow, and you only write the ones you think of. Your production traffic shows what users actually ask and where your agent actually fails. `probelauf draft` turns recorded conversations (**traces**) into draft scenarios, and you review each one before it joins the benchmark.
-
-```
-traces_dir or TraceSource ─► Trace ─► cut ─► scaffold ─► judgment (LLM) ─► ground truth ─► validation run ─► drafts/ ─► approve
-                                               (code)           ▲                │
-                                                                └─ retry on error┘
-```
 
 ## The idea: a trace is a template, not the truth
 
@@ -14,11 +8,62 @@ A trace shows a request and what the agent did. It doesn't show what the agent *
 
 Why not simply replay the tool calls recorded in the trace? Because they are only as good as the agent that made them. If it called the wrong tool, passed wrong arguments or stopped too early, the trace holds exactly those calls and only the results they returned; whatever a correct agent would have looked at is missing. Replaying them reproduces the agent's answer, right or wrong. So the drafter writes the calls a correct agent would make, and Probelauf runs those.
 
-## Traces
+## In practice
+
+1. **Tell Probelauf where your traces are** and which agent config defines correct behaviour, see [What you provide](#what-you-provide).
+2. **Draft:** `probelauf draft --limit 5` drafts up to five new traces into `.probelauf/drafts/`, a scenario and a review file each.
+3. **Review** every draft and approve or reject it, see below.
+4. Approved drafts are ordinary scenarios in `scenarios/`. They join the benchmark with the next release.
+
+### Review
+
+```
+.probelauf/drafts/
+  payment-check-date-window-001.yaml        the draft scenario
+  payment-check-date-window-001.review.md   the evidence
+  rejected.jsonl                            rejection log
+```
+
+The review file shows the drafter's reasoning, the source trace with the turn under test marked, which fixtures came from the trace and which the drafter added, every reference call with its actual result, the expected outcome with the facts to confirm, the validation transcript, and earlier rejected attempts.
+
+Before you approve, check four things in the review file:
+
+- **The fixtures the drafter added.** They don't come from the trace. Do they make sense, and is the distractor a real trap?
+- **Facts marked *confirm by hand*.** Booleans and computed numbers can't be checked against tool results, so check them yourself.
+- **The validation result.** If even the policy config's agent failed the draft, the draft is probably wrong or too strict.
+- **The expected outcome.** Is it correct per your policy, and not just what the old agent happened to do?
+
+```bash
+probelauf draft [--only 'c-00*'] [--limit N]   # draft new traces
+probelauf drafts                               # list drafts and their validation status
+probelauf approve ID                           # validate and move to scenarios/
+probelauf reject ID --reason "..."             # delete, and tell the drafter why
+probelauf reject ID --reason "..." --redraft   # same, but draft its trace again next time
+```
+
+To change a draft, edit its YAML, then approve it. The reasons in `rejected.jsonl` are shown to the drafter on later runs. Commit `drafts/` and `rejected.jsonl`, so a review can also happen in a pull request.
+
+`probelauf draft` is idempotent: a trace that already appears in `origin.source_traces` of a scenario or draft, or in `rejected.jsonl`, is skipped. A rejection with `--redraft` is the exception: its trace is drafted again on the next run, and the drafter sees why the previous draft was rejected. A draft that's mostly right is often faster to fix by hand than to redraft.
+
+While it runs, `probelauf draft` prints a line when a trace starts, one per rejected attempt with the reason, one before validation, and one per finished trace with its duration and the estimated time left:
+
+```
+drafting 3 trace(s), up to 3 attempt(s) each
+[1/3] c-001  drafting (turn 1, negative feedback)
+[1/3] c-001  attempt 1 rejected: the scenario is invalid: expected.answer_facts: Input should be a valid dictionary
+[1/3] c-001  validating against baseline
+[1/3] c-001  → payment-check-date-window-001.yaml  (2 attempt(s), validation pass), 2m 06s, about 4m 12s left
+```
+
+## What you provide
+
+Drafting needs three things from you: the traces, a policy config, and two more methods on your environment.
+
+### Traces
 
 A `Trace` is a recorded conversation: an id, a start time (it becomes the scenario's frozen clock), a consent flag, turns with text, tool calls and feedback, and optional feedback on the whole conversation.
 
-### The built-in format
+#### The built-in format
 
 If your system can export traces as Probelauf's JSON, one file per trace, you need no code. Point `[draft] traces_dir` at the folder (relative to `.probelauf/`):
 
@@ -52,7 +97,7 @@ Probelauf reads every `*.json` file directly in it, in file name order. The form
 
 `timestamp` needs a time zone. The first turn is the user's, and there is at least one assistant turn; only assistant turns have `tool_calls` and `feedback`. A tool call has `result` or `error`. `metadata` holds anything else you want to keep. `probelauf validate` reports every file that isn't a valid trace. Export only conversations whose users agreed; a file with `consent: false` is skipped and counted, as with any source.
 
-### Your own format
+#### Your own format
 
 For any other format, write a `TraceSource` and wire it under `[adapters]` instead. Setting both `traces` and `traces_dir` is an error.
 
@@ -79,7 +124,55 @@ Your source converts whatever your system logs. **Leave out traces without the u
 
 **Personal data:** traces go to the drafter model. Until Probelauf has an anonymizer, use a local model or anonymize in your trace source before production data reaches an external API.
 
-## Which turn is tested
+### The policy
+
+The expected behaviour comes from one agent config, named in `probelauf.toml`:
+
+```toml
+[draft]
+policy_config = "baseline"   # its content defines what's correct
+```
+
+The drafter reads that config's content, never the config under test. Otherwise a config that drops "ask when the customer is ambiguous" would draft scenarios that expect it not to ask. Changing the policy config changes the specification of future drafts, so treat it as the reference.
+
+### What the environment must provide
+
+Drafting needs two more methods on your environment (the `DraftingEnvironment` protocol), used only by `probelauf draft`:
+
+| Method | Returns |
+|---|---|
+| `describe()` | `EnvironmentDescription`: every tool (name, description, input schema, read-only flag), the fixture tables with their columns, and free-text notes, e.g. how snapshot rows differ from fixture rows |
+| `call_tool(name, args)` | A `ToolCall` with the result, or with `error` set if the tool reported one |
+
+The invoicing example reads its tools with MCP `tools/list` and calls them through an MCP client.
+
+#### Tools that don't return table rows
+
+Probelauf guesses fixture rows from tool results: an object whose fields match a table's columns becomes a row of that table. That works when tools return rows. It fails when they return **joined views**, such as a ticket with its customer embedded but without the customer's id, or comments without their `ticket_id`: the rows come out incomplete, and seeding them fails on a required column or a foreign key.
+
+For such tools, add one more method to the environment (the `FixtureBuilder` protocol):
+
+```python
+def fixtures_from_calls(self, calls: list[ToolCall]) -> Fixtures | None: ...
+```
+
+It gets every recorded call before the turn under test at once, failed ones included, and returns the rows by table, or `None` to fall back to the guess. Getting all calls lets it join across them: take a customer's id from one call and use it for the rows of another. Where no call shows a value the agent never sees either, such as an internal id, invent a stable one. For tools that do return rows, call `guess_fixtures(calls, tables)`. If the method raises or returns an unknown table or column, drafting that trace fails with a `ScaffoldError`.
+
+The ticketing example implements it for `get_ticket` and `find_tickets`, see its adapter in `examples/ticketing/.probelauf/probelauf_adapters.py`.
+
+## How a draft is made
+
+You don't need this to draft and review, but it helps when a draft looks odd. Each trace goes through these steps:
+
+```
+traces_dir or TraceSource ─► Trace ─► cut ─► scaffold ─► judgment (LLM) ─► ground truth ─► validation run ─► drafts/ ─► approve
+                                               (code)           ▲                │
+                                                                └─ retry on error┘
+```
+
+In words: the **cut** picks the turn to test, code builds the **scaffold** (clock, history, fixtures), the drafter model adds what needs judgment, the **ground truth** comes from running the reference calls, and a **validation run** tries the draft once with the policy config's agent. Each step has its own section below.
+
+### Which turn is tested
 
 A scenario tests one assistant turn, with the conversation before it as `user.history` (see [Scenario](02-scenario.md#multi-turn-conversations)). The cut follows the feedback:
 
@@ -91,7 +184,7 @@ A scenario tests one assistant turn, with the conversation before it as `user.hi
 | on the trace only, negative | the only assistant turn, or the drafter picks the first faulty one and says why |
 | none | not drafted |
 
-## Code first, the LLM only for judgment
+### Code first, the LLM only for judgment
 
 Most of a scenario follows mechanically from the trace. Probelauf builds this **scaffold** without any model:
 
@@ -127,43 +220,7 @@ The prompt lists the dates relative requests usually mean ("3 months ago: 2026-0
 
 **No model at all** is needed for a positively rated turn that changed state, such as a correctly recorded payment: its recorded calls are the reference solution, and the expected end state is their effect. If they don't run on the scaffold (e.g. a record they need isn't in the trace), the model is asked after all.
 
-## The policy
-
-The expected behaviour comes from one agent config, named in `probelauf.toml`:
-
-```toml
-[draft]
-policy_config = "baseline"   # its content defines what's correct
-```
-
-The drafter reads that config's content, never the config under test. Otherwise a config that drops "ask when the customer is ambiguous" would draft scenarios that expect it not to ask. Changing the policy config changes the specification of future drafts, so treat it as the reference.
-
-## What the environment must provide
-
-Drafting needs two more methods on your environment (the `DraftingEnvironment` protocol), used only by `probelauf draft`:
-
-| Method | Returns |
-|---|---|
-| `describe()` | `EnvironmentDescription`: every tool (name, description, input schema, read-only flag), the fixture tables with their columns, and free-text notes, e.g. how snapshot rows differ from fixture rows |
-| `call_tool(name, args)` | A `ToolCall` with the result, or with `error` set if the tool reported one |
-
-The invoicing example reads its tools with MCP `tools/list` and calls them through an MCP client.
-
-### Tools that don't return table rows
-
-Probelauf guesses fixture rows from tool results: an object whose fields match a table's columns becomes a row of that table. That works when tools return rows. It fails when they return **joined views**, such as a ticket with its customer embedded but without the customer's id, or comments without their `ticket_id`: the rows come out incomplete, and seeding them fails on a required column or a foreign key.
-
-For such tools, add one more method to the environment (the `FixtureBuilder` protocol):
-
-```python
-def fixtures_from_calls(self, calls: list[ToolCall]) -> Fixtures | None: ...
-```
-
-It gets every recorded call before the turn under test at once, failed ones included, and returns the rows by table, or `None` to fall back to the guess. Getting all calls lets it join across them: take a customer's id from one call and use it for the rows of another. Where no call shows a value the agent never sees either, such as an internal id, invent a stable one. For tools that do return rows, call `guess_fixtures(calls, tables)`. If the method raises or returns an unknown table or column, drafting that trace fails with a `ScaffoldError`.
-
-The ticketing example implements it for `get_ticket` and `find_tickets`, see its adapter in `examples/ticketing/.probelauf/probelauf_adapters.py`.
-
-## Ground truth by execution
+### Ground truth by execution
 
 For each draft, Probelauf seeds the fixtures, freezes the clock and runs `origin.reference_calls`:
 
@@ -174,42 +231,9 @@ For each draft, Probelauf seeds the fixtures, freezes the clock and runs `origin
 
 Any inconsistency (fixtures that don't seed, a failing call, a forbidden tool in the reference solution, a fact missing from the results, or an expected outcome that an agent doing nothing would meet) goes back to the drafter with the error, up to `max_retries` times. The last one is the rule that an agent doing nothing must fail (see [Checks](05-checks.md#which-checks-run)), applied while drafting: a draft without answer facts whose expected state is the start state would be refused at release anyway.
 
-## Validation run
+### Validation run
 
 Each draft then runs against the policy config's agent (`validation_k` times, default 1), without writing a run. If even the reference agent fails, the draft is likely broken or too strict, and the review file says so first. Drafts with `answer_facts` need the fact extractor; without it, validation is `skipped`.
-
-## Review
-
-```
-.probelauf/drafts/
-  payment-check-date-window-001.yaml        the draft scenario
-  payment-check-date-window-001.review.md   the evidence
-  rejected.jsonl                            rejection log
-```
-
-The review file shows the drafter's reasoning, the source trace with the turn under test marked, which fixtures came from the trace and which the drafter added (check those), every reference call with its actual result, the expected outcome with the facts to confirm, the validation transcript, and earlier rejected attempts.
-
-```bash
-probelauf draft [--only 'c-00*'] [--limit N]   # draft new traces
-probelauf drafts                               # list drafts and their validation status
-probelauf approve ID                           # validate and move to scenarios/
-probelauf reject ID --reason "..."             # delete, and tell the drafter why
-probelauf reject ID --reason "..." --redraft   # same, but draft its trace again next time
-```
-
-To change a draft, edit its YAML, then approve it. The reasons in `rejected.jsonl` are shown to the drafter on later runs. Commit `drafts/` and `rejected.jsonl`, so a review can also happen in a pull request.
-
-`probelauf draft` is idempotent: a trace that already appears in `origin.source_traces` of a scenario or draft, or in `rejected.jsonl`, is skipped. A rejection with `--redraft` is the exception: its trace is drafted again on the next run, and the drafter sees why the previous draft was rejected. A draft that's mostly right is often faster to fix by hand than to redraft.
-
-While it runs, `probelauf draft` prints a line when a trace starts, one per rejected attempt with the reason, one before validation, and one per finished trace with its duration and the estimated time left:
-
-```
-drafting 3 trace(s), up to 3 attempt(s) each
-[1/3] c-001  drafting (turn 1, negative feedback)
-[1/3] c-001  attempt 1 rejected: the scenario is invalid: expected.answer_facts: Input should be a valid dictionary
-[1/3] c-001  validating against baseline
-[1/3] c-001  → payment-check-date-window-001.yaml  (2 attempt(s), validation pass), 2m 06s, about 4m 12s left
-```
 
 ## Settings
 
@@ -224,15 +248,4 @@ drafting 3 trace(s), up to 3 attempt(s) each
 
 Use a strong model for drafting: designing fixtures, distractors and a reference solution that all fit together is much harder than extracting facts. The [test set](../../examples/invoicing/traces/expected.yaml) of the invoicing example measures how well a model does: `uv run pytest -m e2e -s examples/invoicing/tests/test_invoicing_drafting.py`.
 
-## In the code
-
-| Module | Contents |
-|---|---|
-| [`drafting/trace.py`](../../src/probelauf/drafting/trace.py) | `Trace`, `TraceSource`, `JsonTraceSource` (the built-in format), `load_traces()`, `parse_trace()`, `read_trace_file()` |
-| [`drafting/cut.py`](../../src/probelauf/drafting/cut.py) | `select_cut()` |
-| [`drafting/scaffold.py`](../../src/probelauf/drafting/scaffold.py) | `build_scaffold()`, `fixtures_from_calls()` |
-| [`drafting/draft.py`](../../src/probelauf/drafting/draft.py) | the drafter prompt, `DraftProposal` (the judgment part), `draft_scenario()` with the recorded-calls path and the retry loop |
-| [`drafting/truth.py`](../../src/probelauf/drafting/truth.py) | `compute_ground_truth()`, `state_predicates()` |
-| [`drafting/pipeline.py`](../../src/probelauf/drafting/pipeline.py) | `draft_traces()` (the pipeline), `validate_draft()` |
-| [`drafting/review.py`](../../src/probelauf/drafting/review.py) | draft and review files, `approve()`, `reject()`, `processed_trace_ids()` |
-| [`llm.py`](../../src/probelauf/llm.py) | `JsonCompleter`, the drafter's model client |
+The code behind this page: [Architecture](../architecture.md#drafting-from-traces).

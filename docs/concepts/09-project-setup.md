@@ -1,4 +1,4 @@
-# 9. Project setup
+# Project setup
 
 A **Probelauf project** is a `.probelauf/` folder at the root of the system you test. Everything Probelauf owns lives there, apart from your system's own code, much like `.github/`.
 
@@ -69,7 +69,11 @@ output = 10.0                 # per million output tokens
 
 `benchmarks/`, `runs/` and `optimizations/` are always inside `.probelauf/`. Unknown keys are rejected.
 
+::: details Where Probelauf looks for your adapter module
+
 **Factories** are imported by name. Your adapter module can be part of an installed package, a plain file inside `.probelauf/`, or a module in the project folder: both `.probelauf/` and the folder that contains it are put on `sys.path` while the module is imported. So `.probelauf/my_adapters.py` can be referenced as `my_adapters:make_environment`, and `my_shop/probelauf_adapter.py` next to `.probelauf/` as `my_shop.probelauf_adapter:make_environment`, without installing `my_shop`. Probelauf checks that the factories return objects implementing the protocols, and reports clearly if they don't.
+
+:::
 
 ## Agent configs
 
@@ -92,7 +96,7 @@ Probelauf reads its model endpoints from environment variables and from the near
 | `PROBELAUF_OPTIMIZER_API_KEY` | optimizing: API key |
 | anything your agent or system needs | your adapters, not Probelauf itself; e.g. the agent's model endpoint and key |
 
-Probelauf only reads `.env`; it doesn't load it into the process environment. Your adapters read their own settings, for example with pydantic-settings from the same `.env`, as the invoicing example's agent does with `AGENT_MODEL`, `OPENAI_BASE_URL` and `OPENAI_API_KEY`. Keeping them in one file is convenient: one file configures a whole run. Settings that change the agent's behaviour, such as the model, belong in the agent config instead, because only the config is hashed (see [Agent](04-agent.md#agent-configs)). Any OpenAI-compatible server works for the extractor, including local ones such as LM Studio or Ollama.
+Probelauf only reads `.env`; it doesn't load it into the process environment. Your adapters read their own settings, for example with pydantic-settings from the same `.env`, as the invoicing example's agent does with `OPENAI_BASE_URL` and `OPENAI_API_KEY`. Keeping them in one file is convenient: one file configures a whole run. Settings that change the agent's behaviour, such as the model, belong in the agent config, because only the config is hashed. The examples take the model from `AGENT_MODEL` in `.env` for convenience; see [Agent](04-agent.md#agent-configs) for when that's fine. Any OpenAI-compatible server works for the extractor, including local ones such as LM Studio or Ollama.
 
 ## Checking a project
 
@@ -102,6 +106,4 @@ uv run probelauf validate
 
 This loads every scenario and config, imports both factories and loads every released benchmark. It reports **all** problems at once: invalid scenarios, duplicate ids, broken configs, factories that don't import. It exits `1` if there are any. Benchmarks whose scenarios have moved on are reported as warnings.
 
-## In the code
-
-[`project/settings.py`](../../src/probelauf/project/settings.py): `ExtractorEndpoint`, `DrafterEndpoint` and `find_env_file()`. [`project/config.py`](../../src/probelauf/project/config.py): `load_project()`, `Project` (with `scenarios_dir`, `configs_dir`, `benchmarks_dir`, `runs_dir`, `make_environment()`, `make_agent()` and `make_trace_source()`), `import_factory()`, `load_agent_config()`
+The code behind this page: [Architecture](../architecture.md#project-setup).

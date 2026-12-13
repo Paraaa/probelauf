@@ -1,12 +1,12 @@
-# 13. Writing good scenarios
+# Writing good scenarios
 
 A scenario that passes tells you little unless it could have failed. This page collects what makes a scenario catch real mistakes. The format itself is described in [Scenario](02-scenario.md), the checks in [Checks](05-checks.md).
 
 ## Guidelines
 
-- **Derive the expected outcome from the data and your policy**, never from what the agent happened to do. Write `expected` before you run it. *Like you would write unit tests.*
-- **Keep the path loose.** Forbid harmful tools and cap the steps, but don't require one exact sequence of tool calls. There's usually more than one correct way. But this depends on the complexity of your system.
-- **One situation per scenario.** When one fails, the id alone should tell you what went wrong. Same concepts as writing good function and variable names.
+- **Derive the expected outcome from the data and your policy**, never from what the agent happened to do. Write `expected` before you run it, as you would for a unit test.
+- **Judge the outcome, not the route.** Forbid harmful tools and cap the steps, but don't expect one exact sequence of tool calls: there's usually more than one correct way. That's why Probelauf has no check for the order of calls.
+- **One situation per scenario.** When one fails, the id alone should tell you what went wrong, the way a good function name tells you what the function does.
 - **Small fixtures.** Only the records that matter, plus the [distractors](#distractors).
 - **Name facts so they can be read from a reply:** `unshipped`, `all_shipped`, `refund_total_eur`. A separate model reads the facts out of the reply without knowing the expected values, so the names are all it has to go on.
 - **Cover the unhappy paths:** unknown entity, ambiguous name, already done, not allowed, out of scope.

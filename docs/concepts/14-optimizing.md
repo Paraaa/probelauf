@@ -1,4 +1,4 @@
-# 14. Optimizing prompts
+# Optimizing prompts
 
 A benchmark tells you what a change broke or fixed. It can also find the change for you: `probelauf optimize` rewrites the agent's **system prompt** and **tool descriptions**, measures every candidate on the benchmark, and proposes the best one as a new agent config. You review it and decide whether to adopt it.
 
@@ -127,15 +127,4 @@ Each `evaluate` is a normal run in `runs/`, so `probelauf compare` works on what
 
 An optimization makes `rounds + 1` runs on the training set and two on the test set, each with `k` repeats. With 16 scenarios, `k = 3` and 5 rounds that is about 230 agent turns, plus one optimizer request per round. Start with `--rounds 2 -k 1` to see whether the optimizer finds anything at all.
 
-## In the code
-
-| Module | Contents |
-|---|---|
-| `core/split.py` | `split_of`, `in_split`: the training and test set |
-| `optimizing/prompts.py` | `Prompts`, `read_prompts`, `apply_prompts`: prompts in and out of an agent config |
-| `optimizing/evaluate.py` | `Evaluator`, `Evaluation`, `AttemptFeedback`: running prompts on a set |
-| `optimizing/optimizer.py` | the `Optimizer` protocol, `LlmOptimizer`, `load_optimizer` |
-| `optimizing/optimize.py` | `optimize()`, the acceptance rule `judge()`, `OptimizationReport` |
-| `optimizing/events.py` | what an optimization reports while it works |
-
-Why it works this way is recorded in [Decisions](../decisions.md#optimizing-prompts).
+The code behind this page: [Architecture](../architecture.md#optimizing-prompts). Why it works this way is recorded in [Decisions](../decisions.md#optimizing-prompts).

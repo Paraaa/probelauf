@@ -12,10 +12,10 @@ hero:
   actions:
     - theme: brand
       text: Get started
-      link: /concepts/01-overview
-    - theme: alt
-      text: Quickstart
       link: /concepts/quickstart
+    - theme: alt
+      text: How it works
+      link: /concepts/01-overview
     - theme: alt
       text: Tutorial
       link: /tutorial/
@@ -71,6 +71,6 @@ The red box at the top is the mistake: in one of three tries, the new prompt sen
 
 ## Start here
 
-- [Quickstart](concepts/quickstart.md): watch Probelauf catch a bad prompt change on a ready-made example, in about fifteen minutes.
+- [Quickstart](concepts/quickstart.md): watch Probelauf catch a bad prompt change on a ready-made example.
 - [Tutorial](tutorial/index.md): learn every step on that example, from the first test to comparing two versions.
 - [Integrating your own system](concepts/11-integrating.md): connect your own agent, by hand or with the `probelauf-integrate` skill for Claude Code.

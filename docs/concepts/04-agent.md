@@ -1,4 +1,4 @@
-# 4. Agent
+# Agent
 
 The **agent under test** is your agent: the thing that reads a user message, calls tools and writes a reply. Probelauf needs very little from it, and knows nothing about how it works inside: which model, framework or prompt.
 
@@ -75,6 +75,10 @@ tool_description_overrides:          # test a description change without touchin
 Probelauf records the config's **name and sha256** with every run. The hash is computed over the parsed content as canonical JSON, so comments and key order don't change it. `compare` uses it to tell whether two runs used the same agent.
 
 The hash covers only what's in the file. If your factory also reads settings from elsewhere, such as an environment variable or `.env`, changing them changes the agent without changing the hash, and `compare` reports the config as unchanged. So put everything that affects behaviour (model, prompt, temperature, tool descriptions) in the config file, and keep only endpoints and credentials outside it.
+
+::: info The examples bend this rule
+The bundled examples read the model from `AGENT_MODEL` in `.env` when a config sets none, so you can try them with whatever model you have without editing their configs. That's fine as long as every run uses the same model. To compare models, write `model:` into each config, and the hash tells the runs apart.
+:::
 
 ## Keep the agent independent of Probelauf
 

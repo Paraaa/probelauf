@@ -51,7 +51,7 @@ With `--env`, `validate` starts the system and checks that `describe()` and `cal
 
 ## Draft
 
-Start with three traces; each takes a minute or so with a small local model. `c-002` is the wrong thumbs-up from above, `c-004` a correctly recorded payment, `c-005` a reminder for "Mark" when two customers match:
+Start with three traces; each one takes several model calls, so expect a short wait. `c-002` is the wrong thumbs-up from above, `c-004` a correctly recorded payment, `c-005` a reminder for "Mark" when two customers match:
 
 ```bash
 uv run probelauf draft --only 'c-00[245]'

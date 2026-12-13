@@ -99,6 +99,4 @@ If more than 10 % of a run's attempts are errors, `compare` warns that the compa
 |---|---|---|
 | `LlmError` | A request to a model server failed. | Server not running or wrong `base_url`, unknown model name, rejected request. Stops `draft` when the drafter fails; for the extractor it becomes an `ExtractionError`; for the optimizer, `optimize` skips the round and the report says why. |
 
-## In the code
-
-Each subpackage defines its errors in its own `exceptions.py`: [`core`](../../src/probelauf/core/exceptions.py), [`project`](../../src/probelauf/project/exceptions.py), [`running`](../../src/probelauf/running/exceptions.py), [`comparing`](../../src/probelauf/comparing/exceptions.py), [`drafting`](../../src/probelauf/drafting/exceptions.py), [`optimizing`](../../src/probelauf/optimizing/exceptions.py). `ProbelaufError` and `LlmError` are in [`exceptions.py`](../../src/probelauf/exceptions.py). The runner wraps exceptions into `AttemptError`s in [`running/run.py`](../../src/probelauf/running/run.py).
+The code behind this page: [Architecture](../architecture.md#errors).

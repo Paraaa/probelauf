@@ -1,4 +1,4 @@
-# 8. Comparing runs
+# Comparing runs
 
 Comparing answers the question Probelauf exists for: **what did my change break or fix?** You compare a **baseline** run (e.g. the production config) with a **candidate** run (the change), on the same benchmark.
 
@@ -65,6 +65,8 @@ Then come the scenarios, in this order: `broke`, the `noise` scenarios that got 
 
 `compare --format json` writes the comparison for other tools. The JSON is a `CompareReport`, the same model the text report is rendered from: both runs with their metrics, the benchmark, the changed axes, the warnings, every forbidden call of the candidate, and one entry per scenario with its `class`, whether it `got_worse`, the outcome on both sides and every attempt that didn't pass, with its failed checks and their details.
 
+::: details An example of the JSON report
+
 ```json
 {
   "version": 2,
@@ -80,10 +82,8 @@ Then come the scenarios, in this order: `broke`, the `noise` scenarios that got 
 }
 ```
 
+:::
+
 The full JSON schema is published at [`/schema/compare-report.json`](/schema/compare-report.json); a test keeps it in sync with the model. `version` is bumped on incompatible changes.
 
-## In the code
-
-- [`comparing/compare.py`](../../src/probelauf/comparing/compare.py): `compare()`, `metrics()`, and the `Comparison`, `ScenarioComparison`, `ForbiddenCall`, `Outcome` and `Metrics` types. Both functions are pure: they take loaded runs and touch no files. `compare()` raises `CompareError` for runs that can't be compared.
-- [`comparing/reports.py`](../../src/probelauf/comparing/reports.py): `compare_report()` builds the `CompareReport` that `compare` prints, as JSON or for the terminal; `run_report()`, `run_list()` and `attempts_report()` build the models of `run`, `runs` and `show`
-- [`cli/render.py`](../../src/probelauf/cli/render.py): the terminal view of each model
+The code behind this page: [Architecture](../architecture.md#comparing-runs).

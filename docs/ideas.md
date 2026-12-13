@@ -1,5 +1,9 @@
 # Ideas
 
+::: warning Not built
+Nothing on this page exists in Probelauf yet. These are ideas for later versions, kept for contributors; none of them is decided.
+:::
+
 Ideas beyond v1. The plan for v1 is in [TASKS.md](../TASKS.md); nothing here is decided. When an idea is accepted, move it into `TASKS.md` and record the decision in [decisions.md](decisions.md).
 
 ## Variant generator: mutating traces and scenarios
@@ -200,6 +204,10 @@ Scenarios test one turn: the history up to the cut is given, and only the turn u
 ## Ready-made trace sources
 
 Shipped `TraceSource` adapters for common formats: the OpenTelemetry GenAI semantic conventions, and exports from Langfuse and LangSmith. Probelauf reads its own trace JSON format from a directory, and anything else needs a `TraceSource` in Python; adapters for these formats would remove that step.
+
+## Model changes the config hash can't see
+
+The config hash only covers the config file. An agent that reads its model from `.env`, as the examples do, can change model between two runs while `compare` reports the config as unchanged. Every attempt already records `usage.model`, so `compare` could warn when the models differ between the runs although the config hash is the same.
 
 ## Claude Code skills
 
