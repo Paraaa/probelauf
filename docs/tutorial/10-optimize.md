@@ -47,7 +47,9 @@ The whole optimization took 14 minutes: four runs on the training set and two sh
 
 The report at the bottom lists every round with its success rate and pass^k on the training set, and why it was kept or not. Below it, the best candidate and `degraded` are compared on the test set, the same way `compare` does it.
 
-On the training set the candidate went from 83% to 100%. On the test set both pass: `degraded` already passed `mark-paid-001`, so there was nothing to gain, and nothing was lost. With a single test scenario that's all the test set can tell you. On your own system, give it more scenarios before you trust a gain.
+On the training set the candidate went from 83% to 100%. On the test set both pass: `degraded` already passed `mark-paid-001`, so there was nothing to gain, and nothing was lost. With a single test scenario that's all the test set can tell you.
+
+This benchmark is an example, small enough to follow along. To trust a result, you want many scenarios, several for every behaviour you care about, so that both sets have some of each: see [How many scenarios](../concepts/14-optimizing.md#how-many-scenarios).
 
 ## Read what it proposes
 
