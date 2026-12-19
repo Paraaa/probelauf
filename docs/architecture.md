@@ -10,7 +10,7 @@ Everything lives in `src/probelauf/`, grouped into one subpackage per stage of t
 |---|---|
 | `_model.py` | The private base of every pydantic model: unknown fields rejected, frozen |
 | `_text.py` | Rendering values in messages, reports and prompts |
-| `llm.py` | `JsonCompleter`, the client for models that answer in JSON |
+| `llm.py` | `JsonCompleter` for OpenAI-compatible endpoints and `ClaudeCodeCompleter` for the user's Claude Code, the clients for models that answer in JSON |
 | **`cli/`** | **The `probelauf` command; the only place that imports rich** |
 | `cli/app.py` | The commands: each builds one output model and prints it, as JSON or rendered |
 | `cli/render.py` | One rich view per output model |
@@ -159,7 +159,7 @@ Page: [Drafting from traces](concepts/12-drafting.md).
 | [`drafting/truth.py`](../src/probelauf/drafting/truth.py) | `compute_ground_truth()`, `state_predicates()` |
 | [`drafting/pipeline.py`](../src/probelauf/drafting/pipeline.py) | `draft_traces()` (the pipeline), `validate_draft()` |
 | [`drafting/review.py`](../src/probelauf/drafting/review.py) | draft and review files, `approve()`, `reject()`, `processed_trace_ids()` |
-| [`llm.py`](../src/probelauf/llm.py) | `JsonCompleter`, the drafter's model client |
+| [`llm.py`](../src/probelauf/llm.py) | `JsonCompleter`, the model client of drafter, extractor and optimizer; `ClaudeCodeCompleter`, the optimizer's on Claude Code |
 
 ### Optimizing prompts
 

@@ -91,7 +91,8 @@ Probelauf reads its model endpoints from environment variables and from the near
 | `PROBELAUF_DRAFTER_MODEL` | drafting: model name. Required for `probelauf draft`. |
 | `PROBELAUF_DRAFTER_BASE_URL` | drafting: OpenAI-compatible endpoint |
 | `PROBELAUF_DRAFTER_API_KEY` | drafting: API key |
-| `PROBELAUF_OPTIMIZER_MODEL` | optimizing: model name. Required for `probelauf optimize` with the built-in optimizer. |
+| `PROBELAUF_OPTIMIZER_BACKEND` | optimizing: `openai` (default) for an OpenAI-compatible endpoint, or `claude-code` to use your installed Claude Code, see [The built-in optimizer](14-optimizing.md#on-claude-code) |
+| `PROBELAUF_OPTIMIZER_MODEL` | optimizing: model name. Required for `probelauf optimize` with the built-in optimizer, unless the backend is `claude-code` (then a Claude Code model alias, default `sonnet`). |
 | `PROBELAUF_OPTIMIZER_BASE_URL` | optimizing: OpenAI-compatible endpoint |
 | `PROBELAUF_OPTIMIZER_API_KEY` | optimizing: API key |
 | anything your agent or system needs | your adapters, not Probelauf itself; e.g. the agent's model endpoint and key |

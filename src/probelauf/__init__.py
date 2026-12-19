@@ -134,7 +134,7 @@ from probelauf.drafting.truth import (
     state_predicates,
 )
 from probelauf.exceptions import LlmError, ProbelaufError
-from probelauf.llm import ChatMessage, JsonCompleter, as_openai_messages
+from probelauf.llm import ChatMessage, ClaudeCodeCompleter, JsonCompleter, as_openai_messages
 from probelauf.optimizing.evaluate import (
     AttemptFeedback,
     Evaluation,
@@ -253,6 +253,7 @@ __all__ = [
     "ChatMessage",
     "Check",
     "CheckData",
+    "ClaudeCodeCompleter",
     "CompareError",
     "CompareReport",
     "Comparison",
