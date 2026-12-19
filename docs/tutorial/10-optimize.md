@@ -20,6 +20,10 @@ PROBELAUF_OPTIMIZER_MODEL=google/gemma-4-e4b
 
 A stronger model proposes better prompts. gemma is enough to see how it works.
 
+::: tip Claude Code as the optimizer
+If you have Claude Code, `PROBELAUF_OPTIMIZER_BACKEND=claude-code` uses it instead, with no endpoint to set up, see [On Claude Code](../concepts/14-optimizing.md#on-claude-code). The output below was measured with gemma.
+:::
+
 ## Two sets of scenarios
 
 An optimizer that is judged on the scenarios it learns from writes rules for exactly those scenarios. Whether its prompt is better or only fits them, you can't tell. So Probelauf splits the benchmark in two:

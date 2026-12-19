@@ -2,18 +2,20 @@
 
 Each endpoint has its own prefix: ``PROBELAUF_EXTRACTOR_`` for the fact extractor,
 ``PROBELAUF_DRAFTER_`` for the scenario drafter and ``PROBELAUF_OPTIMIZER_`` for the optimizer,
-each with ``MODEL``, ``BASE_URL`` and ``API_KEY``. A variable in the environment wins over the
-same one in ``.env``; an empty value counts as unset. The ``.env`` file is only read, never
-loaded into ``os.environ``, so the system under test reads its own settings.
+each with ``MODEL``, ``BASE_URL`` and ``API_KEY``. The optimizer can instead use the user's
+Claude Code: ``PROBELAUF_OPTIMIZER_BACKEND=claude-code``. A variable in the environment wins
+over the same one in ``.env``; an empty value counts as unset. The ``.env`` file is only read,
+never loaded into ``os.environ``, so the system under test reads its own settings.
 """
 
 from pathlib import Path
-from typing import ClassVar, Self
+from typing import Any, ClassVar, Literal, Self, cast
 
 from openai import OpenAI
-from pydantic import HttpUrl, SecretStr, ValidationError
+from pydantic import HttpUrl, SecretStr, ValidationError, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from probelauf.constants import CLAUDE_CODE_DEFAULT_MODEL
 from probelauf.project.constants import ENV_FILE
 from probelauf.project.exceptions import ConfigError
 
@@ -142,9 +144,31 @@ class DrafterEndpoint(ModelEndpoint):
     purpose: ClassVar[str] = "drafting"
 
 
+Backend = Literal["openai", "claude-code"]
+"""Where a model runs: an OpenAI-compatible endpoint, or the user's installed Claude Code."""
+
+
 class OptimizerEndpoint(ModelEndpoint):
-    """The built-in optimizer, from ``PROBELAUF_OPTIMIZER_*``. Needed for ``probelauf optimize``."""
+    """The built-in optimizer, from ``PROBELAUF_OPTIMIZER_*``. Needed for ``probelauf optimize``.
+
+    Attributes:
+        backend (Backend): ``"openai"`` (default) for an OpenAI-compatible endpoint, or
+            ``"claude-code"`` to run the user's ``claude`` headless. With ``claude-code``,
+            ``MODEL`` is a Claude Code model alias or name and defaults to
+            :data:`~probelauf.constants.CLAUDE_CODE_DEFAULT_MODEL`; ``BASE_URL`` and
+            ``API_KEY`` are ignored.
+    """
 
     model_config = SettingsConfigDict(env_prefix="PROBELAUF_OPTIMIZER_")
 
     purpose: ClassVar[str] = "optimizing prompts"
+
+    backend: Backend = "openai"
+
+    @model_validator(mode="before")
+    @classmethod
+    def _default_claude_model(cls, data: Any) -> Any:
+        """Use the default model for ``claude-code`` when none is set."""
+        if isinstance(data, dict) and data.get("backend") == "claude-code":
+            return {"model": CLAUDE_CODE_DEFAULT_MODEL} | cast(dict[str, Any], data)
+        return data
