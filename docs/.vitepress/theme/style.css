@@ -91,3 +91,43 @@ html:not(.dark) .vp-doc .dark-only {
   text-align: left;
   hyphens: manual;
 }
+
+/* A larger first paragraph that says what the page is about. */
+.vp-doc p.lead {
+  font-size: 18px;
+  line-height: 30px;
+  color: var(--vp-c-text-1);
+}
+
+/* A list of links shown as cards, e.g. where to go from the overview. */
+.vp-doc ul.link-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  margin: 24px 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.vp-doc ul.link-cards li {
+  margin: 0;
+  text-align: left;
+}
+.vp-doc ul.link-cards a {
+  display: block;
+  height: 100%;
+  padding: 16px 20px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 12px;
+  background: var(--vp-c-bg-soft);
+  color: var(--vp-c-text-2);
+  font-weight: 400;
+  text-decoration: none;
+  transition: border-color 0.2s;
+}
+.vp-doc ul.link-cards a:hover {
+  border-color: var(--vp-c-brand-1);
+}
+.vp-doc ul.link-cards a strong {
+  color: var(--vp-c-brand-1);
+  font-size: 16px;
+}

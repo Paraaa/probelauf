@@ -1,9 +1,11 @@
-![Probelauf](/brand/probelauf-logo.svg){.page-logo .light-only}
-![Probelauf](/brand/probelauf-logo-dark.svg){.page-logo .dark-only}
-
 # Overview
 
-This page explains how Probelauf fits together. To get it running on your agent right away, see the [quickstart](quickstart.md). To learn it on an example, follow the [tutorial](../tutorial/index.md).
+Probelauf tests an AI agent that works with tools the way you test code: real situations as tests, a right outcome that comes from your own system, several runs instead of one, and a report of what a change broke. This page shows how the parts fit together.
+{.lead}
+
+- [**Run it on your agent**<br>Install, connect your system and run the first tests.](quickstart.md)
+- [**Learn it on an example**<br>Every step on a ready-made invoicing system.](../tutorial/index.md)
+{.link-cards}
 
 ## In short
 
