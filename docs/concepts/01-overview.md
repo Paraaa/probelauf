@@ -1,6 +1,6 @@
 # Overview
 
-Probelauf turns real conversations into tests for your AI agent and shows what a change broke or fixed. This page is a short overview with links to the details.
+Probelauf turns real conversations into tests for your AI agent and shows what a change broke or fixed. This page is a short overview.
 {.lead}
 
 - [**Run it on your agent**<br>Install, connect your system and run the first tests.](quickstart.md)
