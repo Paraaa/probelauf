@@ -9,9 +9,14 @@ import pytest
 from probelauf import (
     ChatMessage,
     ClaudeCodeCompleter,
+    DrafterEndpoint,
+    Extractor,
+    ExtractorEndpoint,
+    JsonCompleter,
     LlmError,
     LlmOptimizer,
     OptimizerEndpoint,
+    completer_from_settings,
 )
 
 SCHEMA = {"type": "object", "properties": {"n": {"type": "integer"}}, "required": ["n"]}
@@ -157,3 +162,60 @@ def test_openai_stays_the_default_backend(tmp_path: Path) -> None:
 def test_real_claude_code_answers_with_the_schema() -> None:
     reply = ClaudeCodeCompleter("haiku").complete(MESSAGES, SCHEMA)
     assert isinstance(json.loads(reply)["n"], int)
+
+
+@pytest.fixture
+def _no_drafter_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    for field in ("MODEL", "BASE_URL", "API_KEY", "BACKEND"):
+        monkeypatch.delenv(f"PROBELAUF_DRAFTER_{field}", raising=False)
+
+
+@pytest.mark.usefixtures("_no_drafter_env")
+def test_drafter_on_claude_code(tmp_path: Path) -> None:
+    env = tmp_path / ".env"
+    env.write_text("PROBELAUF_DRAFTER_BACKEND=claude-code\n")
+    completer = completer_from_settings(DrafterEndpoint.load(env))
+    assert isinstance(completer, ClaudeCodeCompleter)
+    assert completer.model == "claude-code/sonnet"
+
+
+@pytest.mark.usefixtures("_no_drafter_env")
+def test_drafter_on_an_endpoint_by_default(tmp_path: Path) -> None:
+    env = tmp_path / ".env"
+    env.write_text("PROBELAUF_DRAFTER_MODEL=local\nPROBELAUF_DRAFTER_BASE_URL=http://x/v1\n")
+    completer = completer_from_settings(DrafterEndpoint.load(env))
+    assert isinstance(completer, JsonCompleter)
+    assert completer.model == "local"
+
+
+@pytest.fixture
+def _no_extractor_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    for field in ("MODEL", "BASE_URL", "API_KEY", "BACKEND"):
+        monkeypatch.delenv(f"PROBELAUF_EXTRACTOR_{field}", raising=False)
+
+
+@pytest.mark.usefixtures("_no_extractor_env")
+def test_extractor_on_claude_code(tmp_path: Path) -> None:
+    env = tmp_path / ".env"
+    env.write_text("PROBELAUF_EXTRACTOR_BACKEND=claude-code\nPROBELAUF_EXTRACTOR_MODEL=haiku\n")
+    extractor = Extractor.from_settings(ExtractorEndpoint.load(env))
+    assert extractor.model == "claude-code/haiku"
+    assert extractor.client is None
+
+
+def test_extractor_reads_facts_through_claude_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    claude = _fake_claude(tmp_path, json.dumps(OK | {"structured_output": {"total": 899.0}}))
+    extractor = Extractor("haiku", backend="claude-code")
+    monkeypatch.setattr(extractor, "_completer", ClaudeCodeCompleter("haiku", command=str(claude)))
+    facts = extractor.extract("How much is open?", "899 EUR are open.", {"total": 899.0})
+    assert facts == {"total": 899.0}
+    call = _call(tmp_path)
+    assert "899 EUR are open." in call["stdin"]
+    assert "899.0" not in call["stdin"]
+
+
+def test_openai_extractor_needs_a_client() -> None:
+    with pytest.raises(ValueError, match="needs a client"):
+        Extractor("local")

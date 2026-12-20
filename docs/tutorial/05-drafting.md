@@ -39,6 +39,10 @@ Replace `.probelauf/probelauf.toml` with its final version:
 
 Set the drafter endpoint in `.env` (`PROBELAUF_DRAFTER_MODEL`, `_BASE_URL`, `_API_KEY`). Drafting is harder than extracting facts, so use the strongest model you have.
 
+::: tip Claude Code as the drafter
+If you have Claude Code, `PROBELAUF_DRAFTER_BACKEND=claude-code` uses it instead, with no endpoint to set up, see [Drafting from traces](../concepts/12-drafting.md#settings).
+:::
+
 ```bash
 uv run probelauf validate --env
 ```

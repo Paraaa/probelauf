@@ -18,7 +18,7 @@ from openai.types.chat.completion_create_params import ResponseFormat
 from probelauf._model import Model
 from probelauf.constants import CLAUDE_CODE_COMMAND, CLAUDE_CODE_FLAGS, CLAUDE_CODE_TIMEOUT
 from probelauf.exceptions import LlmError
-from probelauf.project.settings import ModelEndpoint
+from probelauf.project.settings import BackendEndpoint, ModelEndpoint
 
 
 class ChatMessage(Model):
@@ -252,3 +252,21 @@ def _transcript(messages: list[ChatMessage]) -> str:
     if len(messages) == 1:
         return messages[0].content
     return "\n\n".join(f"[{m.role}]\n{m.content}" for m in messages)
+
+
+def completer_from_settings(
+    settings: BackendEndpoint, *, schema_name: str = "reply"
+) -> JsonCompleter | ClaudeCodeCompleter:
+    """Create the completer an endpoint's ``backend`` asks for.
+
+    Args:
+        settings (BackendEndpoint): E.g. :class:`~probelauf.project.settings.DrafterEndpoint`.
+        schema_name (str): Name of the schema in requests to an OpenAI-compatible endpoint.
+
+    Returns:
+        JsonCompleter | ClaudeCodeCompleter: A :class:`ClaudeCodeCompleter` for
+        ``claude-code``, otherwise a :class:`JsonCompleter` on the endpoint.
+    """
+    if settings.backend == "claude-code":
+        return ClaudeCodeCompleter(settings.model)
+    return JsonCompleter(settings.model, settings.client(), schema_name=schema_name)

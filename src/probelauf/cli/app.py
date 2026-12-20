@@ -39,7 +39,7 @@ from probelauf.drafting.draft import DraftModel
 from probelauf.drafting.pipeline import draft_traces
 from probelauf.drafting.review import DraftList, approve, list_drafts, reject
 from probelauf.exceptions import ProbelaufError
-from probelauf.llm import JsonCompleter
+from probelauf.llm import completer_from_settings
 from probelauf.optimizing.optimize import optimize
 from probelauf.optimizing.optimizer import Optimizer, load_optimizer
 from probelauf.project.config import Project, load_project
@@ -283,7 +283,7 @@ def run_command(
 
 def _draft_model(project: Project) -> DraftModel:
     """The drafter model from ``PROBELAUF_DRAFTER_*``. Tests replace this function."""
-    return JsonCompleter.from_settings(DrafterEndpoint.load(find_env_file(project.root.parent)))
+    return completer_from_settings(DrafterEndpoint.load(find_env_file(project.root.parent)))
 
 
 @app.command("draft")

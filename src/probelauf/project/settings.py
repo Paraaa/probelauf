@@ -2,8 +2,8 @@
 
 Each endpoint has its own prefix: ``PROBELAUF_EXTRACTOR_`` for the fact extractor,
 ``PROBELAUF_DRAFTER_`` for the scenario drafter and ``PROBELAUF_OPTIMIZER_`` for the optimizer,
-each with ``MODEL``, ``BASE_URL`` and ``API_KEY``. The optimizer can instead use the user's
-Claude Code: ``PROBELAUF_OPTIMIZER_BACKEND=claude-code``. A variable in the environment wins
+each with ``MODEL``, ``BASE_URL`` and ``API_KEY``. Each can instead use the
+user's Claude Code: ``<prefix>BACKEND=claude-code``. A variable in the environment wins
 over the same one in ``.env``; an empty value counts as unset. The ``.env`` file is only read,
 never loaded into ``os.environ``, so the system under test reads its own settings.
 """
@@ -128,28 +128,12 @@ class ModelEndpoint(BaseSettings):
         )
 
 
-class ExtractorEndpoint(ModelEndpoint):
-    """The fact extractor, from ``PROBELAUF_EXTRACTOR_*``. Needed for ``answer_facts``."""
-
-    model_config = SettingsConfigDict(env_prefix="PROBELAUF_EXTRACTOR_")
-
-    purpose: ClassVar[str] = "fact extraction (scenarios with answer_facts)"
-
-
-class DrafterEndpoint(ModelEndpoint):
-    """The scenario drafter, from ``PROBELAUF_DRAFTER_*``. Needed for ``probelauf draft``."""
-
-    model_config = SettingsConfigDict(env_prefix="PROBELAUF_DRAFTER_")
-
-    purpose: ClassVar[str] = "drafting"
-
-
 Backend = Literal["openai", "claude-code"]
 """Where a model runs: an OpenAI-compatible endpoint, or the user's installed Claude Code."""
 
 
-class OptimizerEndpoint(ModelEndpoint):
-    """The built-in optimizer, from ``PROBELAUF_OPTIMIZER_*``. Needed for ``probelauf optimize``.
+class BackendEndpoint(ModelEndpoint):
+    """An endpoint that can also run on the user's Claude Code: ``<prefix>BACKEND``.
 
     Attributes:
         backend (Backend): ``"openai"`` (default) for an OpenAI-compatible endpoint, or
@@ -158,10 +142,6 @@ class OptimizerEndpoint(ModelEndpoint):
             :data:`~probelauf.constants.CLAUDE_CODE_DEFAULT_MODEL`; ``BASE_URL`` and
             ``API_KEY`` are ignored.
     """
-
-    model_config = SettingsConfigDict(env_prefix="PROBELAUF_OPTIMIZER_")
-
-    purpose: ClassVar[str] = "optimizing prompts"
 
     backend: Backend = "openai"
 
@@ -172,3 +152,27 @@ class OptimizerEndpoint(ModelEndpoint):
         if isinstance(data, dict) and data.get("backend") == "claude-code":
             return {"model": CLAUDE_CODE_DEFAULT_MODEL} | cast(dict[str, Any], data)
         return data
+
+
+class ExtractorEndpoint(BackendEndpoint):
+    """The fact extractor, from ``PROBELAUF_EXTRACTOR_*``. Needed for ``answer_facts``."""
+
+    model_config = SettingsConfigDict(env_prefix="PROBELAUF_EXTRACTOR_")
+
+    purpose: ClassVar[str] = "fact extraction (scenarios with answer_facts)"
+
+
+class DrafterEndpoint(BackendEndpoint):
+    """The scenario drafter, from ``PROBELAUF_DRAFTER_*``. Needed for ``probelauf draft``."""
+
+    model_config = SettingsConfigDict(env_prefix="PROBELAUF_DRAFTER_")
+
+    purpose: ClassVar[str] = "drafting"
+
+
+class OptimizerEndpoint(BackendEndpoint):
+    """The built-in optimizer, from ``PROBELAUF_OPTIMIZER_*``. Needed for ``probelauf optimize``."""
+
+    model_config = SettingsConfigDict(env_prefix="PROBELAUF_OPTIMIZER_")
+
+    purpose: ClassVar[str] = "optimizing prompts"
