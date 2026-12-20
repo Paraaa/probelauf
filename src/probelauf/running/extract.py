@@ -7,6 +7,7 @@ compares the extracted values with the expected ones (:func:`compare_facts`).
 
 import json
 import math
+from pathlib import Path
 from typing import Any, Protocol, Self, TypeGuard, cast, runtime_checkable
 
 from openai import OpenAI
@@ -15,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError, create_m
 from probelauf.core.scenario import Fact
 from probelauf.exceptions import LlmError
 from probelauf.llm import ChatMessage, ClaudeCodeCompleter, JsonCompleter
-from probelauf.project.settings import Backend, ExtractorEndpoint
+from probelauf.project.settings import Backend, ModelSettings
 from probelauf.project.store import Check, CheckData
 from probelauf.running.constants import (
     ABS_TOLERANCE,
@@ -90,19 +91,22 @@ class Extractor:
         return self._completer.client if isinstance(self._completer, JsonCompleter) else None
 
     @classmethod
-    def from_settings(cls, settings: ExtractorEndpoint) -> Self:
-        """Configure from the ``PROBELAUF_EXTRACTOR_*`` settings.
+    def from_settings(cls, settings: ModelSettings, env_file: Path | None = None) -> Self:
+        """Configure from ``[models.extractor]`` in ``probelauf.toml``.
 
         Args:
-            settings (ExtractorEndpoint): From
-                :meth:`~probelauf.project.settings.ModelEndpoint.load`.
+            settings (ModelSettings): Usually ``project.models.extractor``.
+            env_file (Path | None): Where to look for the API key of an ``openai`` backend.
 
         Returns:
             Extractor: The configured extractor.
+
+        Raises:
+            ConfigError: The named API key variable isn't set.
         """
         if settings.backend == "claude-code":
-            return cls(settings.model, backend="claude-code")
-        return cls(settings.model, settings.client())
+            return cls(settings.model_name, backend="claude-code")
+        return cls(settings.model_name, settings.client(env_file))
 
     @property
     def model(self) -> str:

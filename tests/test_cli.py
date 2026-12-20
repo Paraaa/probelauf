@@ -46,9 +46,7 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "tool_calls: " + str(["get_invoices"] * 7) + "\n"
     )
     monkeypatch.chdir(tmp_path)
-    monkeypatch.delenv("PROBELAUF_EXTRACTOR_BASE_URL", raising=False)
-    monkeypatch.setenv("PROBELAUF_EXTRACTOR_MODEL", "fake-extractor")
-    monkeypatch.setattr(Extractor, "from_settings", lambda _settings: FakeExtractor())
+    monkeypatch.setattr(Extractor, "from_settings", lambda *_args: FakeExtractor())
     return tmp_path
 
 
@@ -146,8 +144,9 @@ def test_run_benchmark_with_k_and_only(project: Path) -> None:
 def test_run_errors_are_one_line(project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert _error(_cli("run", "-c", "nope")).startswith("error: config 'nope' not found")
 
-    monkeypatch.delenv("PROBELAUF_EXTRACTOR_MODEL")
-    assert "PROBELAUF_EXTRACTOR_MODEL" in _error(_cli("run", "-c", "baseline"))
+    toml = project / ".probelauf" / "probelauf.toml"
+    toml.write_text(toml.read_text() + '\n[models.extractor]\nbackend = "openai"\n')
+    assert "needs a model" in _error(_cli("run", "-c", "baseline"))
 
 
 def test_debug_shows_the_exception(project: Path) -> None:

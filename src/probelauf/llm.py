@@ -3,7 +3,8 @@
 import json
 import subprocess
 import tempfile
-from typing import Any, Literal, Self, cast
+from pathlib import Path
+from typing import Any, Literal, cast
 
 import openai
 from openai import OpenAI
@@ -18,7 +19,7 @@ from openai.types.chat.completion_create_params import ResponseFormat
 from probelauf._model import Model
 from probelauf.constants import CLAUDE_CODE_COMMAND, CLAUDE_CODE_FLAGS, CLAUDE_CODE_TIMEOUT
 from probelauf.exceptions import LlmError
-from probelauf.project.settings import BackendEndpoint, ModelEndpoint
+from probelauf.project.settings import ModelSettings
 
 
 class ChatMessage(Model):
@@ -89,18 +90,6 @@ class JsonCompleter:
         self.schema_name = schema_name
         self._json_schema_supported = True
 
-    @classmethod
-    def from_settings(cls, settings: ModelEndpoint) -> Self:
-        """Configure from an endpoint's settings.
-
-        Args:
-            settings (ModelEndpoint): E.g. :class:`~probelauf.project.settings.DrafterEndpoint`.
-
-        Returns:
-            JsonCompleter: The configured completer.
-        """
-        return cls(settings.model, settings.client())
-
     @property
     def model(self) -> str:
         """str: Model name."""
@@ -167,18 +156,19 @@ class ClaudeCodeCompleter:
         self,
         model: str,
         *,
-        command: str = CLAUDE_CODE_COMMAND,
+        command: str | None = None,
         timeout: float = CLAUDE_CODE_TIMEOUT,
     ) -> None:
         """Create a completer.
 
         Args:
             model (str): Model alias or name for ``--model``, e.g. ``"sonnet"``.
-            command (str): The Claude Code executable.
+            command (str | None): The Claude Code executable, default
+                :data:`~probelauf.constants.CLAUDE_CODE_COMMAND`.
             timeout (float): Seconds one call may take.
         """
         self._model = model
-        self.command = command
+        self.command = command or CLAUDE_CODE_COMMAND
         self.timeout = timeout
 
     @property
@@ -255,18 +245,22 @@ def _transcript(messages: list[ChatMessage]) -> str:
 
 
 def completer_from_settings(
-    settings: BackendEndpoint, *, schema_name: str = "reply"
+    settings: ModelSettings, env_file: Path | None = None, *, schema_name: str = "reply"
 ) -> JsonCompleter | ClaudeCodeCompleter:
-    """Create the completer an endpoint's ``backend`` asks for.
+    """Create the completer a role's ``backend`` asks for.
 
     Args:
-        settings (BackendEndpoint): E.g. :class:`~probelauf.project.settings.DrafterEndpoint`.
+        settings (ModelSettings): A role from ``[models]``, e.g. ``project.models.drafter``.
+        env_file (Path | None): Where to look for the API key of an ``openai`` backend.
         schema_name (str): Name of the schema in requests to an OpenAI-compatible endpoint.
 
     Returns:
         JsonCompleter | ClaudeCodeCompleter: A :class:`ClaudeCodeCompleter` for
         ``claude-code``, otherwise a :class:`JsonCompleter` on the endpoint.
+
+    Raises:
+        ConfigError: The named API key variable isn't set.
     """
     if settings.backend == "claude-code":
-        return ClaudeCodeCompleter(settings.model)
-    return JsonCompleter(settings.model, settings.client(), schema_name=schema_name)
+        return ClaudeCodeCompleter(settings.model_name)
+    return JsonCompleter(settings.model_name, settings.client(env_file), schema_name=schema_name)

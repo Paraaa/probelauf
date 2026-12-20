@@ -4,9 +4,15 @@ CLAUDE_CODE_COMMAND = "claude"
 """The Claude Code executable that :class:`~probelauf.llm.ClaudeCodeCompleter` starts."""
 
 CLAUDE_CODE_DEFAULT_MODEL = "sonnet"
-"""Model alias for the ``claude-code`` backend when ``<prefix>MODEL`` isn't set.
+"""Model alias for the ``claude-code`` backend when ``probelauf.toml`` names no model.
 
 Not the largest model, so a run doesn't use up the plan's limits.
+"""
+
+CLAUDE_CODE_EXTRACTOR_MODEL = "haiku"
+"""Model alias for the fact extractor when ``probelauf.toml`` has no ``[models.extractor]``.
+
+Reading facts out of a short reply is easy, and the extractor runs once per attempt.
 """
 
 CLAUDE_CODE_TIMEOUT = 600.0

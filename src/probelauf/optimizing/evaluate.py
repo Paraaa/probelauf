@@ -27,7 +27,6 @@ from probelauf.core.toolcall import ToolCall
 from probelauf.optimizing.exceptions import OptimizeError
 from probelauf.optimizing.prompts import Prompts, apply_prompts, read_prompts
 from probelauf.project.config import AgentConfig, Project, load_agent_config
-from probelauf.project.settings import ExtractorEndpoint, find_env_file
 from probelauf.project.store import Run, Status, load_benchmark, load_run, load_transcript
 from probelauf.running.events import Notice, RunEvent, RunListener
 from probelauf.running.extract import Extractor, FactExtractor
@@ -131,13 +130,12 @@ class Evaluator:
             benchmark (str): A released benchmark; optimizing needs a fixed set of scenarios.
             k (int | None): Repeats per scenario, defaults to the project's ``k``.
             extractor (FactExtractor | None): Fact extractor for ``answer_facts``. Defaults
-                to one from :class:`~probelauf.project.settings.ExtractorEndpoint` if a
-                scenario needs one.
+                to the project's ``[models.extractor]`` if a scenario needs one.
             on_event (RunListener | None): Receives the events of every run.
 
         Raises:
             ConfigError: The config can't be loaded, or a scenario needs a fact extractor
-                and ``PROBELAUF_EXTRACTOR_*`` isn't set.
+                whose API key isn't set.
             StoreError: The benchmark doesn't exist or doesn't match its scenarios.
         """
         self.project = project
@@ -147,8 +145,7 @@ class Evaluator:
         self.settings = project.optimize
         self._scenarios = load_benchmark(project, benchmark)
         if extractor is None and any(s.expected.answer_facts for s in self._scenarios):
-            settings = ExtractorEndpoint.load(find_env_file(project.root.parent))
-            extractor = Extractor.from_settings(settings)
+            extractor = Extractor.from_settings(project.models.extractor, project.env_file)
         self._extractor = extractor
         self._on_event = on_event
         self._stack = ExitStack()

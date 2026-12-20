@@ -8,7 +8,7 @@ import pytest
 from fakes import FakeAgent, FakeEnvironment
 from openai.types.chat import ChatCompletion
 
-from probelauf import AgentTurn, ExtractorEndpoint, find_env_file, load_run, load_scenario
+from probelauf import AgentTurn, ModelSettings, load_run, load_scenario
 from probelauf.core.scenario import Fact
 from probelauf.project.config import AgentConfig, load_project
 from probelauf.running.exceptions import ExtractionError
@@ -204,10 +204,9 @@ def test_network_errors_raise() -> None:
         extractor.extract(QUESTION, REPLY, FACTS)
 
 
-def test_from_settings(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("PROBELAUF_EXTRACTOR_MODEL", "gemma")
-    monkeypatch.setenv("PROBELAUF_EXTRACTOR_BASE_URL", "http://127.0.0.1:1234/v1")
-    extractor = Extractor.from_settings(ExtractorEndpoint.load(None))
+def test_from_settings() -> None:
+    settings = ModelSettings(backend="openai", model="gemma", base_url="http://127.0.0.1:1234/v1")
+    extractor = Extractor.from_settings(settings)
     assert extractor.model == "gemma"
     assert extractor.client is not None
     assert str(extractor.client.base_url).startswith("http://127.0.0.1:1234/v1")
@@ -298,10 +297,8 @@ def test_extractor_failure_is_an_error(tmp_path: Path) -> None:
 
 @pytest.mark.e2e
 def test_e2e_real_extractor_on_hand_written_replies() -> None:
-    settings = ExtractorEndpoint.find(find_env_file(Path.cwd()))
-    if settings is None:
-        pytest.fail("set PROBELAUF_EXTRACTOR_MODEL (see .env.example)")
-    extractor = Extractor.from_settings(settings)
+    project = load_project(Path(__file__).resolve().parents[1] / "examples" / "invoicing")
+    extractor = Extractor.from_settings(project.models.extractor, project.env_file)
     question = "Did Mark Weber pay all his invoices from the past three months?"
     facts: dict[str, Fact] = {"unpaid": ["INV-1043"], "all_paid": False}
 

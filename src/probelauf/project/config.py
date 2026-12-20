@@ -4,7 +4,7 @@ Everything Probelauf owns lives in one ``.probelauf/`` folder at the root of the
 under test, separate from the system's own code::
 
     .probelauf/
-        probelauf.toml   adapters and run settings
+        probelauf.toml   adapters, run settings and models
         scenarios/       scenario YAML files
         configs/         agent config YAML files
         drafts/          drafted scenarios waiting for review
@@ -39,6 +39,7 @@ from probelauf.project.constants import (
     PROJECT_FILE,
 )
 from probelauf.project.exceptions import ConfigError
+from probelauf.project.settings import ModelsSettings, find_env_file
 
 
 class _Adapters(Model):
@@ -98,6 +99,7 @@ class _ProjectFile(Model):
     run: _Run = _Run()
     draft: _Draft = _Draft()
     optimize: _Optimize = _Optimize()
+    models: ModelsSettings = ModelsSettings()
     pricing: dict[str, Price] = {}
 
 
@@ -197,6 +199,7 @@ class Project:
         configs_dir (Path): Absolute path of the agent configs directory.
         draft (DraftSettings): Settings for drafting scenarios from traces.
         optimize (OptimizeSettings): Settings for optimizing prompts.
+        models (ModelsSettings): The models of extractor, drafter and optimizer.
         pricing (dict[str, Price]): Model name to its :class:`Price`, for the cost of runs.
     """
 
@@ -211,6 +214,12 @@ class Project:
     draft: DraftSettings
     pricing: dict[str, Price] = field(default_factory=dict[str, Price])
     optimize: OptimizeSettings = field(default_factory=OptimizeSettings)
+    models: ModelsSettings = field(default_factory=ModelsSettings)
+
+    @property
+    def env_file(self) -> Path | None:
+        """Path | None: The nearest ``.env`` above the project, where API keys may be."""
+        return find_env_file(self.root.parent)
 
     @property
     def benchmarks_dir(self) -> Path:
@@ -340,6 +349,7 @@ def load_project(path: str | Path = ".") -> Project:
             tool_descriptions_field=parsed.optimize.tool_descriptions_field or None,
             optimizer=parsed.optimize.optimizer,
         ),
+        models=parsed.models,
     )
 
 

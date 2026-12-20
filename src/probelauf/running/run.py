@@ -29,7 +29,6 @@ from probelauf.project.config import (
     load_agent_config,
 )
 from probelauf.project.constants import DEFAULT_MAX_STEPS, DRAFT
-from probelauf.project.settings import ExtractorEndpoint, find_env_file
 from probelauf.project.store import (
     Check,
     Result,
@@ -121,7 +120,7 @@ def run(
         split (Split | None): Run only the training or the test set, see
             :mod:`probelauf.core.split`. Recorded in ``run.json``.
         extractor (FactExtractor | None): Fact extractor for ``answer_facts``. Defaults to
-            one from :class:`~probelauf.project.settings.ExtractorEndpoint` if a scenario needs one.
+            the project's ``[models.extractor]`` if a scenario needs one.
         grade (Grader | None): Grades each repeat, see :data:`Grader`. Defaults to
             :func:`~probelauf.running.grade.grade` with ``extractor``.
         on_event (RunListener | None): Receives the progress, see
@@ -132,7 +131,7 @@ def run(
 
     Raises:
         ConfigError: The config or an adapter factory is invalid, or a scenario needs a fact
-            extractor and ``PROBELAUF_EXTRACTOR_*`` isn't set or is invalid.
+            extractor whose API key isn't set.
         ScenarioError: A scenario file is invalid (draft runs).
         StoreError: The benchmark doesn't exist or doesn't match its scenarios.
         RunError: No scenario matches ``scenario_filter`` and ``split``.
@@ -145,8 +144,7 @@ def run(
         if s.passes_inaction:
             emit(Notice(f"{s.id}: {INACTION_WARNING}"))
     if extractor is None and grade is None and any(s.expected.answer_facts for s in scenarios):
-        settings = ExtractorEndpoint.load(find_env_file(project.root.parent))
-        extractor = Extractor.from_settings(settings)
+        extractor = Extractor.from_settings(project.models.extractor, project.env_file)
 
     return run_scenarios(
         project.make_environment(),
