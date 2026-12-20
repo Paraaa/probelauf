@@ -10,32 +10,37 @@ This page explains how Probelauf fits together. To get it running on your agent 
 A tool-using agent is more than a model. Every answer depends on what goes into the model and on the tools it can call:
 
 ```mermaid
-flowchart TB
-  user(["user message"])
-  subgraph agent ["Your agent"]
-    direction LR
-    prompt["system prompt"]
-    tooldesc["tool descriptions"]
-    model["model and its settings"]
-    prompt ~~~ tooldesc ~~~ model
-  end
-  mcp["<b>MCP server</b><br/>your tools"]
-  data[("your data")]
+flowchart LR
+  user[/"user message"/]
+  prompt[/"system prompt"/]
+  tooldesc[/"tool descriptions"/]
+  model[/"model and its settings"/]
+  agent@{ icon: "lucide:bot", form: "rounded", label: "your agent", pos: "b", h: 48 }
+  mcp@{ icon: "lucide:server", form: "rounded", label: "MCP server", pos: "b", h: 48 }
+  api@{ icon: "lucide:cloud", form: "rounded", label: "your services", pos: "b", h: 48 }
+  data@{ icon: "lucide:database", form: "rounded", label: "your data", pos: "b", h: 48 }
+  code[/"their code"/]
   reply(["reply"])
   user --> agent
-  agent <-->|"tool calls and results"| mcp
-  mcp <--> data
+  prompt --> agent
+  tooldesc --> agent
+  model --> agent
+  agent <-->|"tool calls"| mcp
+  mcp <--> api
+  api <--> data
   agent --> reply
-  classDef yours fill:#fff1ea,stroke:#e0561f,stroke-width:2px,color:#172033
-  classDef probe fill:#eef3ff,stroke:#4a6fd6,stroke-width:1.5px,color:#172033
-  classDef you fill:#ffffff,stroke:#172033,stroke-width:1.5px,stroke-dasharray:5 4,color:#172033
+  agent ~~~ code
+  code -.-> mcp
+  code -.-> api
+  classDef input fill:#fdecec,stroke:#d93636,stroke-width:2px,color:#172033
+  classDef part fill:#f4f6fa,stroke:#7c8799,stroke-width:1.5px,color:#172033
   linkStyle default stroke:#7c8799,stroke-width:1.5px
-  linkStyle 0,1 stroke-width:0
-  class prompt,tooldesc,model,mcp,data yours
-  style agent fill:#fff8f4,stroke:#e0561f,stroke-width:2px,color:#172033
+  linkStyle 8 stroke-width:0
+  class user,prompt,tooldesc,model,code input
+  class agent,mcp,api,data part
 ```
 
-Each orange box is something you can change: the wording of the system prompt, a tool description, the model and its temperature, the tools on your MCP server, the data behind them. They depend on each other. A sentence added to the prompt can make the model call a tool it shouldn't. A new model reads the same tool description differently. Trying a few questions by hand tells you little, because the agent answers differently every time and the case that breaks is rarely the one you try. Asking another model whether the answers were good swaps one unreliable judge for another.
+Every red box is an input you can change: the user's message, the wording of the system prompt, a tool description, the model and its temperature, and the code of the MCP server and the services behind it. They depend on each other. A sentence added to the prompt can make the model call a tool it shouldn't. A new model reads the same tool description differently. Trying a few questions by hand tells you little, because the agent answers differently every time and the case that breaks is rarely the one you try. Asking another model whether the answers were good swaps one unreliable judge for another.
 
 Probelauf tests the change instead:
 

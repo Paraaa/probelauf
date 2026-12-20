@@ -4,11 +4,19 @@
 
 const BLOCKS = 'div.language-mermaid, div.mermaid[data-source]'
 let counter = 0
+let iconsRegistered = false
 
 export async function renderMermaid(): Promise<void> {
   const blocks = Array.from(document.querySelectorAll<HTMLElement>(BLOCKS))
   if (blocks.length === 0) return
   const { default: mermaid } = await import('mermaid')
+  // Open-source icons for icon shapes, e.g. `A@{ icon: "lucide:database", label: "data" }`.
+  if (!iconsRegistered) {
+    mermaid.registerIconPacks([
+      { name: 'lucide', loader: () => import('@iconify-json/lucide/icons.json').then((m) => m.default) },
+    ])
+    iconsRegistered = true
+  }
   const dark = document.documentElement.classList.contains('dark')
   mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default' })
   for (const block of blocks) {
