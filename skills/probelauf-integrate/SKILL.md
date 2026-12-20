@@ -9,7 +9,7 @@ Goal: `probelauf run -c baseline` works against the user's real system, with no 
 
 ## Rules
 
-- **Never run `probelauf approve`, `probelauf release` or `probelauf reject`.** You prepare; the user decides what becomes ground truth and what gets frozen.
+- **The user decides what becomes ground truth.** Run `probelauf approve` or `probelauf reject` only after going through that draft with the user and hearing their decision for it, never on your own judgment. Never run `probelauf release`: the user decides what gets frozen.
 - **Never weaken a scenario's expectations to make the agent pass.** Change a scenario only if it's wrong about the system.
 - **The agent's code doesn't import `probelauf`.** Only the adapters do, and only `from probelauf import ...`.
 - **Test hooks need consent.** If the system can't be reset, seeded or given a frozen clock, propose the smallest hook and ask before changing the system's code.

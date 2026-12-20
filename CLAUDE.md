@@ -17,7 +17,7 @@ Where to read up:
 Don't break these without a recorded decision:
 
 - Ground truth comes from the fixtures, the policy and executed reference calls, never from an LLM's opinion or a recorded trace. The only LLM use in grading is fact extraction.
-- An LLM may draft scenarios, but a person approves each one. Never run `probelauf approve` on your own.
+- An LLM may draft scenarios, but a person approves each one. Run `probelauf approve` or `reject` only after the person has seen that draft and said yes or no to it, never on your own judgment.
 - An optimizer may propose prompts, but a person adopts them: `optimize` writes a new config and never overwrites one. The optimizer never sees the test set.
 - Errors in the environment or the harness never count as agent failures: an `AttemptError` makes the attempt an `error`, never a `fail`.
 - Released benchmarks are immutable.

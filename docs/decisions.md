@@ -86,6 +86,7 @@ Decided on 2026-11-09 while planning drafting scenarios from traces; the tasks a
 - **Execution decides the state.** The expected state comes only from the diff of the reference calls (`derive_state`); predicates the drafter gives are guards that must hold.
 - **Expected failures are explicit.** A reference call can carry `expect_error: true` (unknown id in an error-handling scenario); an unexpected failure, or an expected one that succeeds, sends the draft back. A draft may also have no reference calls at all, when the agent should call nothing.
 - **Validation doesn't write runs.** Drafts are checked against the policy config with `run_attempt()`, so `baseline@draft` keeps meaning the newest real draft run.
+- **The person decides, not who types the command** (decided 2026-12-19). An agent such as Claude Code may run `approve` or `reject` once the person has gone through that draft with it and decided; it never approves on its own judgment. This makes iterating on scenarios together easier. It is a rule for agents and skills, not enforced in code: Probelauf can't tell who ran the command. `release` stays with the person.
 - **Drafter settings are environment variables**, `PROBELAUF_DRAFTER_*`, like the extractor's: the endpoint is deployment, not project content.
 
 ## Documentation
