@@ -221,7 +221,7 @@ Not part of v1. Let the user's own Claude Code serve the model roles, so setting
 - [x] Tests with a fake `claude`; an e2e test marked `e2e`
 - [x] `probelauf init --skills`: copy the skills into `.claude/skills/` of the project (skills are Markdown, so no `probelauf[skills]` extra); in an existing project it only copies, and updates, them
 - [x] A review skill (`skills/probelauf-review`): Claude goes through the drafts with the person, explains each scenario and what it would check, points out doubtful expectations, edits a draft on request, and runs `approve` or `reject` once the person has decided ([decision](docs/decisions.md#benchmark-creation))
-- [ ] Quickstart and tutorial use Claude Code as the default setup; the OpenAI-compatible endpoint (LM Studio etc.) stays documented as the alternative
+- [x] Quickstart and tutorial use Claude Code as the default setup for Probelauf's models; the OpenAI-compatible endpoint (LM Studio etc.) stays documented as the alternative, and the example agent keeps its Chat Completions server. The measured output stays gemma's, with a note
 - [x] Concept pages, settings reference, decision in `decisions.md`
 - [ ] Not now: an MCP server (`probelauf mcp`) for working interactively in a session; skills and the CLI cover it
 

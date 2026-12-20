@@ -37,11 +37,9 @@ Replace `.probelauf/probelauf.toml` with its final version:
 - **`traces`** names a function that returns the recorded conversations. The example ships one that reads its JSON chat logs; for your own system you'd read your logging backend, or export to Probelauf's own trace format and set `traces_dir` instead, see [Drafting from traces](../concepts/12-drafting.md#the-built-in-format).
 - **`policy_config`** names the config whose prompt defines correct behaviour. The drafter reads its rules ("ask when a name matches several customers"), never the config under test. Otherwise a worse prompt would draft scenarios that expect the worse behaviour.
 
-Set the drafter endpoint in `.env` (`PROBELAUF_DRAFTER_MODEL`, `_BASE_URL`, `_API_KEY`). Drafting is harder than extracting facts, so use the strongest model you have.
+The drafter runs on Claude Code, as set in `.env` in chapter 1 (`PROBELAUF_DRAFTER_BACKEND=claude-code`, model `sonnet`). Drafting is harder than extracting facts, so use a strong model; `PROBELAUF_DRAFTER_MODEL=opus` asks for a stronger one, at the cost of more of your plan's limits. The traces go to the drafter, so with real traces anonymize them first, see [Drafting from traces](../concepts/12-drafting.md#settings).
 
-::: tip Claude Code as the drafter
-If you have Claude Code, `PROBELAUF_DRAFTER_BACKEND=claude-code` uses it instead, with no endpoint to set up, see [Drafting from traces](../concepts/12-drafting.md#settings).
-:::
+The output below was drafted by gemma, a 4B model. It makes the kinds of mistakes this chapter is about more often than Claude does, but no drafter is free of them, so the review below applies to yours too.
 
 ```bash
 uv run probelauf validate --env
