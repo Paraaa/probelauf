@@ -34,6 +34,7 @@ Everything lives in `src/probelauf/`, grouped into one subpackage per stage of t
 | `project/constants.py` | Folder and file names, the default step budget, the `draft` benchmark name |
 | `project/templates/` | The files `probelauf init` writes |
 | `project/examples/` | Copies of `examples/invoicing` and `examples/ticketing` for `init --example`, kept in sync by `scripts/sync-examples.py` |
+| `project/skills/` | Copies of `skills/` for `init --skills`, kept in sync by the same script |
 | **`running/`** | **Running scenarios and grading each attempt** |
 | `running/run.py` | The runner: setup, then reset → send → snapshot → grade per repeat, then teardown |
 | `running/events.py` | What a run reports while it works: `RunStarted`, `AttemptFinished`, `RunInterrupted`, `Notice` |

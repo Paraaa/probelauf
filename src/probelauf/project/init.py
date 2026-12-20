@@ -1,4 +1,7 @@
-"""Create a new project: ``.probelauf/`` with templates, or a copy of a bundled example."""
+"""Create a new project: ``.probelauf/`` with templates, or a copy of a bundled example.
+
+Both can come with the bundled Claude Code skills in ``.claude/skills/``.
+"""
 
 import importlib.util
 from importlib.resources import files
@@ -10,6 +13,7 @@ from probelauf.project.constants import (
     EXAMPLE_RENAMES,
     EXAMPLE_REQUIREMENTS,
     PROJECT_DIR,
+    SKILLS_DIR,
     TEMPLATE_FILES,
 )
 from probelauf.project.exceptions import ConfigError
@@ -100,8 +104,48 @@ def init_example(name: str, path: str | Path = ".") -> list[Path]:
     return sorted(writes)
 
 
+def skill_names() -> list[str]:
+    """Return the names of the Claude Code skills bundled with the package.
+
+    Returns:
+        list[str]: Sorted names, e.g. ``["probelauf-integrate", "probelauf-review"]``.
+    """
+    root = files("probelauf.project") / "skills"
+    return sorted(e.name for e in root.iterdir() if e.is_dir() and not e.name.startswith("_"))
+
+
+def init_skills(path: str | Path = ".") -> list[Path]:
+    """Copy the bundled Claude Code skills into ``.claude/skills/`` of a directory.
+
+    The skills are versioned with the package, so this overwrites the files of the bundled
+    skills to update them; other skills in ``.claude/skills/`` stay untouched.
+
+    Args:
+        path (str | Path): The project root. Created if it doesn't exist.
+
+    Returns:
+        list[Path]: Every file written, sorted.
+
+    Raises:
+        ConfigError: ``path`` is a file.
+    """
+    root = Path(path).resolve()
+    if root.exists() and not root.is_dir():
+        raise ConfigError(f"{root} is not a directory")
+    source = files("probelauf.project") / "skills"
+    writes = [
+        item
+        for name in skill_names()
+        for item in _example_files(source / name, root / SKILLS_DIR / name)
+    ]
+    for dest, content in writes:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(content)
+    return sorted(dest for dest, _ in writes)
+
+
 def _example_files(source: Traversable, dest: Path) -> list[tuple[Path, bytes]]:
-    """List the files below a packaged example folder with their destination paths."""
+    """List the files below a packaged folder with their destination paths."""
     out: list[tuple[Path, bytes]] = []
     for entry in source.iterdir():
         if entry.name == "__pycache__":
