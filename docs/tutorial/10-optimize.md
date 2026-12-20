@@ -1,9 +1,5 @@
 # 10. Let a model improve the prompt
 
-::: info Measured output
-The output on this page is from a real run on 2026-12-13 with `google/gemma-4-e4b` in LM Studio as agent, extractor and optimizer, on the project of part 1 after chapter 7. The optimizer is a model too: yours will propose other prompts, and may keep none of them.
-:::
-
 In [chapter 7](07-check-a-change.md) you made the agent worse with a prompt edit and `compare` showed what it broke. Repairing it was your job. This chapter hands that job to a model: `probelauf optimize` lets it rewrite the system prompt and the tool descriptions, measures every proposal on the benchmark, and gives you the best one to review.
 
 Go back to the invoicing project of part 1. You need the benchmark `v1` and the config `degraded` from chapter 7.

@@ -1,9 +1,5 @@
 # 5. Scenarios from traces
 
-::: info Measured output
-The output on this page is from a real run on 2026-12-09 with `google/gemma-4-e4b` in LM Studio as agent, extractor and drafter. Draft ids and contents depend on the drafter: yours will differ, and that's the point of the review.
-:::
-
 You wrote two scenarios and thought of the traps yourself. That works, but you only write the cases you think of. Your agent's real conversations show what users actually ask, and where the agent actually went wrong. `probelauf draft` turns recorded conversations, **traces**, into draft scenarios. You review every one before it counts.
 
 ## The idea: a trace is a template, not the truth

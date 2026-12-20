@@ -34,7 +34,7 @@ examples/<name>/        one system under test per folder, each its own uv worksp
   .probelauf/           probelauf.toml, scenarios/, configs/, benchmarks/ (committed), runs/ and optimizations/ (gitignored)
 docs/                   VitePress site (config in docs/.vitepress/, own package.json)
 skills/<name>/          Claude Code skills for Probelauf users, versioned with the CLI they call
-scripts/                release helpers (check-dist.sh), sync-examples.py for the example and skill copies in the package, concept-map.py for the overview figure
+scripts/                release helpers (check-dist.sh), sync-examples.py for the example and skill copies in the package
 .github/workflows/      CI and release
 ```
 

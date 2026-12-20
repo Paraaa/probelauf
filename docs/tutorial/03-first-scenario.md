@@ -1,9 +1,5 @@
 # 3. A first scenario
 
-::: info Measured output
-The output on this page is from a real run on 2026-12-09 with `google/gemma-4-e4b` in LM Studio. Your run ids, timings and the agent's wording will differ.
-:::
-
 A **scenario** is one test case: what the world looks like, what the user asks, and what must be true afterwards. If you know unit tests, it's *arrange, act, assert*. You write two now: a question and an action.
 
 ## A question with a trap

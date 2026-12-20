@@ -1,9 +1,5 @@
 # 6. Release a benchmark
 
-::: info Measured output
-The output on this page is from a real run on 2026-12-09 with `google/gemma-4-e4b` in LM Studio.
-:::
-
 So far, every run went over whatever is in `scenarios/` right now. That's fine while you write scenarios, but useless for comparing: if you change a scenario between two runs, a different score could come from the scenario instead of from your agent. Before you compare anything, you freeze the scenarios.
 
 ## Release

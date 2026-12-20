@@ -1,9 +1,5 @@
 # 4. Repeats and noise
 
-::: info Measured output
-The output on this page is from a real run on 2026-12-09 with `google/gemma-4-e4b` in LM Studio. Your run ids, timings and the agent's wording will differ.
-:::
-
 Your agent passed both scenarios. Run them once more and it might not. A language model doesn't give the same answer every time, even at temperature 0: the server batches requests, and small numeric differences change which token wins. One pass proves that the agent *can* solve a scenario, not that it *does*.
 
 ## Run each scenario k times

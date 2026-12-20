@@ -1,9 +1,5 @@
 # 7. Check a change
 
-::: info Measured output
-The output on this page is from a real run on 2026-12-09 with `google/gemma-4-e4b` in LM Studio, on the five scenarios of this tutorial. A small model reacts to the same prompt change differently from run to run: yours may show more or fewer failures, or other ones.
-:::
-
 This is what Probelauf is for: you change something about your agent and want to know what it broke before your users find out. The change here is a prompt edit that sounds reasonable.
 
 ## Make the agent worse
