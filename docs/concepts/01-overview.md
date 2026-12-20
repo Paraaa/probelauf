@@ -57,30 +57,7 @@ Probelauf shows you what a change does. You decide whether it ships.
 
 ## An example
 
-You change your agent and want to know what that does. Probelauf runs the same tests with both versions and compares them:
-
-```mermaid
-flowchart LR
-  scenario["<b>scenario</b><br/>Jane's orders, a frozen date, one question"]
-  base["<b>baseline</b><br/>the current prompt"]
-  cand["<b>candidate</b><br/>the shorter prompt"]
-  rb["passes 3 of 3"]
-  rc["passes 0 of 3, names ORD-12 too"]
-  report["<b>compare</b><br/>broke: this scenario"]
-  scenario --> base & cand
-  base -->|"3 runs"| rb
-  cand -->|"3 runs"| rc
-  rb & rc --> report
-  classDef input fill:#e5484d24,stroke:#e5484d,stroke-width:2px
-  classDef yours fill:#ff6b3d24,stroke:#ff6b3d,stroke-width:2px
-  classDef probe fill:#5b7fe024,stroke:#5b7fe0,stroke-width:1.5px
-  classDef you fill:transparent,stroke:#8e8e93,stroke-width:1.5px,stroke-dasharray:5 4
-  classDef part fill:#8e8e9324,stroke:#8e8e93,stroke-width:1.5px
-  class base,cand yours
-  class scenario,report probe
-```
-
-Here is what that looks like in detail. Take a shop assistant with tools for orders and emails. In Probelauf, one test is called a **scenario**: a YAML file that sets up the data, sends one message and says what must be true afterwards.
+Take a shop assistant with tools for orders and emails. In Probelauf, one test is called a **scenario**: a YAML file that sets up the data, sends one message and says what must be true afterwards.
 
 ```yaml
 id: unshipped-orders-last-week-001
@@ -138,6 +115,32 @@ probelauf run -c baseline -b v1 -k 3
 probelauf run -c candidate -b v1 -k 3
 probelauf compare baseline@v1 candidate@v1
 ```
+
+Each config answers the same test three times, and Probelauf compares the results:
+
+```mermaid
+flowchart LR
+  question["<b>the test</b><br/>Which of Jane's orders from last week haven't shipped?"]
+  base["<b>baseline</b><br/>current prompt"]
+  cand["<b>candidate</b><br/>shorter prompt"]
+  rb["right answer<br/>3 of 3 times"]
+  rc["wrong answer 3 of 3 times<br/>also names an older order"]
+  report["<b>report</b><br/>the change broke this test"]
+  question --> base & cand
+  base --> rb
+  cand --> rc
+  rb & rc --> report
+  classDef yours fill:#ff6b3d24,stroke:#ff6b3d,stroke-width:2px
+  classDef probe fill:#5b7fe024,stroke:#5b7fe0,stroke-width:1.5px
+  classDef good fill:#2ea04324,stroke:#2ea043,stroke-width:1.5px
+  classDef bad fill:#e5484d24,stroke:#e5484d,stroke-width:1.5px
+  class base,cand yours
+  class question,report probe
+  class rb good
+  class rc bad
+```
+
+The report shows this for every test of the benchmark:
 
 ![A comparison report: success rate 100% to 33%, a forbidden send_email call in cancel-order-001, unshipped-orders-last-week-001 broke from 3 of 3 to 0 of 3 because the reply also names ORD-12, cancel-order-001 got worse from 3 of 3 to 2 of 3](/images/concept-compare.svg)
 
