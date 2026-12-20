@@ -34,3 +34,4 @@ Probelauf turns real conversations with your agent into tests. You change the pr
 | [Writing good scenarios](13-writing-scenarios.md) | What makes a scenario catch real mistakes? |
 | [Optimizing prompts](14-optimizing.md) | How do you let a model improve the prompts, without fooling yourself? |
 
+For a language model, the whole documentation is also available as plain Markdown: [`llms.txt`](https://paraaa.github.io/probelauf/llms.txt) lists every page, [`llms-full.txt`](https://paraaa.github.io/probelauf/llms-full.txt) holds all of them in one file.

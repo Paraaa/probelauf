@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { defineConfig } from 'vitepress'
+import llmstxt from 'vitepress-plugin-llms'
 import { repoLinks } from './repo-links'
 import { readingMinutes } from './reading-time'
 
@@ -12,6 +13,12 @@ const repoUrl = process.env.DOCS_REPO_URL
 const base = process.env.DOCS_BASE ?? '/'
 
 export default defineConfig({
+  // llms.txt and llms-full.txt: the documentation as plain Markdown for language models.
+  // Ideas are left out, since nothing on that page is decided.
+  vite: {
+    plugins: [llmstxt({ domain: 'https://paraaa.github.io', ignoreFiles: ['ideas.md'] })],
+  },
+
   title: 'Probelauf',
   description: 'Test your agent before your users do.',
   lang: 'en-US',
