@@ -1,7 +1,7 @@
 # Tutorial
 
 ::: info Measured output
-The command output in this tutorial is real: part 1 was measured on 2026-12-08, part 2 on 2026-12-09, part 3 on 2026-12-13, all with `google/gemma-4-e4b` in LM Studio. Your model will answer differently, and each page says what to expect.
+The command output in this tutorial is real: part 1 was measured on 2026-12-08, part 2 on 2026-12-09, part 3 on 2026-12-13, all with `google/gemma-4-e4b` in LM Studio, also as drafter, extractor and optimizer. Today the setup runs those three on Claude Code, so your drafts and proposals will usually be better than the ones shown, and your model will answer differently; each page says what to expect.
 :::
 
 The [quickstart](../concepts/quickstart.md) shows what Probelauf is good for. This tutorial teaches you how to use it, by doing every step yourself on a small invoicing system that comes with Probelauf.
@@ -47,7 +47,10 @@ Part 3 goes back to the invoicing project of part 1 and lets a model repair the 
 ## What you need
 
 - Python 3.13 or newer, and [uv](https://docs.astral.sh/uv/) or pip.
-- An OpenAI-compatible model server with a model that can call tools. Locally, [LM Studio](https://lmstudio.ai/) with `google/gemma-4-e4b` works for everything in this tutorial. A hosted API works too.
-- Time, most of it spent waiting for the model. How fast it answers depends on your setup: a model on your own machine is usually much slower than a hosted API. Part 2 uses Claude Code for the skill; without it, you copy the skill's result from the repository.
+- [Claude Code](https://code.claude.com/), installed and logged in. Probelauf uses it for its own models: the drafter, the fact extractor and the optimizer. The calls count toward your plan's limits. Part 2 also uses it for the integration skill.
+- An OpenAI-compatible model server for the example agent, with a model that can call tools. Locally, [LM Studio](https://lmstudio.ai/) with `google/gemma-4-e4b` works. A hosted API works too.
+- Time, most of it spent waiting for the agent's model. How fast it answers depends on your setup: a model on your own machine is usually much slower than a hosted API.
+
+Without Claude Code, point Probelauf's models to an OpenAI-compatible endpoint instead, for example the same LM Studio, see [Project setup](../concepts/09-project-setup.md#environment-variables-and-env).
 
 Each chapter builds on the one before. If you get stuck, the finished projects are in the repository under [`examples/invoicing/`](../../examples/invoicing/README.md) and [`examples/ticketing/`](../../examples/ticketing/README.md).

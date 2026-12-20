@@ -10,19 +10,14 @@ Go back to the invoicing project of part 1. You need the benchmark `v1` and the 
 
 ## The optimizer's model
 
-The optimizer has its own endpoint, like the drafter. Add it to `.env`:
+The optimizer runs on Claude Code, as set in `.env` in chapter 1:
 
 ```bash
-PROBELAUF_OPTIMIZER_BASE_URL=http://127.0.0.1:1234/v1
-PROBELAUF_OPTIMIZER_API_KEY=local
-PROBELAUF_OPTIMIZER_MODEL=google/gemma-4-e4b
+PROBELAUF_OPTIMIZER_BACKEND=claude-code
+PROBELAUF_OPTIMIZER_MODEL=          # empty: sonnet
 ```
 
-A stronger model proposes better prompts. gemma is enough to see how it works.
-
-::: tip Claude Code as the optimizer
-If you have Claude Code, `PROBELAUF_OPTIMIZER_BACKEND=claude-code` uses it instead, with no endpoint to set up, see [On Claude Code](../concepts/14-optimizing.md#on-claude-code). The output below was measured with gemma.
-:::
+It sees only the optimizer's prompt, never your scenarios or the test set, see [On Claude Code](../concepts/14-optimizing.md#on-claude-code). A stronger model proposes better prompts. The output below was measured with gemma as the optimizer; with Claude yours will differ, and the analysis field of the report will usually say what it saw.
 
 ## Two sets of scenarios
 
