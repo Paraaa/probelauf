@@ -41,7 +41,7 @@ An environment adapter implements six methods (the `Environment` protocol in [`c
 | `mcp_servers()` | before every attempt | return the endpoints the agent should connect to |
 | `snapshot()` | right after reset, and after the agent's turn | return the state as `{table: [rows]}`, without volatile fields |
 | `version()` | once per run | return a version string for the system's code, e.g. a git commit |
-| `teardown()` | once, at the end, always | stop the servers and clean up; must be safe to call twice |
+| `teardown()` | once, at the end, always | stop the servers and clean up. Must be safe to call twice |
 
 The lifecycle of one run:
 

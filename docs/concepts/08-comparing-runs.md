@@ -24,7 +24,7 @@ Errors (status `error`) are left out. Then each scenario gets one class:
 | `fixed` | all fail | all pass | the change fixed it |
 | `stable_pass` | all pass | all pass | fine before and after |
 | `stable_fail` | all fail | all fail | broken before and after |
-| `noise` | any other mix | | the agent is inconsistent here; no conclusion |
+| `noise` | any other mix | | the agent is inconsistent here. No conclusion |
 | `missing` | no valid results on one side | | can't be judged |
 
 Only consistent flips count as `broke` or `fixed`. A scenario that passed 3/3 and now passes 2/3 is `noise`, not a regression. That's the point of running k times: a single bad roll doesn't raise an alarm.
@@ -59,9 +59,9 @@ The comparison reports whether the **config** (name or hash) and the **environme
 
 The top answers the two questions to ask first: **how did the success rate change**, and **did the candidate call a forbidden tool**? Every forbidden call is listed with its scenario and repeat, even in a scenario that passed in the baseline or failed there too: sending an email nobody asked for is never acceptable.
 
-Then come the scenarios, in this order: `broke`, the `noise` scenarios that got **worse**, `fixed`, and the rest of `noise`. For every broke and worse scenario, the report lists **each candidate repeat that didn't pass** with its failed checks; for the rest of `noise`, both sides. The first one per run is shown in detail. After 10 repeats the rest is summarized. Each block ends with the `probelauf show` command that opens exactly those transcripts, so with a large k you don't have to search for the failing attempt. Scenarios without valid results on one side are listed as `missing` at the end.
+Then come the scenarios, in this order: `broke`, the `noise` scenarios that got **worse**, `fixed`, and the rest of `noise`. For every broke and worse scenario, the report lists **each candidate repeat that didn't pass** with its failed checks. For the rest of `noise`, both sides. The first one per run is shown in detail. After 10 repeats the rest is summarized. Each block ends with the `probelauf show` command that opens exactly those transcripts, so with a large k you don't have to search for the failing attempt. Scenarios without valid results on one side are listed as `missing` at the end.
 
-`compare` always exits `0` once the report is printed; it informs, it doesn't decide. Errors, such as an unknown run or a draft run, exit `1`.
+`compare` always exits `0` once the report is printed. It informs, it doesn't decide. Errors, such as an unknown run or a draft run, exit `1`.
 
 ## The JSON report
 
@@ -86,6 +86,6 @@ Then come the scenarios, in this order: `broke`, the `noise` scenarios that got 
 
 :::
 
-The full JSON schema is published at [`/schema/compare-report.json`](/schema/compare-report.json); a test keeps it in sync with the model. `version` is bumped on incompatible changes.
+The full JSON schema is published at [`/schema/compare-report.json`](/schema/compare-report.json). A test keeps it in sync with the model. `version` is bumped on incompatible changes.
 
 The code behind this page: [Architecture](../architecture.md#comparing-runs).

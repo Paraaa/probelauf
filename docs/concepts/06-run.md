@@ -14,7 +14,7 @@ uv run probelauf run --config baseline --benchmark v1 -k 3
 | `--benchmark NAME` | Run a released benchmark. Without it, it's a **draft run** over the current scenarios. |
 | `-k N` | Repeats per scenario. Default: `k` from `probelauf.toml` (3). |
 | `--only GLOB` | Only scenarios whose id matches, e.g. `--only 'cancel-*'`. |
-| `--split train\|test` | Only the [training or test set](14-optimizing.md#training-and-test-set). Recorded in `run.json` as `split`; such a run is never picked by `config@benchmark` and is compared only with runs on the same set. |
+| `--split train\|test` | Only the [training or test set](14-optimizing.md#training-and-test-set). Recorded in `run.json` as `split`. Such a run is never picked by `config@benchmark` and is compared only with runs on the same set. |
 
 Draft runs are for writing and debugging scenarios. Only runs of a released benchmark can be compared (see [Benchmarks and versioning](07-benchmarks.md)).
 
@@ -53,7 +53,7 @@ If `env.setup()` itself fails, the run stops with a `SetupError`, and teardown s
 
 ## Progress output
 
-One line per attempt, on stderr; in a terminal a progress bar with the time left sits below the lines until the run ends. Then the run's summary:
+One line per attempt, on stderr. In a terminal a progress bar with the time left sits below the lines until the run ends. Then the run's summary:
 
 ![Six attempt lines with pass, fail and an AgentError, then the run summary: success rate 80%, pass^k 50%, 1 error](/images/concept-run.svg)
 

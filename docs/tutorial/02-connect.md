@@ -13,7 +13,7 @@ for each scenario, k times:
 env.teardown()                    once: stop the system
 ```
 
-The **environment** is everything the agent works on. The **agent** is the thing being tested. Probelauf never imports either directly: `probelauf.toml` names two factory functions, and Probelauf calls them. The details are in [Environment](../concepts/03-environment.md) and [Agent](../concepts/04-agent.md); this chapter builds both.
+The **environment** is everything the agent works on. The **agent** is the thing being tested. Probelauf never imports either directly: `probelauf.toml` names two factory functions, and Probelauf calls them. The details are in [Environment](../concepts/03-environment.md) and [Agent](../concepts/04-agent.md). This chapter builds both.
 
 The code on this page is the adapter of the finished example in the repository, [`probelauf_adapter.py`](../../examples/invoicing/src/invoicing_example/probelauf_adapter.py), shown in the order you write it.
 
@@ -81,7 +81,7 @@ Everything that can differ between two versions of your agent belongs in a confi
 uv run probelauf validate
 ```
 
-`validate` imports both factories, checks that they return objects with the right methods, and loads every config. With no scenarios yet, that's all it can check. It reports every problem at once and exits `1` if there is one; a typo in a method name shows up here, not halfway through a run.
+`validate` imports both factories, checks that they return objects with the right methods, and loads every config. With no scenarios yet, that's all it can check. It reports every problem at once and exits `1` if there is one. A typo in a method name shows up here, not halfway through a run.
 
 To check that the agent itself works, run it once by hand against a demo database:
 

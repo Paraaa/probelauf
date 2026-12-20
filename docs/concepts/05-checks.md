@@ -157,7 +157,7 @@ PROBELAUF_EXTRACTOR_MODEL=my-extractor-model
 
 A small local model is usually enough: the task is reading facts from a short reply, not judging it.
 
-You can also extract on your installed Claude Code: `PROBELAUF_EXTRACTOR_BACKEND=claude-code`, with `PROBELAUF_EXTRACTOR_MODEL` as a Claude Code model alias (default `sonnet`; `haiku` is enough here). It works as for the optimizer, see [On Claude Code](14-optimizing.md#on-claude-code): Claude sees only the question, the reply and the field names, never the expected values or your files. It makes one `claude -p` call per attempt with `answer_facts`, each taking a few seconds and counting toward your plan's limits, so a local model is faster for large runs.
+You can also extract on your installed Claude Code: `PROBELAUF_EXTRACTOR_BACKEND=claude-code`, with `PROBELAUF_EXTRACTOR_MODEL` as a Claude Code model alias (default `sonnet`. `haiku` is enough here). It works as for the optimizer, see [On Claude Code](14-optimizing.md#on-claude-code): Claude sees only the question, the reply and the field names, never the expected values or your files. It makes one `claude -p` call per attempt with `answer_facts`, each taking a few seconds and counting toward your plan's limits, so a local model is faster for large runs.
 
 It's only created if some scenario in the run uses `answer_facts`. Its model name is recorded in `run.json`.
 

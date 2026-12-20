@@ -1,6 +1,6 @@
 # Architecture
 
-How the code in `src/probelauf/` is organised. For what the parts do, read the [concept pages](concepts/); for why they are built this way, see [Decisions](decisions.md).
+How the code in `src/probelauf/` is organised. For what the parts do, read the [concept pages](concepts/). For why they are built this way, see [Decisions](decisions.md).
 
 ## Modules
 
@@ -11,7 +11,7 @@ Everything lives in `src/probelauf/`, grouped into one subpackage per stage of t
 | `_model.py` | The private base of every pydantic model: unknown fields rejected, frozen |
 | `_text.py` | Rendering values in messages, reports and prompts |
 | `llm.py` | `JsonCompleter` for OpenAI-compatible endpoints and `ClaudeCodeCompleter` for the user's Claude Code, the clients for models that answer in JSON |
-| **`cli/`** | **The `probelauf` command; the only place that imports rich** |
+| **`cli/`** | **The `probelauf` command. The only place that imports rich** |
 | `cli/app.py` | The commands: each builds one output model and prints it, as JSON or rendered |
 | `cli/render.py` | One rich view per output model |
 | `cli/progress.py` | The lines and live progress bar of `run` and `draft`, from their events |
@@ -57,7 +57,7 @@ Everything lives in `src/probelauf/`, grouped into one subpackage per stage of t
 | `drafting/constants.py` | The drafter system prompt, prompt and step limits, scaffold thresholds, review file names |
 | **`optimizing/`** | **Optimizing the system prompt and tool descriptions**, see [Optimizing prompts](#optimizing-prompts) |
 | `optimizing/prompts.py` | `Prompts`, and reading and writing them in an agent config |
-| `optimizing/evaluate.py` | `Evaluator`: runs prompts on one set in an environment set up once; the metric for any optimizer |
+| `optimizing/evaluate.py` | `Evaluator`: runs prompts on one set in an environment set up once. The metric for any optimizer |
 | `optimizing/optimizer.py` | The `Optimizer` protocol, the built-in `LlmOptimizer`, loading the project's optimizer |
 | `optimizing/optimize.py` | The loop, the acceptance rule and `OptimizationReport` |
 | `optimizing/events.py` | What an optimization reports while it works |
@@ -95,11 +95,11 @@ Every command ends the same way: its stage returns an output model (`CompareRepo
 | Hard checks (state, tools, steps) | Yes, plain code. |
 | Fact extraction | An LLM reads the reply, at temperature 0, without seeing the expected values. Code does the comparison. |
 | Compare | Yes, plain code over stored results. |
-| Optimizer | No. An LLM proposes prompts; whether one is kept is decided by code over the runs. |
+| Optimizer | No. An LLM proposes prompts. Whether one is kept is decided by code over the runs. |
 
 ## The code behind each page
 
-The concept pages explain what Probelauf does; this section says where it happens in the code.
+The concept pages explain what Probelauf does. This section says where it happens in the code.
 
 ### Scenario
 
@@ -111,14 +111,14 @@ Page: [Scenario](concepts/02-scenario.md).
 
 Page: [Checks](concepts/05-checks.md).
 
-- [`running/grade.py`](../src/probelauf/running/grade.py): `grade()`, one function per hard check, `diff_snapshots()`. `values_equal()` is in [`core/values.py`](../src/probelauf/core/values.py); `Scenario.passes_inaction` and `StatePredicate.holds()` in [`core/scenario.py`](../src/probelauf/core/scenario.py)
+- [`running/grade.py`](../src/probelauf/running/grade.py): `grade()`, one function per hard check, `diff_snapshots()`. `values_equal()` is in [`core/values.py`](../src/probelauf/core/values.py). `Scenario.passes_inaction` and `StatePredicate.holds()` in [`core/scenario.py`](../src/probelauf/core/scenario.py)
 - [`running/extract.py`](../src/probelauf/running/extract.py): `Extractor`, `build_schema()`, `build_prompt()`, `compare_facts()`
 
 ### Run
 
 Page: [Run](concepts/06-run.md).
 
-- [`running/run.py`](../src/probelauf/running/run.py): `run()` loads the config and scenarios and builds the adapters; `run_scenarios()` is the loop, taking ready-made adapters and a `runs_dir`, so it also works without a project
+- [`running/run.py`](../src/probelauf/running/run.py): `run()` loads the config and scenarios and builds the adapters. `run_scenarios()` is the loop, taking ready-made adapters and a `runs_dir`, so it also works without a project
 - [`project/store.py`](../src/probelauf/project/store.py): `RunWriter`, `load_run()`, `load_transcript()`, `list_runs()`, `latest_run()`, and the `RunInfo`, `Result`, `Check` and `Transcript` models
 
 ### Benchmarks and versioning
@@ -132,7 +132,7 @@ Page: [Benchmarks and versioning](concepts/07-benchmarks.md).
 Page: [Comparing runs](concepts/08-comparing-runs.md).
 
 - [`comparing/compare.py`](../src/probelauf/comparing/compare.py): `compare()`, `metrics()`, and the `Comparison`, `ScenarioComparison`, `ForbiddenCall`, `Outcome` and `Metrics` types. Both functions are pure: they take loaded runs and touch no files. `compare()` raises `CompareError` for runs that can't be compared.
-- [`comparing/reports.py`](../src/probelauf/comparing/reports.py): `compare_report()` builds the `CompareReport` that `compare` prints, as JSON or for the terminal; `run_report()`, `run_list()` and `attempts_report()` build the models of `run`, `runs` and `show`; `run_table()` builds the `RunTable` of `table`, several runs side by side
+- [`comparing/reports.py`](../src/probelauf/comparing/reports.py): `compare_report()` builds the `CompareReport` that `compare` prints, as JSON or for the terminal. `run_report()`, `run_list()` and `attempts_report()` build the models of `run`, `runs` and `show`. `run_table()` builds the `RunTable` of `table`, several runs side by side
 - [`cli/render.py`](../src/probelauf/cli/render.py): the terminal view of each model
 
 ### Project setup
@@ -145,7 +145,7 @@ Page: [Project setup](concepts/09-project-setup.md).
 
 Page: [CLI](concepts/10-cli.md).
 
-[`cli/app.py`](../src/probelauf/cli/app.py), built with Typer. Every command is a thin wrapper around the Python API, so all of it can be used directly from Python: `init_project()`, `validate_project()`, `run()`, `release()`, `resolve_run()` (a run id or `config@benchmark`), `compare()`, `draft_traces()`. Each command's result is one output model, the same one `-f json` prints: `ProjectValidation`, `Manifest`, `RunReport`, `RunList`, `AttemptsReport`, `CompareReport`, `DraftRunSummary` and `DraftList`; the builders for the run models are `run_report()`, `run_list()`, `attempts_report()` and `compare_report()`. `run()` and `draft_traces()` report their progress as events to an `on_event` listener (`RunStarted`, `AttemptFinished`, …; `TraceStarted`, `DraftWritten`, …), never by printing. The terminal view is rendered with rich in [`cli/render.py`](../src/probelauf/cli/render.py).
+[`cli/app.py`](../src/probelauf/cli/app.py), built with Typer. Every command is a thin wrapper around the Python API, so all of it can be used directly from Python: `init_project()`, `validate_project()`, `run()`, `release()`, `resolve_run()` (a run id or `config@benchmark`), `compare()`, `draft_traces()`. Each command's result is one output model, the same one `-f json` prints: `ProjectValidation`, `Manifest`, `RunReport`, `RunList`, `AttemptsReport`, `CompareReport`, `DraftRunSummary` and `DraftList`. The builders for the run models are `run_report()`, `run_list()`, `attempts_report()` and `compare_report()`. `run()` and `draft_traces()` report their progress as events to an `on_event` listener (`RunStarted`, `AttemptFinished`, …. `TraceStarted`, `DraftWritten`, …), never by printing. The terminal view is rendered with rich in [`cli/render.py`](../src/probelauf/cli/render.py).
 
 ### Drafting from traces
 
@@ -160,7 +160,7 @@ Page: [Drafting from traces](concepts/12-drafting.md).
 | [`drafting/truth.py`](../src/probelauf/drafting/truth.py) | `compute_ground_truth()`, `state_predicates()` |
 | [`drafting/pipeline.py`](../src/probelauf/drafting/pipeline.py) | `draft_traces()` (the pipeline), `validate_draft()` |
 | [`drafting/review.py`](../src/probelauf/drafting/review.py) | draft and review files, `approve()`, `reject()`, `processed_trace_ids()` |
-| [`llm.py`](../src/probelauf/llm.py) | `JsonCompleter`, the model client of drafter, extractor and optimizer; `ClaudeCodeCompleter`, the optimizer's on Claude Code |
+| [`llm.py`](../src/probelauf/llm.py) | `JsonCompleter`, the model client of drafter, extractor and optimizer. `ClaudeCodeCompleter`, the optimizer's on Claude Code |
 
 ### Optimizing prompts
 

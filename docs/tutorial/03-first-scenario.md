@@ -12,7 +12,7 @@ Read it top to bottom:
 
 - **`clock`** freezes "now" at 14 October. Three months back is 14 July.
 - **`fixtures`** is the whole world for this test: one customer, three invoices. `reset` loads exactly these rows, nothing else.
-- **INV-1022 is the trap.** It's open, but from 10 July, just outside the window. An agent that ignores the date range reports two unpaid invoices and fails. A scenario without such a **distractor** can be passed by an agent that doesn't do the hard part; see [Writing good scenarios](../concepts/13-writing-scenarios.md).
+- **INV-1022 is the trap.** It's open, but from 10 July, just outside the window. An agent that ignores the date range reports two unpaid invoices and fails. A scenario without such a **distractor** can be passed by an agent that doesn't do the hard part. See [Writing good scenarios](../concepts/13-writing-scenarios.md).
 - **`expected`** holds the checks. All of them must pass.
 
 | Check | Asks |
@@ -26,7 +26,7 @@ Read it top to bottom:
 
 The agent answers in prose, something like *"Mark Weber has one unpaid invoice from the past three months: INV-1043 (€899.00)."* To check that, a second model, the **extractor**, reads the reply and fills in `unpaid` and `all_paid`. It never sees the expected values, only the field names. Code then compares what it read with what you wrote: `[INV-1043]` against `[INV-1043]`, as sets.
 
-That's the only place a model is involved in grading, and it only reads; it doesn't judge. The truth comes from you and from the data. τ-bench grades the same way, by the database state at the end of the conversation instead of a model's opinion [[TAU]](#sources). [Checks](../concepts/05-checks.md) has the details.
+That's the only place a model is involved in grading, and it only reads. It doesn't judge. The truth comes from you and from the data. τ-bench grades the same way, by the database state at the end of the conversation instead of a model's opinion [[TAU]](#sources). [Checks](../concepts/05-checks.md) has the details.
 
 ## An action
 
@@ -48,7 +48,7 @@ uv run probelauf run -c baseline -k 1
 
 Without `-b`, this is a **draft run** over the current scenarios: the way to try scenarios while you write them. Probelauf starts the server, resets it before each attempt and prints one line per attempt, with a progress bar below them while it runs. Then it sums up the run:
 
-![Both scenarios pass; the run summary shows success rate 100% and pass^k 100%](/images/ch3-run.svg)
+![Both scenarios pass. The run summary shows success rate 100% and pass^k 100%](/images/ch3-run.svg)
 
 ## Look inside
 
@@ -79,7 +79,7 @@ run 20261209-194641-baseline-42c7  1 scenario(s) × 1, config baseline
 ✗ answer_facts: unpaid: expected {INV-1022, INV-1043}, got {INV-1043}
 ```
 
-The agent did exactly the same as before; only your expectation changed. Undo the change.
+The agent did exactly the same as before. Only your expectation changed. Undo the change.
 
 ::: tip When a scenario fails
 Decide which side is wrong before you change anything. If the agent made a mistake, the scenario did its job: keep it. If the scenario expects something the user didn't ask for, fix the scenario. Never weaken a scenario just to make the agent pass.

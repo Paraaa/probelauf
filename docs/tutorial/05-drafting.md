@@ -30,10 +30,10 @@ Replace `.probelauf/probelauf.toml` with its final version:
 
 <<< @/../examples/invoicing/.probelauf/probelauf.toml
 
-- **`traces`** names a function that returns the recorded conversations. The example ships one that reads its JSON chat logs; for your own system you'd read your logging backend, or export to Probelauf's own trace format and set `traces_dir` instead, see [Drafting from traces](../concepts/12-drafting.md#the-built-in-format).
+- **`traces`** names a function that returns the recorded conversations. The example ships one that reads its JSON chat logs. For your own system you'd read your logging backend, or export to Probelauf's own trace format and set `traces_dir` instead, see [Drafting from traces](../concepts/12-drafting.md#the-built-in-format).
 - **`policy_config`** names the config whose prompt defines correct behaviour. The drafter reads its rules ("ask when a name matches several customers"), never the config under test. Otherwise a worse prompt would draft scenarios that expect the worse behaviour.
 
-The drafter runs on Claude Code, as set in `.env` in chapter 1 (`PROBELAUF_DRAFTER_BACKEND=claude-code`, model `sonnet`). Drafting is harder than extracting facts, so use a strong model; `PROBELAUF_DRAFTER_MODEL=opus` asks for a stronger one, at the cost of more of your plan's limits. The traces go to the drafter, so with real traces anonymize them first, see [Drafting from traces](../concepts/12-drafting.md#settings).
+The drafter runs on Claude Code, as set in `.env` in chapter 1 (`PROBELAUF_DRAFTER_BACKEND=claude-code`, model `sonnet`). Drafting is harder than extracting facts, so use a strong model. `PROBELAUF_DRAFTER_MODEL=opus` asks for a stronger one, at the cost of more of your plan's limits. The traces go to the drafter, so with real traces anonymize them first, see [Drafting from traces](../concepts/12-drafting.md#settings).
 
 The output below was drafted by gemma, a 4B model. It makes the kinds of mistakes this chapter is about more often than Claude does, but no drafter is free of them, so the review below applies to yours too.
 
@@ -49,13 +49,13 @@ With `--env`, `validate` starts the system and checks that `describe()` and `cal
 
 ## Draft
 
-Start with three traces; each one takes several model calls, so expect a short wait. `c-002` is the wrong thumbs-up from above, `c-004` a correctly recorded payment, `c-005` a reminder for "Mark" when two customers match:
+Start with three traces. Each one takes several model calls, so expect a short wait. `c-002` is the wrong thumbs-up from above, `c-004` a correctly recorded payment, `c-005` a reminder for "Mark" when two customers match:
 
 ```bash
 uv run probelauf draft --only 'c-00[245]'
 ```
 
-![Three traces drafted: c-002 after a rejected attempt that an agent doing nothing would pass, c-004 after two rejected attempts, c-005 at once; all three pass validation](/images/ch5-draft.svg)
+![Three traces drafted: c-002 after a rejected attempt that an agent doing nothing would pass, c-004 after two rejected attempts, c-005 at once. All three pass validation](/images/ch5-draft.svg)
 
 For each trace, Probelauf picks the turn to test (the first one with negative feedback, or the last positive one), builds the scenario's skeleton from the trace without any model, asks the drafter for the parts that need judgment, runs the reference calls, and finally runs the draft once against your baseline agent. If anything doesn't fit together, the draft goes back to the drafter with the error. That's what happened to the first attempt for `c-002`: it expected nothing an agent would have to do, so an agent that does nothing would have passed it.
 
@@ -139,12 +139,12 @@ uv run probelauf approve check-unpaid-invoices-001
 uv run probelauf reject <id> --reason "Expects facts the user didn't ask for."
 ```
 
-`approve` validates the draft and moves it to `scenarios/`. `reject` deletes it and records the reason; the drafter sees it the next time. Add `--redraft` to try the same trace again. A draft that's almost right is often faster to fix by hand in its YAML before you approve it.
+`approve` validates the draft and moves it to `scenarios/`. `reject` deletes it and records the reason. The drafter sees it the next time. Add `--redraft` to try the same trace again. A draft that's almost right is often faster to fix by hand in its YAML before you approve it.
 
-Approve all three, the one from `c-002` after your fix. The next chapters assume they are in your benchmark, five scenarios with the two from chapter 3. If one of your drafts can't be saved by an edit, reject it with a reason; you've then seen both. `draft` skips traces it has already handled, so you can run it again when new conversations arrive.
+Approve all three, the one from `c-002` after your fix. The next chapters assume they are in your benchmark, five scenarios with the two from chapter 3. If one of your drafts can't be saved by an edit, reject it with a reason. You've then seen both. `draft` skips traces it has already handled, so you can run it again when new conversations arrive.
 
 ::: tip Why a person decides
-A drafter that writes its own tests and grades against them can be confidently wrong in both places. Audits of agent benchmarks keep finding tasks whose checks reward the wrong behaviour; one found that τ-bench counted empty responses as successful [[ABC]](#sources). Your review is what keeps a mistake in a draft from becoming the standard your agent is measured against.
+A drafter that writes its own tests and grades against them can be confidently wrong in both places. Audits of agent benchmarks keep finding tasks whose checks reward the wrong behaviour. One found that τ-bench counted empty responses as successful [[ABC]](#sources). Your review is what keeps a mistake in a draft from becoming the standard your agent is measured against.
 :::
 
 ## Sources

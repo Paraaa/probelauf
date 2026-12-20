@@ -29,14 +29,14 @@ Colours mean the same everywhere: red is worse or forbidden, yellow needs attent
 
 | Command | Does |
 |---|---|
-| `init [PATH] [--example NAME] [--skills]` | Creates `.probelauf/` in `PATH` (default: the current directory) with `probelauf.toml`, a `baseline` config, an example scenario, an example trace and adapter templates to fill in. With `--example NAME` it copies a bundled example system instead (`invoicing` or `ticketing`), next to an empty `.probelauf/`, to follow the [tutorial](../tutorial/index.md) with; that needs the `examples` extra (`probelauf[examples]`). Refuses to overwrite existing files. `--skills` also copies the bundled Claude Code skills (`probelauf-integrate`, `probelauf-review`) into `PATH/.claude/skills/`; in an existing project it only copies them, overwriting older versions of these skills. |
+| `init [PATH] [--example NAME] [--skills]` | Creates `.probelauf/` in `PATH` (default: the current directory) with `probelauf.toml`, a `baseline` config, an example scenario, an example trace and adapter templates to fill in. With `--example NAME` it copies a bundled example system instead (`invoicing` or `ticketing`), next to an empty `.probelauf/`, to follow the [tutorial](../tutorial/index.md) with. That needs the `examples` extra (`probelauf[examples]`). Refuses to overwrite existing files. `--skills` also copies the bundled Claude Code skills (`probelauf-integrate`, `probelauf-review`) into `PATH/.claude/skills/`. In an existing project it only copies them, overwriting older versions of these skills. |
 | `validate [--env]` | Checks scenarios, configs, adapter factories, the policy config and benchmarks, and warns about drafts that don't load. With `--env` it also starts the environment and re-runs the tool calls in each scenario's history against its fixtures (needs a [`DraftingEnvironment`](12-drafting.md)). Exit `1` on any error. |
 | `release NAME` | Freezes the current scenarios as benchmark `NAME`, recording the environment version. |
 | `run -c CONFIG [-b BENCHMARK] [-k N] [--only GLOB] [--split train\|test]` | Runs the scenarios, shows one line per attempt and the progress, then the run's summary. Without `-b` it's a draft run. `--split` runs only the [training or test set](14-optimizing.md#training-and-test-set). |
 | `runs [-c CONFIG] [-b BENCHMARK]` | Lists runs, oldest first: id, config, benchmark, environment, k, success rate, pass^k and errors. |
 | `show RUN [SCENARIO] [--repeat N] [--failed]` | A run's summary, or attempts in detail: checks, conversation history, tool calls, reply, extracted facts, state diff. `--repeat` picks one repeat, `--failed` only attempts that didn't pass. Both work without a scenario: `show RUN --failed` shows every failed attempt of the run. |
 | `compare BASELINE CANDIDATE` | The comparison report: success rate change, forbidden calls, metrics, broke, worse, fixed and noise scenarios. Its JSON is described in [the JSON report](08-comparing-runs.md#the-json-report). |
-| `table RUN RUN [RUN ...]` | Several runs side by side: one column per config with its metrics, one row per scenario with the passed attempts per column. Runs of the same config share a column, e.g. its runs on the training and the test set; the same config under another name (an optimization round and the config it was saved as) too. Unlike `compare`, nothing is classified. All runs must be on the same benchmark. |
+| `table RUN RUN [RUN ...]` | Several runs side by side: one column per config with its metrics, one row per scenario with the passed attempts per column. Runs of the same config share a column, e.g. its runs on the training and the test set. The same config under another name (an optimization round and the config it was saved as) too. Unlike `compare`, nothing is classified. All runs must be on the same benchmark. |
 | `draft [--only GLOB] [--limit N]` | Drafts scenarios from new traces into `drafts/`, with a review file each, and shows progress and the time left. `--limit` caps the number of traces per run. See [Drafting from traces](12-drafting.md). |
 | `optimize -c CONFIG -b BENCHMARK [--rounds N] [-k N] [--out NAME]` | Rewrites the config's system prompt and tool descriptions on the training set, judges the best candidate on the test set and writes it to `configs/<out>.yaml` (default `<config>-optimized`) for review. See [Optimizing prompts](14-optimizing.md). |
 | `drafts` | Lists the drafts waiting for review, with archetype, validation status and source trace. |
@@ -50,7 +50,7 @@ Colours mean the same everywhere: red is worse or forbidden, yellow needs attent
 | Command | Exit code |
 |---|---|
 | any, on success | `0` |
-| any, on an error (no project, unknown config, invalid scenario, …; see [Errors](errors.md)) | `1`, with one `error: ...` line on stderr |
+| any, on an error (no project, unknown config, invalid scenario, …, see [Errors](errors.md)) | `1`, with one `error: ...` line on stderr |
 | `validate` with problems | `1` |
 
 `run` exits `0` even if attempts fail, and `compare` exits `0` whatever it finds: failing scenarios are results, not errors.
@@ -105,7 +105,7 @@ git add .probelauf/ && git commit -m "Release benchmark v2"
 uv run probelauf run -c baseline -b v2        # new baseline; v1 results aren't comparable
 ```
 
-New scenarios also go in with a new release; they're ignored by older benchmarks. See [Benchmarks and versioning](07-benchmarks.md#changing-a-scenario).
+New scenarios also go in with a new release. They're ignored by older benchmarks. See [Benchmarks and versioning](07-benchmarks.md#changing-a-scenario).
 
 ### Testing a config change
 

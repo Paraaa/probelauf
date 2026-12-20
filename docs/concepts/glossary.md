@@ -18,14 +18,14 @@ The terms used throughout these pages, in alphabetical order. Each links to the 
 | **cut** | The point in a trace where a drafted scenario starts testing: the turns before it become the history. [Drafting](12-drafting.md#which-turn-is-tested) |
 | **distractor** | A fixture record placed to catch a sloppy agent, e.g. an invoice just outside the asked-for date range. [Writing good scenarios](13-writing-scenarios.md#distractors) |
 | **draft** | A scenario proposed by `probelauf draft` from a trace, waiting in `.probelauf/drafts/` for a person to approve or reject it. [Drafting](12-drafting.md#review) |
-| **draft run** | A run without `--benchmark`, over the current scenarios. For writing and debugging scenarios; it can't be compared. [Benchmarks](07-benchmarks.md#draft-runs) |
+| **draft run** | A run without `--benchmark`, over the current scenarios. For writing and debugging scenarios. It can't be compared. [Benchmarks](07-benchmarks.md#draft-runs) |
 | **environment** | The system the agent works on (MCP servers and the data behind them), wrapped in an adapter that can reset, seed and snapshot it. [Environment](03-environment.md) |
-| **`error`** | An attempt where the environment, the agent adapter or grading raised; the error class says which. Never counted as an agent failure. [Run](06-run.md#result-statuses) |
-| **extractor** | The one LLM in grading. It reads the facts out of the agent's free-text reply without seeing the expected values; code compares them. [Checks](05-checks.md#answer-facts) |
+| **`error`** | An attempt where the environment, the agent adapter or grading raised. The error class says which. Never counted as an agent failure. [Run](06-run.md#result-statuses) |
+| **extractor** | The one LLM in grading. It reads the facts out of the agent's free-text reply without seeing the expected values. Code compares them. [Checks](05-checks.md#answer-facts) |
 | **fixtures** | The records in the system before the agent starts, table by table. [Scenario](02-scenario.md) |
 | **history** | The conversation before the message under test, for multi-turn scenarios. [Scenario](02-scenario.md#multi-turn-conversations) |
 | **k** | How many times each scenario is repeated in a run. Default 3. |
-| **noise** | A scenario whose results are mixed, e.g. 3/3 → 2/3. It isn't counted as broke or fixed; if its pass share dropped, the report lists it as *worse*. [Comparing runs](08-comparing-runs.md#classifying-each-scenario) |
+| **noise** | A scenario whose results are mixed, e.g. 3/3 → 2/3. It isn't counted as broke or fixed. If its pass share dropped, the report lists it as *worse*. [Comparing runs](08-comparing-runs.md#classifying-each-scenario) |
 | **optimization** | A run of `probelauf optimize`: rounds of candidate prompts, each measured on the training set, the best judged on the test set and proposed as a new config. [Optimizing prompts](14-optimizing.md) |
 | **outbox** | Where the system under test records side effects (emails, payments) instead of executing them, so they can be graded. [Environment](03-environment.md) |
 | **pass^k** | Share of scenarios that passed in *every* repeat. Stricter than the success rate: it measures reliability. [Comparing runs](08-comparing-runs.md#metrics) |

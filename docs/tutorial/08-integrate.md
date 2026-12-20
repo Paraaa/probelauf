@@ -40,7 +40,7 @@ Then ask Claude Code:
 
 The skill surveys the code, runs `probelauf init`, writes the environment and agent adapters into `.probelauf/probelauf_adapters.py`, a `baseline` config and two or three scenarios, and runs `validate` and a first run until there are no errors. It runs `approve` or `reject` only after you've decided, and never `release`: what becomes ground truth stays your decision.
 
-If you don't use Claude Code, take the skill's result from the repository instead: copy `probelauf_adapters.py`, `probelauf.toml` and `configs/` from [`examples/ticketing/.probelauf/`](../../examples/ticketing/README.md) into your `.probelauf/`, and of its `scenarios/` only the three the skill wrote: `urgent-open-tickets-001.yaml`, `internal-note-001.yaml` and `reply-and-pending-001.yaml`. The others were drafted from the chats in the next chapter; with them in place, `probelauf draft` would skip those chats as already done.
+If you don't use Claude Code, take the skill's result from the repository instead: copy `probelauf_adapters.py`, `probelauf.toml` and `configs/` from [`examples/ticketing/.probelauf/`](../../examples/ticketing/README.md) into your `.probelauf/`, and of its `scenarios/` only the three the skill wrote: `urgent-open-tickets-001.yaml`, `internal-note-001.yaml` and `reply-and-pending-001.yaml`. The others were drafted from the chats in the next chapter. With them in place, `probelauf draft` would skip those chats as already done.
 
 Either way, it ends like this:
 
@@ -76,7 +76,7 @@ Three columns are left out: `tickets.updated_at`, `comments.id` and `comments.cr
 
 | Scenario | Tests |
 |---|---|
-| `urgent-open-tickets-001` | a question `find_tickets` can't answer directly (it has no priority filter); distractors: an urgent ticket that's solved, one that's pending, an open one that isn't urgent |
+| `urgent-open-tickets-001` | a question `find_tickets` can't answer directly (it has no priority filter). Distractors: an urgent ticket that's solved, one that's pending, an open one that isn't urgent |
 | `internal-note-001` | a note for the team stays internal: no public comment, no mail, the status unchanged, the customer's other ticket untouched |
 | `reply-and-pending-001` | a question to the customer goes out as a public comment and a mail, the ticket becomes pending, the customer's other ticket stays open |
 
@@ -88,7 +88,7 @@ Open each one and check its fixtures against the questions. If something is wron
 uv run probelauf run -c baseline
 ```
 
-![Nine attempts: internal-note and reply-and-pending pass 3 of 3, urgent-open-tickets fails once on answer_facts; success rate 89%, pass^k 67%](/images/ch9-run.svg)
+![Nine attempts: internal-note and reply-and-pending pass 3 of 3, urgent-open-tickets fails once on answer_facts. Success rate 89%, pass^k 67%](/images/ch9-run.svg)
 
 No errors, so the adapters work. One failure: look at it before you blame the agent.
 

@@ -60,7 +60,7 @@ expected:                                # what must be true afterwards
 | `clock` | The frozen current time, with timezone. The system under test must use it instead of the real clock. |
 | `user.history` | Optional. The conversation before the message under test, see [Multi-turn conversations](#multi-turn-conversations). |
 | `user.opening_message` | The message under test: what the agent receives and answers. |
-| `user.goal` | Required. One sentence on what the user actually wants. It's for people reading the scenario; grading doesn't use it. |
+| `user.goal` | Required. One sentence on what the user actually wants. It's for people reading the scenario. Grading doesn't use it. |
 | `fixtures` | Table name → rows. The environment loads exactly these records before the agent starts. Which tables and columns exist is up to your system. |
 | `expected` | The checks. A scenario needs at least one of `answer_facts`, `state_unchanged` or `end_state`. |
 | `origin` | Optional provenance of a drafted scenario: `source_traces`, `cut_turn`, `reference_calls` (each with `name`, `args` and `expect_error: true` for a call that must fail). Ignored by grading, but part of the content hash. |
@@ -120,7 +120,7 @@ user:
 
 An assistant message can carry the **tool calls** the agent made before it, each with `name`, `args` and `result` (or `error`), in order. The agent gets them as its own earlier calls, so the turn under test sees the same context as in production: here, it already knows both customers and their ids.
 
-They're optional. Without them, the agent only sees what was said and has to look up again whatever it needs; leave room for that in `max_steps`.
+They're optional. Without them, the agent only sees what was said and has to look up again whatever it needs. Leave room for that in `max_steps`.
 
 Tool results are a second copy of the world, so they must agree with the fixtures. If the fixtures held a third Mark, the agent would have seen him in `find_customers`. `probelauf validate --env` starts the environment and re-runs the calls against each scenario's fixtures:
 
@@ -151,7 +151,7 @@ origin:
     - { name: get_invoices, args: { customer_id: C-1182, date_from: "2026-07-14" } }
 ```
 
-Grading never looks at `origin`; a scenario passes or fails the same with or without it. `reference_calls` is what the drafting pipeline runs against the fixtures to compute and check the expected outcome. Changing `origin` changes the content hash, so it needs a version bump like any other change.
+Grading never looks at `origin`. A scenario passes or fails the same with or without it. `reference_calls` is what the drafting pipeline runs against the fixtures to compute and check the expected outcome. Changing `origin` changes the content hash, so it needs a version bump like any other change.
 
 ## Writing good scenarios
 

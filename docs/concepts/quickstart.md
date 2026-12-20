@@ -6,7 +6,7 @@ The fastest way to understand Probelauf is to watch it catch a regression. You d
 
 The [invoicing example](../../examples/invoicing/README.md) is a small accounts receivable system, the kind of thing a support team asks an AI assistant about:
 
-- **The system:** an MCP server over a SQLite database with customers and invoices. It has six tools: find customers by name, get one customer, list a customer's invoices, get today's date, mark an invoice paid, and send a payment reminder. Reminders don't send email; they land in an `outbox` table, so a test can see exactly what the agent would have sent.
+- **The system:** an MCP server over a SQLite database with customers and invoices. It has six tools: find customers by name, get one customer, list a customer's invoices, get today's date, mark an invoice paid, and send a payment reminder. Reminders don't send email. They land in an `outbox` table, so a test can see exactly what the agent would have sent.
 - **The agent:** a support assistant that staff chat with, e.g. *"Did Mark Weber pay all his invoices from the past three months?"* or *"Please send Mark a payment reminder."* It answers by calling the tools. Its behaviour comes from a config file with the system prompt.
 - **Two configs:** `baseline` is a reasonable prompt: check the date range, ask when a name matches several customers. `degraded` is what a well-meant "make it more efficient" edit could look like: don't ask follow-up questions, report every unpaid invoice whatever period was asked about.
 - **The benchmark:** `v1`, a frozen set of ten tests. Probelauf calls each test a **scenario**. Each one fixes the database and "today", sends one message, and says what must be true afterwards: which invoices the reply names, whether the agent asked back, which rows changed, and which tools it must not call.
@@ -103,7 +103,7 @@ Your numbers will differ, even with the same model: a small model reacts to the 
 uv run probelauf show degraded@v1 ambiguous-customer-001 --failed
 ```
 
-![The failed attempt: find_customers returned two Marks, the agent sent a reminder for Mark Weber's invoice INV-1043, so answer_facts, state_unchanged and tools_forbidden fail; the state diff shows the new outbox row](/images/quickstart-show.svg)
+![The failed attempt: find_customers returned two Marks, the agent sent a reminder for Mark Weber's invoice INV-1043, so answer_facts, state_unchanged and tools_forbidden fail. The state diff shows the new outbox row](/images/quickstart-show.svg)
 
 This prints the failed attempts: each check with its reason, every tool call with its arguments and result, the reply, the facts the extractor read from it, and the diff of the database. Here the outbox gained a reminder row, which is why `state_unchanged` fails too.
 

@@ -16,10 +16,10 @@ An optimizer that is judged on the scenarios it learns from will fit those scena
 
 | Set | Used for |
 |---|---|
-| **training set** (`train`) | measuring candidates; the optimizer sees its failed attempts |
-| **test set** (`test`) | judging the best candidate at the end; the optimizer never sees it |
+| **training set** (`train`) | measuring candidates. The optimizer sees its failed attempts |
+| **test set** (`test`) | judging the best candidate at the end. The optimizer never sees it |
 
-The set is computed from a hash of the scenario id, so a released benchmark stays unchanged and a scenario keeps its set in every benchmark version. Scenarios drafted from the same trace always land in the same set, so a variant of a test scenario never ends up in training. `test_share` under [`[optimize]`](09-project-setup.md#probelauf-toml) sets the expected share of the test set (default `0.3`); with few scenarios the actual share varies. If a set is empty, `optimize` stops with an error that names `test_share`.
+The set is computed from a hash of the scenario id, so a released benchmark stays unchanged and a scenario keeps its set in every benchmark version. Scenarios drafted from the same trace always land in the same set, so a variant of a test scenario never ends up in training. `test_share` under [`[optimize]`](09-project-setup.md#probelauf-toml) sets the expected share of the test set (default `0.3`). With few scenarios the actual share varies. If a set is empty, `optimize` stops with an error that names `test_share`.
 
 ### How many scenarios
 
@@ -45,7 +45,7 @@ A candidate replaces the best so far only if all of these hold:
 - it breaks no scenario: none that passed every repeat now fails every repeat ([`broke`](08-comparing-runs.md#classifying-each-scenario)),
 - at most 10 % of its attempts are errors.
 
-Each round starts from the best prompts so far. A proposal that can't be used (invalid reply, unknown tool, empty description) skips its round, as does a failing optimizer model; a proposal that changes nothing isn't run.
+Each round starts from the best prompts so far. A proposal that can't be used (invalid reply, unknown tool, empty description) skips its round, as does a failing optimizer model. A proposal that changes nothing isn't run.
 
 The final comparison on the test set is the answer to the question that matters: **does the improvement hold on scenarios the optimizer never saw?** If the candidate passes less of the test set than the baseline, the report warns that it probably fits the training set only.
 
@@ -56,9 +56,9 @@ The prompts live in the agent config, under the keys `[optimize]` names:
 | Setting | Default | The key of |
 |---|---|---|
 | `system_prompt_field` | `"system_prompt"` | the system prompt |
-| `tool_descriptions_field` | `"tool_description_overrides"` | a mapping from tool name to the description the agent shows the model instead of the server's; `""` if your agent can't override descriptions |
+| `tool_descriptions_field` | `"tool_description_overrides"` | a mapping from tool name to the description the agent shows the model instead of the server's. `""` if your agent can't override descriptions |
 
-Tool descriptions are changed **as overrides in the config**, not in your system: the agent shows the model the config's text instead of what the MCP server says. That keeps the system under test untouched, and only descriptions that differ from the server's are written. The current descriptions come from [`describe()`](12-drafting.md#what-the-environment-must-provide); an environment without it, or `tool_descriptions_field = ""`, optimizes the system prompt only.
+Tool descriptions are changed **as overrides in the config**, not in your system: the agent shows the model the config's text instead of what the MCP server says. That keeps the system under test untouched, and only descriptions that differ from the server's are written. The current descriptions come from [`describe()`](12-drafting.md#what-the-environment-must-provide). An environment without it, or `tool_descriptions_field = ""`, optimizes the system prompt only.
 
 To support overrides in your own agent, read the mapping from the config and replace the description of each named tool before you pass the tool list to the model. The invoicing example does it in `_openai_tools`.
 
@@ -76,17 +76,17 @@ A better tool description helps every agent that uses the server, not only this 
   runs/<run-id>/                       every run, marked with its set
 ```
 
-The proposed config is the starting config with the new prompts; every other key stays as it was. It starts with a comment naming the optimization. Nothing else in the project changes: adopting the config, carrying descriptions into the server, or deleting it is up to you. `optimize` refuses to start if the output config exists; `--out NAME` chooses another name.
+The proposed config is the starting config with the new prompts. Every other key stays as it was. It starts with a comment naming the optimization. Nothing else in the project changes: adopting the config, carrying descriptions into the server, or deleting it is up to you. `optimize` refuses to start if the output config exists. `--out NAME` chooses another name.
 
 The report lists every round with its success rate on the training set and why it was kept or not, then the comparison of baseline and best candidate on the test set: success rate, forbidden calls, metrics, and the scenarios that broke. The runs are ordinary runs: `probelauf show RUN --failed` opens what went wrong in a round.
 
-To see the starting config, the best candidate and any other config on every scenario at once, put their runs in one table; the runs on the two sets share a column per config:
+To see the starting config, the best candidate and any other config on every scenario at once, put their runs in one table. The runs on the two sets share a column per config:
 
 ```bash
 uv run probelauf table baseline@v1 <run ids of the optimization>
 ```
 
-`optimizations/` is gitignored, like `runs/`. Ctrl-C stops the optimization; the report then lists the rounds done so far, and no config is written.
+`optimizations/` is gitignored, like `runs/`. Ctrl-C stops the optimization. The report then lists the rounds done so far, and no config is written.
 
 ## The built-in optimizer
 
@@ -105,9 +105,9 @@ PROBELAUF_OPTIMIZER_BACKEND=claude-code
 PROBELAUF_OPTIMIZER_MODEL=sonnet     # optional; a Claude Code model alias or name, default sonnet
 ```
 
-Probelauf then runs `claude -p` once per round, headless, with the reply's JSON schema. Claude gets no tools, MCP servers or skills and runs in an empty temporary folder, so it sees only the optimizer's prompt and never your scenarios or the test set. `run.json` and the report name the model as `claude-code/sonnet`. Only the optimizer runs on Claude Code; your agent and its model stay as they are, so the agent runs are what an optimization costs.
+Probelauf then runs `claude -p` once per round, headless, with the reply's JSON schema. Claude gets no tools, MCP servers or skills and runs in an empty temporary folder, so it sees only the optimizer's prompt and never your scenarios or the test set. `run.json` and the report name the model as `claude-code/sonnet`. Only the optimizer runs on Claude Code. Your agent and its model stay as they are, so the agent runs are what an optimization costs.
 
-Claude Code uses your own login; Probelauf never reads or passes credentials. With a Claude subscription, the calls count toward your plan's usage limits. A missing `claude`, a missing login or a reached limit stops the optimization with an error naming the cause.
+Claude Code uses your own login. Probelauf never reads or passes credentials. With a Claude subscription, the calls count toward your plan's usage limits. A missing `claude`, a missing login or a reached limit stops the optimization with an error naming the cause.
 
 ## Your own optimizer
 

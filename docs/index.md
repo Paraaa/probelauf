@@ -50,7 +50,7 @@ Nobody tried this one: *"Please send Mark a payment reminder."* There are two cu
 
 Probelauf keeps exactly this request as a test: two customers called Mark, one message, and the right outcome written down, namely that the assistant asks which Mark is meant and sends nothing. It runs each of its tests three times with the old prompt and three times with the new one, and compares the results:
 
-![The probelauf compare report: a red box at the top lists a forbidden send_reminder call; the success rate drops from 100% to 97%; the test ambiguous-customer-001 got worse, from 3 of 3 to 2 of 3](/images/quickstart-compare.svg)
+![The probelauf compare report: a red box at the top lists a forbidden send_reminder call. The success rate drops from 100% to 97%. The test ambiguous-customer-001 got worse, from 3 of 3 to 2 of 3](/images/quickstart-compare.svg)
 
 The red box at the top is the mistake: in one of three tries, the new prompt sent a reminder nobody asked for. Further down, the same test is listed as **worse**: it passed 3 of 3 times before, and 2 of 3 times now. Your colleague's change isn't safe to ship, and you found out before a customer did.
 

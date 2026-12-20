@@ -40,7 +40,7 @@ Now run the benchmark, with `-b`:
 uv run probelauf run -c baseline -b v1 -k 3
 ```
 
-![All fifteen attempts pass; success rate 100%, pass^k 100%](/images/ch6-run.svg)
+![All fifteen attempts pass. Success rate 100%, pass^k 100%](/images/ch6-run.svg)
 
 This run is `baseline@v1`, the reference everything else is compared against in the next chapter.
 

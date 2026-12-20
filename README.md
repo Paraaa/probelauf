@@ -11,7 +11,7 @@ Probelauf tests AI agents that work with tools, such as a support assistant in f
 
 **[Documentation](https://paraaa.github.io/probelauf/)** | [Quickstart](https://paraaa.github.io/probelauf/concepts/quickstart) | [Tutorial](https://paraaa.github.io/probelauf/tutorial/)
 
-![The probelauf compare report: a red box at the top lists a forbidden send_reminder call; the success rate drops from 100% to 97%; one test got worse, from 3 of 3 to 2 of 3](https://raw.githubusercontent.com/Paraaa/probelauf/main/docs/public/images/quickstart-compare.svg)
+![The probelauf compare report: a red box at the top lists a forbidden send_reminder call. The success rate drops from 100% to 97%. One test got worse, from 3 of 3 to 2 of 3](https://raw.githubusercontent.com/Paraaa/probelauf/main/docs/public/images/quickstart-compare.svg)
 
 *A prompt edit meant to make a support assistant "more efficient": in one of three tries, it sent a payment reminder to the wrong one of two customers called Mark.*
 
@@ -41,7 +41,7 @@ The [quickstart](https://paraaa.github.io/probelauf/concepts/quickstart) explain
 
 ## Test your own agent
 
-Probelauf isn't on PyPI yet; until the first release, install it from this repository. In your agent's project:
+Probelauf isn't on PyPI yet. Until the first release, install it from this repository. In your agent's project:
 
 ```bash
 uv add git+https://github.com/Paraaa/probelauf   # or: pip install git+https://github.com/Paraaa/probelauf

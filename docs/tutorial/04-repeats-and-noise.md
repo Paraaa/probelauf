@@ -10,7 +10,7 @@ uv run probelauf run -c baseline -k 5
 
 Before each of the five attempts per scenario, the environment is reset, so every attempt starts from the same world. The summary at the end has the two numbers that matter, in the `result` line:
 
-![Ten attempts pass; result success rate 100%, pass^k 100%](/images/ch4-run5.svg)
+![Ten attempts pass. Result success rate 100%, pass^k 100%](/images/ch4-run5.svg)
 
 | Metric | Means |
 |---|---|
@@ -29,9 +29,9 @@ uv run probelauf show baseline@draft --failed
 
 `--failed` shows only the attempts that didn't pass, across the whole run. In this run there are none, and `show` says `no matching attempts`. A small local model at temperature 0 often gives the same answer to the same input: here, the repeats of each scenario took almost the same time (8.3 to 9.0 seconds, and about 23), except one that waited 73 seconds on the model server. Don't count on that. A different server, a model update or a longer conversation is enough to change it.
 
-In the repository's benchmark, the one scenario that failed once is a reminder for a customer the user had just picked. Two times out of three the agent sent it; once it asked *"Would you like me to send a payment reminder for this invoice?"* and stopped, with nothing in the outbox. A second baseline run gave the same 2 of 3.
+In the repository's benchmark, the one scenario that failed once is a reminder for a customer the user had just picked. Two times out of three the agent sent it. Once it asked *"Would you like me to send a payment reminder for this invoice?"* and stopped, with nothing in the outbox. A second baseline run gave the same 2 of 3.
 
-A scenario like this is called **noise**: it passes sometimes. Software tests have the same problem under the name *flaky tests* [[FLAKY]](#sources), and the cure is the same: don't trust one run, and don't treat one red result as a regression. In [chapter 7](07-check-a-change.md), `compare` uses exactly this. A scenario only counts as **broke** if it passed every repeat before and failed every repeat after; anything in between is noise.
+A scenario like this is called **noise**: it passes sometimes. Software tests have the same problem under the name *flaky tests* [[FLAKY]](#sources), and the cure is the same: don't trust one run, and don't treat one red result as a regression. In [chapter 7](07-check-a-change.md), `compare` uses exactly this. A scenario only counts as **broke** if it passed every repeat before and failed every repeat after. Anything in between is noise.
 
 To look closer at one noisy scenario, run it alone with more repeats:
 
@@ -43,7 +43,7 @@ Here all ten passed, in 8 to 9 seconds each.
 
 ## How many repeats?
 
-More repeats tell noise from regressions better, but cost time and tokens. `k = 3` (the default in `probelauf.toml`) is a reasonable start for a small local model; raise it for scenarios that matter most, or when `compare` reports a lot of noise. The run summary and `compare` also show tokens and time per attempt, so you see what a repeat costs.
+More repeats tell noise from regressions better, but cost time and tokens. `k = 3` (the default in `probelauf.toml`) is a reasonable start for a small local model. Raise it for scenarios that matter most, or when `compare` reports a lot of noise. The run summary and `compare` also show tokens and time per attempt, so you see what a repeat costs.
 
 ## Errors are not failures
 
@@ -53,7 +53,7 @@ Stop your model server and run again:
 uv run probelauf run -c baseline -k 1
 ```
 
-![Both attempts are errors, AgentError: APIConnectionError; success rate and pass^k are –, errors 2](/images/ch4-errors.svg)
+![Both attempts are errors, AgentError: APIConnectionError. Success rate and pass^k are –, errors 2](/images/ch4-errors.svg)
 
 The attempts are `error`, not `fail`. Both numbers are `–`: errors are left out of them, and there is nothing else to count. Probelauf separates "the agent got it wrong" from "something around the agent broke": an unreachable model, a database that didn't reset, an extractor that returned garbage. Errors never count against the agent, and `compare` warns when there are so many that a comparison doesn't hold. Start the server again.
 

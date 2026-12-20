@@ -97,9 +97,9 @@ Probelauf reads its model endpoints from environment variables and from the near
 | `PROBELAUF_OPTIMIZER_MODEL` | optimizing: model name. Required for `probelauf optimize` with the built-in optimizer, unless the backend is `claude-code` (then a Claude Code model alias, default `sonnet`). |
 | `PROBELAUF_OPTIMIZER_BASE_URL` | optimizing: OpenAI-compatible endpoint |
 | `PROBELAUF_OPTIMIZER_API_KEY` | optimizing: API key |
-| anything your agent or system needs | your adapters, not Probelauf itself; e.g. the agent's model endpoint and key |
+| anything your agent or system needs | your adapters, not Probelauf itself. E.g. the agent's model endpoint and key |
 
-Probelauf only reads `.env`; it doesn't load it into the process environment. Your adapters read their own settings, for example with pydantic-settings from the same `.env`, as the invoicing example's agent does with `OPENAI_BASE_URL` and `OPENAI_API_KEY`. Keeping them in one file is convenient: one file configures a whole run. Settings that change the agent's behaviour, such as the model, belong in the agent config, because only the config is hashed. The examples take the model from `AGENT_MODEL` in `.env` for convenience; see [Agent](04-agent.md#agent-configs) for when that's fine. Any OpenAI-compatible server works for the extractor, including local ones such as LM Studio or Ollama.
+Probelauf only reads `.env`. It doesn't load it into the process environment. Your adapters read their own settings, for example with pydantic-settings from the same `.env`, as the invoicing example's agent does with `OPENAI_BASE_URL` and `OPENAI_API_KEY`. Keeping them in one file is convenient: one file configures a whole run. Settings that change the agent's behaviour, such as the model, belong in the agent config, because only the config is hashed. The examples take the model from `AGENT_MODEL` in `.env` for convenience. See [Agent](04-agent.md#agent-configs) for when that's fine. Any OpenAI-compatible server works for the extractor, including local ones such as LM Studio or Ollama.
 
 ## Checking a project
 
