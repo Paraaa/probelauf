@@ -59,3 +59,16 @@ html:not(.dark) .vp-doc .dark-only {
   color: var(--vp-c-brand-1);
 }
 
+
+/* Mermaid diagrams: labels keep Mermaid's own spacing, not the page's paragraph styles. */
+.vp-doc .mermaid {
+  margin: 24px 0;
+}
+.vp-doc .mermaid svg {
+  display: block;
+  margin: 0 auto;
+}
+.vp-doc .mermaid p {
+  margin: 0;
+  line-height: 1.4;
+}

@@ -13,13 +13,14 @@ export async function renderMermaid(): Promise<void> {
   mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default' })
   for (const block of blocks) {
     const source = block.dataset.source ?? block.querySelector('code')?.textContent ?? ''
+    // Render in place, inside the page's styles, so that text is measured as it will be shown.
+    const figure = document.createElement('div')
+    figure.className = 'mermaid'
+    figure.dataset.source = source
+    block.replaceWith(figure)
     try {
-      const { svg } = await mermaid.render(`mermaid-${counter++}`, source)
-      const figure = document.createElement('div')
-      figure.className = 'mermaid'
-      figure.dataset.source = source
+      const { svg } = await mermaid.render(`mermaid-${counter++}`, source, figure)
       figure.innerHTML = svg
-      block.replaceWith(figure)
     } catch (error) {
       console.error('mermaid:', error)
     }

@@ -27,44 +27,42 @@ The concept pages use a small online shop as their example: customers, orders, a
 In the middle is what you already have: **your agent** calls **your tools** on an MCP server, and they read and write **your data**. Probelauf doesn't change that path. It connects through two small adapters that you write: one sets up your data before each test and reads it afterwards, the other sends your agent a message and returns its reply and tool calls.
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph create ["Probelauf turns conversations into tests"]
-    direction TB
-    traces["<b>your production traces</b><br/>Conversations your agent had with real users"]
-    drafter["<b>drafter</b><br/>Writes a test from one conversation and works out the correct outcome"]
-    review["<b>you review</b><br/>You decide which tests to keep"]
-    scenario["<b>scenario</b><br/>One test: starting data, a user message and the correct outcome"]
-    benchmark["<b>benchmark</b><br/>Approved scenarios, frozen so that runs stay comparable"]
-    traces --> drafter --> review --> scenario -->|release| benchmark
+    direction LR
+    traces["<b>your traces</b><br/>real conversations"]
+    drafter["<b>drafter</b><br/>writes a test and works out the right outcome"]
+    review["<b>you review</b><br/>keep or drop each test"]
+    benchmark["<b>benchmark</b><br/>the approved tests, frozen"]
+    traces --> drafter --> review --> benchmark
   end
   subgraph yours ["Your system"]
-    direction TB
-    agent["<b>your agent</b><br/>Answers the user by calling tools"]
-    mcp["<b>MCP server</b><br/>Gives the agent its tools"]
-    db["<b>your data</b><br/>What the tools read and change"]
+    direction LR
+    agent["<b>your agent</b><br/>answers by calling tools"]
+    mcp["<b>MCP server</b><br/>your tools"]
+    db["<b>your data</b><br/>what the tools read and change"]
     agent <--> mcp <--> db
   end
   subgraph grade ["Probelauf compares and improves"]
-    direction TB
-    checks["<b>checks</b><br/>Compare what the agent did with the correct outcome"]
-    result["<b>repeats</b><br/>Each test runs several times, because the agent varies"]
-    compare["<b>compare</b><br/>Shows which tests a change broke or fixed"]
-    optimizer["<b>optimizer</b><br/>Rewrites your prompt and tool descriptions so more tests pass"]
-    checks --> result --> compare
-    result --> optimizer
+    direction LR
+    checks["<b>checks</b><br/>did the agent do the right thing?"]
+    compare["<b>compare</b><br/>what a change broke or fixed"]
+    optimizer["<b>optimizer</b><br/>proposes a better prompt for your agent"]
+    checks --> compare
+    checks --> optimizer
   end
-  create ==>|"sets up your data,<br/>sends the user message"| yours
-  yours ==>|"what the agent answered,<br/>called and changed"| grade
-  grade -.->|"a better prompt,<br/>if you take it"| yours
-  classDef sys fill:#fff1ea,stroke:#e0561f,stroke-width:2.5px,color:#172033
+  create ==>|"set up the data, send the message"| yours
+  yours ==>|"reply, tool calls, data afterwards"| grade
+  classDef sys fill:#fff1ea,stroke:#e0561f,stroke-width:2px,color:#172033
   classDef probe fill:#eef3ff,stroke:#4a6fd6,stroke-width:1.5px,color:#172033
   classDef you fill:#ffffff,stroke:#172033,stroke-width:1.5px,stroke-dasharray:5 4,color:#172033
   class agent,mcp,db,traces sys
-  class drafter,scenario,benchmark,checks,result,compare,optimizer probe
+  class drafter,benchmark,checks,compare,optimizer probe
   class review you
-  style yours fill:#fff8f4,stroke:#e0561f,stroke-width:2px
-  style create fill:#f6f8ff,stroke:#4a6fd6
-  style grade fill:#f6f8ff,stroke:#4a6fd6
+  style yours fill:#fff8f4,stroke:#e0561f,stroke-width:2px,color:#172033
+  style create fill:#f6f8ff,stroke:#4a6fd6,color:#172033
+  style grade fill:#f6f8ff,stroke:#4a6fd6,color:#172033
+  linkStyle default stroke:#7c8799,stroke-width:1.5px
 ```
 
 Orange is yours, blue is Probelauf, the dashed box is your decision. The drafter and the optimizer, and the model that reads facts out of replies, run on your installed Claude Code by default. Any LLM behind an OpenAI-compatible endpoint works instead, see [Project setup](09-project-setup.md#models-and-api-keys).
@@ -99,7 +97,30 @@ expected:
 
 The expected answer follows from the **fixtures**, the data the test starts with, not from anyone's opinion: ORD-18 is the only pending order from last week. ORD-12 is pending too, but older. It's there to catch an agent that ignores the date range.
 
-Now you shorten the system prompt and want to know whether that's safe. You run every scenario three times with the current version of the agent (`baseline`) and three times with the change (`candidate`), and compare the two. `v1` is the benchmark both run on, the frozen set of scenarios explained [below](#how-it-works):
+Now you shorten the system prompt and want to know whether that's safe. Each version of your agent is an [agent config](04-agent.md#agent-configs), a YAML file in `.probelauf/configs/`. The current one is `baseline`, the shorter one `candidate`:
+
+::: code-group
+
+```yaml [configs/baseline.yaml]
+model: gpt-5.1
+system_prompt: |
+  You are the support assistant of an online shop. Answer questions about
+  customers and their orders with the tools.
+  When a question names a period such as "last week", only count orders
+  from that period.
+  Never cancel an order or send an email unless the customer asks for it.
+```
+
+```yaml [configs/candidate.yaml]
+model: gpt-5.1
+system_prompt: |
+  You are the support assistant of an online shop. Use the tools and
+  answer briefly.
+```
+
+:::
+
+You run every scenario three times with each config and compare the two. `v1` is the benchmark both run on, the frozen set of scenarios explained [below](#how-it-works):
 
 ```bash
 probelauf run -c baseline -b v1 -k 3
@@ -109,7 +130,7 @@ probelauf compare baseline@v1 candidate@v1
 
 ![A comparison report: success rate 100% to 33%, a forbidden send_email call in cancel-order-001, unshipped-orders-last-week-001 broke from 3 of 3 to 0 of 3 because the reply also names ORD-12, cancel-order-001 got worse from 3 of 3 to 2 of 3](/images/concept-compare.svg)
 
-The shorter prompt lost the date filter: the agent now reports ORD-12 as well, every time. And in one of three attempts it sent an email nobody asked for, which is never acceptable. The change isn't safe.
+The shorter prompt lost two rules. Without the one about periods, the agent now reports ORD-12 as well, every time. Without the one about emails, it sent an email nobody asked for in one of three attempts, which is never acceptable. The change isn't safe.
 
 ## How it works
 
