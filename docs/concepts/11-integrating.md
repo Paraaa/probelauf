@@ -2,7 +2,7 @@
 
 What you need to build to test your own agent with Probelauf, step by step. For a complete, working reference of every step, see [`examples/`](../../examples/README.md).
 
-To start, install Probelauf in your system's repository (`uv add probelauf` or `pip install probelauf`) and run `uv run probelauf init`. It creates `.probelauf/` with `probelauf.toml`, a `baseline` config, an example scenario, an example trace and `probelauf_adapters.py`: an in-memory environment with two order tools and a fixed-reply agent, with the parts to replace marked `TODO`. `probelauf validate` and `probelauf run -c baseline` work right away, and `probelauf draft` too, so you can try every command before writing any adapter code, then replace the templates step by step below.
+To start, install Probelauf in your system's repository (`uv add probelauf` or `pip install probelauf`) and run `uv run probelauf init`. It creates `.probelauf/` with `probelauf.toml`, a `baseline` config, empty `scenarios/` and `traces/` folders and `probelauf_adapters.py`, the two adapters with every part to fill in marked `TODO`. The steps below fill them in.
 
 ## Claude Code skills
 

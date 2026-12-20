@@ -1,59 +1,41 @@
 import subprocess
 import sys
 from pathlib import Path
+from typing import cast
 
 import pytest
-from fakes import FakeDraftModel, FakeExtractor
 
 from probelauf import (
     ConfigError,
-    draft_traces,
+    Scenario,
     example_names,
     init_example,
     init_project,
     init_skills,
     load_project,
-    load_run,
-    run,
     skill_names,
     validate_project,
 )
 
 
-def test_a_new_project_validates_and_runs(tmp_path: Path) -> None:
+def test_a_new_project_is_a_skeleton(tmp_path: Path) -> None:
     project = init_project(tmp_path / "system")
 
     assert project.root == (tmp_path / "system" / ".probelauf").resolve()
     assert (project.root / ".gitignore").read_text().splitlines()[0] == "runs/"
+    files = sorted(str(p.relative_to(project.root)) for p in project.root.rglob("*"))
+    assert files == [
+        ".gitignore",
+        "configs",
+        "configs/baseline.yaml",
+        "probelauf.toml",
+        "probelauf_adapters.py",
+        "scenarios",
+        "traces",
+    ]
     assert validate_project(project).ok
-
-    run_id = run(project, "baseline")
-
-    results = load_run(project, run_id).results
-    assert len(results) == project.k == 3
-    assert {r.status for r in results} == {"pass"}
-
-
-def test_a_new_project_drafts_from_its_example_trace(tmp_path: Path) -> None:
-    project = init_project(tmp_path)
-    proposal = {
-        "reasoning": "The agent tried to cancel the shipped order; only A-1 is open.",
-        "slug": "open-orders",
-        "goal": "Know which order can be cancelled",
-        "archetype": "read_only",
-        "reference_calls": [{"name": "list_orders", "args": {"customer": "C-1"}}],
-        "answer_facts": {"open": ["A-1"]},
-        "extra_fixtures": {},
-    }
-
-    summary = draft_traces(
-        project,
-        FakeDraftModel([proposal]),
-        extractor=FakeExtractor({"open": ["A-1"]}),
-    )
-
-    assert summary.traces_read == 1
-    assert summary.drafted == {"open-orders-001": "pass"}
+    with pytest.raises(NotImplementedError, match="TODO"):
+        project.make_environment().reset(cast(Scenario, None))
 
 
 def test_init_refuses_to_overwrite(tmp_path: Path) -> None:

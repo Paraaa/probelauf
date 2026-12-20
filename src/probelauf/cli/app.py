@@ -192,7 +192,7 @@ def init_command(
     ] = False,
     fmt: FormatOption = OutputFormat.text,
 ) -> None:
-    """Create .probelauf/ with a config, an example scenario and adapter templates."""
+    """Create .probelauf/ with probelauf.toml, a baseline config and the adapters to fill in."""
     state = _state(ctx)
     if skills and example is None and (path / PROJECT_DIR).is_dir():
         report = InitReport(
@@ -217,10 +217,11 @@ def init_command(
             root=project.root,
             files=sorted(p for p in project.root.rglob("*") if p.is_file()),
             next_steps=[
-                f"fill in the TODOs in {project.root / 'probelauf_adapters.py'}",
-                "probelauf validate",
-                "probelauf run -c baseline",
-                "probelauf draft drafts from .probelauf/traces/, on the models in [models]",
+                "ask Claude Code to integrate this system with Probelauf (init --skills), "
+                f"or fill in the TODOs in {project.root / 'probelauf_adapters.py'}",
+                "write scenarios into .probelauf/scenarios/, or put traces into "
+                ".probelauf/traces/ and run probelauf draft",
+                "probelauf validate, then probelauf run -c baseline",
             ],
         )
     if skills:

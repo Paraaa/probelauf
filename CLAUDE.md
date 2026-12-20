@@ -59,7 +59,7 @@ uv run probelauf draft [--only 'c-00*'] [--limit N]
 uv run probelauf drafts | approve ID | reject ID --reason '...'
 uv run probelauf optimize -c baseline -b v1 [--rounds N] [-k N] [--out NAME]   # writes configs/<out>.yaml
 
-# distribution: build, then twine check and a clean install that runs init, validate, run
+# distribution: build, then twine check and a clean install that runs init and validate
 uv build --package probelauf -o dist && scripts/check-dist.sh dist
 uv run python scripts/sync-examples.py   # after changing an example's system code, traces, .env.example or a skill
 

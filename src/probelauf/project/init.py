@@ -14,6 +14,7 @@ from probelauf.project.constants import (
     EXAMPLE_REQUIREMENTS,
     PROJECT_DIR,
     SKILLS_DIR,
+    TEMPLATE_DIRS,
     TEMPLATE_FILES,
 )
 from probelauf.project.exceptions import ConfigError
@@ -22,11 +23,9 @@ from probelauf.project.exceptions import ConfigError
 def init_project(path: str | Path = ".") -> Project:
     """Create ``.probelauf/`` in a directory, ready to run.
 
-    Writes ``probelauf.toml``, ``probelauf_adapters.py`` with an in-memory environment and a
-    fixed-reply agent to replace, ``configs/baseline.yaml``, one example scenario, one example
-    trace in ``traces/``, and a ``.gitignore`` for ``runs/``. ``probelauf validate`` and
-    ``probelauf run -c baseline`` work right away, ``probelauf draft`` once a drafter model
-    is configured.
+    Writes ``probelauf.toml``, ``probelauf_adapters.py`` with the adapters to fill in,
+    ``configs/baseline.yaml``, a ``.gitignore`` for ``runs/``, and empty ``scenarios/`` and
+    ``traces/`` folders. Nothing in it runs before the adapters are filled in.
 
     Args:
         path (str | Path): The root of the system under test. Created if it doesn't exist.
@@ -48,6 +47,8 @@ def init_project(path: str | Path = ".") -> Project:
         out = target / dest
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text((templates / source).read_text(encoding="utf-8"), encoding="utf-8")
+    for folder in TEMPLATE_DIRS:
+        (target / folder).mkdir(exist_ok=True)
     return load_project(target)
 
 

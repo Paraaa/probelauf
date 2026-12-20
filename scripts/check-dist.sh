@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Check a built distribution before it is published: metadata, then a clean install of the
-# wheel that creates a project, validates it and runs it, and one with the examples extra
+# wheel that creates a project and validates it, and one with the examples extra
 # that builds the tutorial's invoicing project and validates it against its environment.
 # Usage: scripts/check-dist.sh [DIST_DIR]   (default: dist)
 set -euo pipefail
@@ -19,7 +19,6 @@ probelauf() { uv run --quiet --isolated --no-project --with "$wheel" probelauf "
 probelauf --version
 probelauf init .
 probelauf validate
-probelauf run -c baseline
 
 # The tutorial's project: the packaged example plus the code and files the reader writes,
 # taken from the finished example in the repository. Offline: validate --env needs no model.

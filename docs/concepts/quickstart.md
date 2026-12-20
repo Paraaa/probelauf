@@ -17,7 +17,7 @@ uv add probelauf                     # or: pip install probelauf
 uv run probelauf init --skills
 ```
 
-`init` creates [`.probelauf/`](09-project-setup.md), the folder that holds everything Probelauf owns in your project: [`probelauf.toml`](09-project-setup.md#probelauf-toml), a `baseline` [agent config](04-agent.md#agent-configs), an example [scenario](02-scenario.md), an example trace and adapter templates. `--skills` copies the [Claude Code skills](11-integrating.md#claude-code-skills) into `.claude/skills/`.
+`init` creates [`.probelauf/`](09-project-setup.md), the folder that holds everything Probelauf owns in your project: [`probelauf.toml`](09-project-setup.md#probelauf-toml), a `baseline` [agent config](04-agent.md#agent-configs), empty folders for [scenarios](02-scenario.md) and traces, and the adapters to fill in. `--skills` copies the [Claude Code skills](11-integrating.md#claude-code-skills) into `.claude/skills/`.
 
 Probelauf's own models run on your installed Claude Code. `probelauf.toml` names them under `[models]`, where you can also pick any OpenAI-compatible LLM instead, see [Models and API keys](09-project-setup.md#models-and-api-keys).
 

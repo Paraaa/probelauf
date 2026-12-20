@@ -14,7 +14,7 @@ your-system/
     └── runs/                     run results                      (gitignored)
 ```
 
-`probelauf init [PATH]` creates the folder with a `probelauf.toml`, a `baseline` config, an example scenario, an example trace in `traces/`, adapter templates in `probelauf_adapters.py` and a `.gitignore` for `runs/`. It refuses to overwrite an existing `.probelauf/`. `probelauf init --example invoicing` (or `ticketing`) instead copies a bundled example system to learn on, see the [tutorial](../tutorial/index.md). `--skills` adds the Claude Code skills to `.claude/skills/`, also in an existing project, see [Claude Code skills](11-integrating.md#claude-code-skills).
+`probelauf init [PATH]` creates the folder with a `probelauf.toml`, a `baseline` config, empty `scenarios/` and `traces/` folders, the adapters to fill in in `probelauf_adapters.py` and a `.gitignore` for `runs/`. It refuses to overwrite an existing `.probelauf/`. `probelauf init --example invoicing` (or `ticketing`) instead copies a bundled example system to learn on, see the [tutorial](../tutorial/index.md). `--skills` adds the Claude Code skills to `.claude/skills/`, also in an existing project, see [Claude Code skills](11-integrating.md#claude-code-skills).
 
 Add this to your `.gitignore` as well:
 

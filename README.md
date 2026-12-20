@@ -40,7 +40,7 @@ Run them anywhere inside a project, i.e. below a `.probelauf/` folder. Every com
 
 | Command | Does |
 |---|---|
-| `probelauf init [PATH]` | Creates `.probelauf/` with a config, an example scenario and adapter templates |
+| `probelauf init [PATH] [--skills]` | Creates `.probelauf/` with `probelauf.toml`, a baseline config and the adapters to fill in. `--skills` adds the Claude Code skills |
 | `probelauf validate [--env]` | Checks scenarios, configs, adapters and benchmarks |
 | `probelauf run -c CONFIG [-b BENCHMARK] [-k N] [--only GLOB]` | Runs every scenario k times and shows the result |
 | `probelauf runs` | Lists the runs |
