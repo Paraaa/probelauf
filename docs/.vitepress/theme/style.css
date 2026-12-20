@@ -72,3 +72,18 @@ html:not(.dark) .vp-doc .dark-only {
   margin: 0;
   line-height: 1.4;
 }
+
+/* Justified body text. Hyphenation (the site's lang is en-US) keeps the gaps between words
+   small in the narrow column. Tables, code and diagrams stay left-aligned. */
+.vp-doc p,
+.vp-doc li {
+  text-align: justify;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+}
+.vp-doc td p,
+.vp-doc td li,
+.vp-doc .mermaid p {
+  text-align: left;
+  hyphens: manual;
+}
