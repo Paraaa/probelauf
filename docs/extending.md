@@ -24,7 +24,7 @@ Everything you import comes from `probelauf` itself, never from a subpackage. Th
 
 A few rules hold everywhere, and a change that breaks one needs a recorded decision first:
 
-- The expected outcome comes from the fixtures, the policy and executed reference calls, never from a model's opinion. The only model in grading reads facts.
+- The expected outcome comes from the fixtures, the policy and executed reference calls, never from a model's opinion. The only model in the checks reads facts.
 - A model may draft scenarios and propose prompts, but a person approves each scenario and adopts each prompt.
 - A failure of the environment or of Probelauf is an `error`, never a `fail` of the agent.
 - Released benchmarks never change.

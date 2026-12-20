@@ -1,6 +1,6 @@
 # Checks
 
-After the agent's turn, Probelauf grades the attempt with the **checks** the scenario defines. An attempt **passes only if every check passes**.
+After the agent's turn, Probelauf runs the **checks** the scenario defines on the attempt. An attempt **passes only if every check passes**.
 
 Checks are deterministic code. The one exception is reading facts out of the reply, where an LLM extracts what the reply says. Even there, the comparison with the expected values happens in code, and the LLM never sees them.
 

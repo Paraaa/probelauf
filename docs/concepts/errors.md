@@ -5,7 +5,7 @@ Every error Probelauf raises derives from `ProbelaufError`. The CLI prints it as
 Errors come in two kinds:
 
 - **Errors that stop a command**: a project, scenario, config or run is invalid or missing. You fix the cause and run the command again.
-- **Errors that end a single attempt** (`AttemptError`): the environment, the agent adapter or grading raised during one attempt. The run records the attempt as `error` and goes on with the next one. They never count as agent failures (see [Run](06-run.md#result-statuses)).
+- **Errors that end a single attempt** (`AttemptError`): the environment, the agent adapter or a check raised during one attempt. The run records the attempt as `error` and goes on with the next one. They never count as agent failures (see [Run](06-run.md#result-statuses)).
 
 All classes are importable from `probelauf`, e.g. `from probelauf import ConfigError`.
 

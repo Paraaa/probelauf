@@ -13,7 +13,7 @@ A scenario only means something if every attempt starts from exactly the same wo
 | **Leftover state** | Attempt 1 cancels an order. Attempt 2 finds it already cancelled and behaves differently. | **Reset** to empty and **seed** the scenario's fixtures before every attempt. |
 | **Time** | "Last week", deadlines and every timestamp the system writes change with the real clock. | **Freeze the clock** at the scenario's `clock`. |
 | **Side effects** | Sending an email reaches a real customer. And afterwards there's nothing to check. | **Capture** side effects instead of executing them, e.g. in an outbox table. |
-| **Invisible results** | You can't grade what you can't see. | **Snapshot** the relevant state, before and after the agent's turn. |
+| **Invisible results** | You can't check what you can't see. | **Snapshot** the relevant state, before and after the agent's turn. |
 
 This is the pattern a system needs to be testable at all, not something special for Probelauf. An injectable clock and a capture mode for side effects make a system easier to test in every other way too.
 
@@ -75,7 +75,7 @@ A few rules make snapshots useful:
 - **Leave out volatile fields:** values that differ between attempts for reasons that don't matter, such as generated ids or real timestamps. Otherwise `state_unchanged` would fail on noise. Values that come from the frozen clock are *not* volatile, so they stay.
 - **Sort rows** by a stable key, so two identical states produce identical snapshots.
 - **Flatten what you want to check.** `end_state` predicates match single values per column. If your system stores something nested, e.g. a JSON payload in an outbox row, put the fields you care about into their own columns in the snapshot.
-- **Include the outbox.** Captured side effects are part of the state that gets graded.
+- **Include the outbox.** Captured side effects are part of the state that gets checked.
 
 The adapter decides all of this, because only it knows the system. Probelauf has no ignore rules of its own.
 

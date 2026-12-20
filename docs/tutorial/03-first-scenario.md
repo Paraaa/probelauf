@@ -26,7 +26,7 @@ Read it top to bottom:
 
 The agent answers in prose, something like *"Mark Weber has one unpaid invoice from the past three months: INV-1043 (€899.00)."* To check that, a second model, the **extractor**, reads the reply and fills in `unpaid` and `all_paid`. It never sees the expected values, only the field names. Code then compares what it read with what you wrote: `[INV-1043]` against `[INV-1043]`, as sets.
 
-That's the only place a model is involved in grading, and it only reads. It doesn't judge. The truth comes from you and from the data. τ-bench grades the same way, by the database state at the end of the conversation instead of a model's opinion [[TAU]](#sources). [Checks](../concepts/05-checks.md) has the details.
+That's the only place a model is involved in the checks, and it only reads. It doesn't judge. The truth comes from you and from the data. τ-bench checks the same way, by the database state at the end of the conversation instead of a model's opinion [[TAU]](#sources). [Checks](../concepts/05-checks.md) has the details.
 
 ## An action
 

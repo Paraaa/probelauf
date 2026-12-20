@@ -9,7 +9,7 @@ for each scenario, k times:
     before = env.snapshot()       read the data
     turn = agent.send(...)        the agent answers, using the system's tools
     after = env.snapshot()        read the data again
-    grade(scenario, turn, before, after)
+    check(scenario, turn, before, after)
 env.teardown()                    once: stop the system
 ```
 

@@ -1,6 +1,6 @@
 # Run
 
-A **run** executes a set of scenarios **k times each** with one agent config, grades every attempt, and stores everything on disk.
+A **run** executes a set of scenarios **k times each** with one agent config, checks every attempt, and stores everything on disk.
 
 ```bash
 uv run probelauf run --config baseline --benchmark v1 -k 3
@@ -45,7 +45,7 @@ Every attempt gets one status:
 |---|---|
 | `pass` | every check passed |
 | `fail` | at least one check failed: the agent got it wrong |
-| `error` | the environment, the agent adapter or grading raised, e.g. the model server or the extractor was unreachable |
+| `error` | the environment, the agent adapter or a check raised, e.g. the model server or the extractor was unreachable |
 
 **Errors never count as agent failures.** They're recorded and the run continues with the next attempt. The result keeps the error's type next to its message, and the type says what raised: `ResetError` or `SnapshotError` for the environment, `AgentError` for the agent adapter, `GradingError` for grading. The message names the exception behind it (`AgentError: JSONDecodeError: …`). `probelauf show` and `compare` count errors by type. An agent that crashes is an `AgentError`, not a `fail`: the adapter can't reliably tell a bug in the agent from a failing model server. When comparing runs, errors are left out of the classification. Too many of them make the comparison invalid.
 

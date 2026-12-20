@@ -149,7 +149,7 @@ uv run probelauf reject <id> --reason "Expects facts the user didn't ask for."
 Approve all three, the one from `c-002` after your fix. The next chapters assume they are in your benchmark, five scenarios with the two from chapter 3. If one of your drafts can't be saved by an edit, reject it with a reason. You've then seen both. `draft` skips traces it has already handled, so you can run it again when new conversations arrive.
 
 ::: tip Why a person decides
-A drafter that writes its own tests and grades against them can be confidently wrong in both places. Audits of agent benchmarks keep finding tasks whose checks reward the wrong behaviour. One found that τ-bench counted empty responses as successful [[ABC]](#sources). Your review is what keeps a mistake in a draft from becoming the standard your agent is measured against.
+A drafter that writes its own tests and checks against them can be confidently wrong in both places. Audits of agent benchmarks keep finding tasks whose checks reward the wrong behaviour. One found that τ-bench counted empty responses as successful [[ABC]](#sources). Your review is what keeps a mistake in a draft from becoming the standard your agent is measured against.
 :::
 
 ## Sources

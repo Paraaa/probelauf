@@ -98,7 +98,7 @@ uv run probelauf show 20261209-204622-baseline-23aa urgent-open-tickets-001 --fa
 
 ![The failed attempt: the reply lists T-101 correctly, but the extractor read the whole list line as the ticket id](/images/ch9-show.svg)
 
-The reply is right: T-101 is the only urgent open ticket. The **extractor** got it wrong: it took the whole list line as the ticket id. Compare the `reply:` with the `facts:` line whenever an `answer_facts` check fails. This failure is neither the agent's nor the scenario's, and loosening the scenario wouldn't fix it. A stronger extractor model (`[models.extractor]` in `probelauf.toml`) does. The fact extraction is the one place where a model takes part in grading (see [Checks](../concepts/05-checks.md#answer-facts)), and this is what it looks like when it slips.
+The reply is right: T-101 is the only urgent open ticket. The **extractor** got it wrong: it took the whole list line as the ticket id. Compare the `reply:` with the `facts:` line whenever an `answer_facts` check fails. This failure is neither the agent's nor the scenario's, and loosening the scenario wouldn't fix it. A stronger extractor model (`[models.extractor]` in `probelauf.toml`) does. The fact extraction is the one place where a model takes part in the checks (see [Checks](../concepts/05-checks.md#answer-facts)), and this is what it looks like when it slips.
 
 From here it's the loop from part 1: run the scenarios a few more times, `release v1`, and compare every change against it. You have a benchmark for a system you didn't build.
 
