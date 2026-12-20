@@ -211,16 +211,15 @@ The config hash only covers the config file. An agent that reads its model from 
 
 ## Claude Code skills
 
-The integration skill (`skills/probelauf-integrate/`) exists. More skills that let a coding agent do the maintenance work alongside the developer, each following the feature it uses:
+The integration skill (`skills/probelauf-integrate/`) and the review skill (`skills/probelauf-review/`) exist; `probelauf init --skills` installs them. More skills that let a coding agent do the maintenance work alongside the developer, each following the feature it uses:
 
 - **Write scenarios:** turn a described case into a scenario YAML with fixtures and reference calls, and check it.
-- **Review drafts:** go through `drafts/`, check the review notes, point out unchecked facts and suspicious expectations.
 - **Explain a comparison:** read a comparison and the transcripts of broke scenarios, and say what changed and why.
 - **Close coverage gaps:** take the coverage report (see [Coverage](#coverage)) and propose scenarios for uncovered tools and rules.
 
-One rule carries over from drafting: the skill prepares, a person approves. A skill never runs `approve` on its own, so the benchmark's ground truth doesn't become an LLM's opinion through the back door.
+One rule carries over from drafting: the skill prepares, a person decides. A skill runs `approve` only after the person decided that draft, so the benchmark's ground truth doesn't become an LLM's opinion through the back door.
 
-Ship them in the repository (and as a plugin), so they stay versioned with the CLI they call.
+A plugin for Claude Code's marketplace is still open.
 
 ## API reference
 

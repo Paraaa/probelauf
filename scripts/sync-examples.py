@@ -1,8 +1,10 @@
-"""Copy each example's system code into the package, for ``probelauf init --example``.
+"""Copy each example's system code and the skills into the package, for ``probelauf init``.
 
-The copy holds what a reader gets before they start the tutorial: the system under test
-and its recorded conversations, but not the Probelauf adapter and not ``.probelauf/``.
-``examples/`` stays the source; never edit the copy by hand.
+The example copy holds what a reader gets before they start the tutorial
+(``init --example``): the system under test and its recorded conversations, but not the
+Probelauf adapter and not ``.probelauf/``. The skills copy is what ``init --skills`` writes
+to ``.claude/skills/``. ``examples/`` and ``skills/`` stay the source; never edit the copies
+by hand.
 
 Usage: ``python scripts/sync-examples.py [--check]``. With ``--check`` nothing is written,
 and the exit code is 1 if the copy differs from ``examples/``.
@@ -17,7 +19,10 @@ REPO = Path(__file__).resolve().parents[1]
 """The repository root."""
 
 TARGET = REPO / "src" / "probelauf" / "project" / "examples"
-"""Where the copies live inside the package."""
+"""Where the example copies live inside the package."""
+
+SKILLS_TARGET = REPO / "src" / "probelauf" / "project" / "skills"
+"""Where the skill copies live inside the package."""
 
 EXAMPLES = {
     "invoicing": {
@@ -41,31 +46,35 @@ RENAME = {".env.example": "env.example"}
 
 
 def expected_files() -> dict[Path, bytes]:
-    """Return every file the copies should contain, by path below :data:`TARGET`.
+    """Return every file the copies should contain, by absolute path.
 
     Returns:
-        dict[Path, bytes]: Relative path to content.
+        dict[Path, bytes]: Path to content.
     """
     files: dict[Path, bytes] = {}
+    for source in sorted((REPO / "skills").rglob("*")):
+        if source.is_file():
+            files[SKILLS_TARGET / source.relative_to(REPO / "skills")] = source.read_bytes()
     for name, sources in EXAMPLES.items():
         for pattern, folder in sources.items():
             for source in sorted(REPO.glob(pattern)):
                 if source.name in EXCLUDE:
                     continue
-                dest = Path(name) / folder / RENAME.get(source.name, source.name)
+                dest = TARGET / name / folder / RENAME.get(source.name, source.name)
                 files[dest] = source.read_bytes()
     return files
 
 
 def actual_files() -> dict[Path, bytes]:
-    """Return every file currently in :data:`TARGET`, without caches.
+    """Return every file currently in :data:`TARGET` and :data:`SKILLS_TARGET`, without caches.
 
     Returns:
-        dict[Path, bytes]: Relative path to content.
+        dict[Path, bytes]: Path to content.
     """
     return {
-        p.relative_to(TARGET): p.read_bytes()
-        for p in sorted(TARGET.rglob("*"))
+        p: p.read_bytes()
+        for target in (TARGET, SKILLS_TARGET)
+        for p in sorted(target.rglob("*"))
         if p.is_file() and "__pycache__" not in p.parts
     }
 
@@ -78,7 +87,8 @@ def differences() -> list[str]:
     """
     want, have = expected_files(), actual_files()
     return [
-        f"{'missing' if p not in have else 'extra' if p not in want else 'differs'}: {p}"
+        f"{'missing' if p not in have else 'extra' if p not in want else 'differs'}: "
+        f"{p.relative_to(REPO)}"
         for p in sorted(want.keys() | have.keys())
         if want.get(p) != have.get(p)
     ]
@@ -87,9 +97,10 @@ def differences() -> list[str]:
 def sync() -> None:
     """Replace the copies with fresh ones from ``examples/``."""
     shutil.rmtree(TARGET, ignore_errors=True)
+    shutil.rmtree(SKILLS_TARGET, ignore_errors=True)
     for path, content in expected_files().items():
-        (TARGET / path).parent.mkdir(parents=True, exist_ok=True)
-        (TARGET / path).write_bytes(content)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
 
 
 def main() -> None:
@@ -99,7 +110,7 @@ def main() -> None:
     args = parser.parse_args()
     if not args.check:
         sync()
-        print(f"synced {len(expected_files())} file(s) into {TARGET.relative_to(REPO)}")
+        print(f"synced {len(expected_files())} file(s) into {TARGET.parent.relative_to(REPO)}")
         return
     diff = differences()
     for line in diff:

@@ -39,6 +39,12 @@ TEMPLATE_FILES = {
 }
 """Path inside ``.probelauf/`` to its template in ``probelauf/project/templates/``."""
 
+SKILLS_DIR = ".claude/skills"
+"""Folder, relative to the project root, where ``probelauf init --skills`` puts the skills.
+
+Claude Code finds project skills there.
+"""
+
 EXAMPLE_RENAMES = {"env.example": ".env.example"}
 """File names in the packaged examples that are written under another name."""
 

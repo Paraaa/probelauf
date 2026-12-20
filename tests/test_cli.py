@@ -371,3 +371,27 @@ def test_the_published_schema_matches_the_report_model() -> None:
     published = Path(__file__).parent.parent / "docs" / "public" / "schema" / "compare-report.json"
     schema = CompareReport.model_json_schema(by_alias=True, mode="serialization")
     assert json.loads(published.read_text()) == schema, "regenerate docs/public/schema"
+
+
+def test_init_with_skills(tmp_path: Path) -> None:
+    result = runner.invoke(app, ["init", str(tmp_path), "--skills", "-f", "json"])
+    assert result.exit_code == 0, result.output
+    report = json.loads(result.stdout)
+    assert report["files"]
+    assert any(p.endswith(".claude/skills/probelauf-review/SKILL.md") for p in report["skills"])
+    assert (tmp_path / ".probelauf" / "probelauf.toml").is_file()
+
+
+def test_init_skills_in_an_existing_project_only_adds_them(tmp_path: Path) -> None:
+    assert runner.invoke(app, ["init", str(tmp_path)]).exit_code == 0
+    result = runner.invoke(app, ["init", str(tmp_path), "--skills", "-f", "json"])
+    assert result.exit_code == 0, result.output
+    report = json.loads(result.stdout)
+    assert report["files"] == []
+    assert (tmp_path / ".claude" / "skills" / "probelauf-integrate" / "SKILL.md").is_file()
+
+
+def test_init_without_skills_writes_none(tmp_path: Path) -> None:
+    result = runner.invoke(app, ["init", str(tmp_path), "-f", "json"])
+    assert json.loads(result.stdout)["skills"] == []
+    assert not (tmp_path / ".claude").exists()

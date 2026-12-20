@@ -213,16 +213,16 @@ Let an optimizer improve the system prompt and the tool descriptions against a b
 
 Not part of v1. Let the user's own Claude Code serve the model roles, so setting up Probelauf needs no extra API key, endpoint or model: Probelauf calls the installed `claude` binary headless (`claude -p --json-schema ... --tools ""`), the loops stay in Probelauf and stay synchronous. Claude Code first; other providers later. Proposed on 2026-12-19.
 
-- [ ] Look up the terms once more before building: on 2026-12-19, `claude -p` with a subscription login draws from the plan's normal limits ([support article](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-plan)), and third-party tools must not route requests through plan credentials or intermediate them ([legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)). Probelauf only starts the user's unmodified binary and never touches credentials; the docs say "you can also use Claude Code", not "instead of an API key"
-- [ ] `ClaudeCodeCompleter` in `llm.py`: `complete(messages, schema)` by `claude -p` with `--system-prompt`, `--json-schema`, `--output-format json`, `--tools ""`, `--model`, in an empty temporary directory, so the model sees only the prompt (keeps "the optimizer never sees the test set" and "the extractor never sees expected values"); the model name is recorded like any other
-- [ ] Backend per role in the settings (`PROBELAUF_OPTIMIZER_BACKEND=claude-code`, `PROBELAUF_DRAFTER_*`, `PROBELAUF_EXTRACTOR_*`) plus the model to use; a default that is cheap on plan limits, not the largest model
-- [ ] Optimizer first (one call per round, easiest to test), then drafter, then extractor (one call per attempt, so latency and plan limits matter most)
-- [ ] Errors: `claude` missing, not logged in, limit reached, reply not matching the schema → the role's existing error, and an `error`, never a `fail`
-- [ ] Tests with a fake `claude` on `PATH`; an e2e test marked `e2e`
-- [ ] `probelauf init --skills`: copy the skills into `.claude/skills/` of the project (skills are Markdown, so no `probelauf[skills]` extra)
-- [ ] A review skill: Claude goes through the drafts with the person, explains each scenario and what it would check, points out doubtful expectations, edits a draft on request, and runs `approve` or `reject` once the person has decided ([decision](docs/decisions.md#benchmark-creation))
+- [x] Look up the terms once more before building: on 2026-12-19, `claude -p` with a subscription login draws from the plan's normal limits ([support article](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-plan)), and third-party tools must not route requests through plan credentials or intermediate them ([legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)). Probelauf only starts the user's unmodified binary and never touches credentials; the docs say "you can also use Claude Code", not "instead of an API key"
+- [x] `ClaudeCodeCompleter` in `llm.py`: `complete(messages, schema)` by `claude -p` with `--system-prompt`, `--json-schema`, `--output-format json`, `--tools ""`, `--model`, in an empty temporary directory, so the model sees only the prompt (keeps "the optimizer never sees the test set" and "the extractor never sees expected values"); the model name is recorded like any other
+- [x] Backend per role in the settings (`PROBELAUF_OPTIMIZER_BACKEND=claude-code`, `PROBELAUF_DRAFTER_*`, `PROBELAUF_EXTRACTOR_*`) plus the model to use; a default that is cheap on plan limits, not the largest model (`BackendEndpoint`, default `sonnet`)
+- [x] Optimizer first (one call per round, easiest to test), then drafter, then extractor (one call per attempt, so latency and plan limits matter most); #10, #11, each tried once on the invoicing example
+- [x] Errors: `claude` missing, not logged in, limit reached, reply not matching the schema → the role's existing error, and an `error`, never a `fail`
+- [x] Tests with a fake `claude`; an e2e test marked `e2e`
+- [x] `probelauf init --skills`: copy the skills into `.claude/skills/` of the project (skills are Markdown, so no `probelauf[skills]` extra); in an existing project it only copies, and updates, them
+- [x] A review skill (`skills/probelauf-review`): Claude goes through the drafts with the person, explains each scenario and what it would check, points out doubtful expectations, edits a draft on request, and runs `approve` or `reject` once the person has decided ([decision](docs/decisions.md#benchmark-creation))
 - [ ] Quickstart and tutorial use Claude Code as the default setup; the OpenAI-compatible endpoint (LM Studio etc.) stays documented as the alternative
-- [ ] Concept pages, settings reference, decision in `decisions.md`
+- [x] Concept pages, settings reference, decision in `decisions.md`
 - [ ] Not now: an MCP server (`probelauf mcp`) for working interactively in a session; skills and the CLI cover it
 
 **Done when:** a new user with only Claude Code installed can follow the quickstart, draft scenarios and optimize a config without configuring a model endpoint.

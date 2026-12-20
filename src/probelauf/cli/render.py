@@ -639,16 +639,26 @@ def init_view(report: InitReport) -> RenderableType:
     Returns:
         RenderableType: The summary and the next steps.
     """
+    lines: list[RenderableType] = []
     if report.example is not None:
-        head = Text.assemble(
-            ("✓ copied example ", "good"),
-            (report.example, "id"),
-            f": {len(report.files)} file(s) into {report.root}",
+        lines.append(
+            Text.assemble(
+                ("✓ copied example ", "good"),
+                (report.example, "id"),
+                f": {len(report.files)} file(s) into {report.root}",
+            )
         )
-    else:
-        head = Text.assemble(("✓ created ", "good"), (str(report.root), "id"))
+    elif report.files:
+        lines.append(Text.assemble(("✓ created ", "good"), (str(report.root), "id")))
+    if report.skills:
+        names = sorted({p.parent.name for p in report.skills if p.name == "SKILL.md"})
+        lines.append(
+            Text.assemble(
+                ("✓ installed skills ", "good"), (", ".join(names), "id"), " into .claude/skills/"
+            )
+        )
     steps = [Text(f"  {n}. {step}", style="muted") for n, step in enumerate(report.next_steps, 1)]
-    return Group(head, Text("next:", style="muted"), *steps)
+    return Group(*lines, Text("next:", style="muted"), *steps)
 
 
 def approve_view(report: ApproveReport) -> RenderableType:

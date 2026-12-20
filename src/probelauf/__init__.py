@@ -178,7 +178,13 @@ from probelauf.project.config import (
 )
 from probelauf.project.constants import DRAFT
 from probelauf.project.exceptions import ConfigError, StoreError
-from probelauf.project.init import example_names, init_example, init_project
+from probelauf.project.init import (
+    example_names,
+    init_example,
+    init_project,
+    init_skills,
+    skill_names,
+)
 from probelauf.project.settings import (
     Backend,
     BackendEndpoint,
@@ -422,6 +428,7 @@ __all__ = [
     "in_split",
     "init_example",
     "init_project",
+    "init_skills",
     "judge",
     "latest_run",
     "list_benchmarks",
@@ -460,6 +467,7 @@ __all__ = [
     "running_environment",
     "select_cut",
     "select_scenarios",
+    "skill_names",
     "split_group",
     "split_of",
     "state_predicates",

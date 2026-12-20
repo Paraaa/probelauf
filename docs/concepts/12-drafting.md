@@ -41,6 +41,8 @@ probelauf reject ID --reason "..."             # delete, and tell the drafter wh
 probelauf reject ID --reason "..." --redraft   # same, but draft its trace again next time
 ```
 
+With Claude Code, the `probelauf-review` skill goes through the drafts with you and carries out your decisions; `probelauf init --skills` installs it, see [Claude Code skills](11-integrating.md#claude-code-skills).
+
 To change a draft, edit its YAML, then approve it. The reasons in `rejected.jsonl` are shown to the drafter on later runs. Commit `drafts/` and `rejected.jsonl`, so a review can also happen in a pull request.
 
 `probelauf draft` is idempotent: a trace that already appears in `origin.source_traces` of a scenario or draft, or in `rejected.jsonl`, is skipped. A rejection with `--redraft` is the exception: its trace is drafted again on the next run, and the drafter sees why the previous draft was rejected. A draft that's mostly right is often faster to fix by hand than to redraft.
