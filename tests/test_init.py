@@ -11,9 +11,11 @@ from probelauf import (
     example_names,
     init_example,
     init_project,
+    init_skills,
     load_project,
     load_run,
     run,
+    skill_names,
     validate_project,
 )
 
@@ -122,3 +124,31 @@ def test_the_packaged_examples_match_examples() -> None:
         [sys.executable, str(script), "--check"], capture_output=True, text=True, check=False
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_the_bundled_skills_are_the_repository_skills() -> None:
+    repo_skills = Path(__file__).resolve().parents[1] / "skills"
+    assert skill_names() == sorted(p.name for p in repo_skills.iterdir() if p.is_dir())
+    assert {"probelauf-integrate", "probelauf-review"} <= set(skill_names())
+
+
+def test_init_skills_writes_and_updates_them(tmp_path: Path) -> None:
+    other = tmp_path / ".claude" / "skills" / "mine" / "SKILL.md"
+    other.parent.mkdir(parents=True)
+    other.write_text("mine")
+
+    written = init_skills(tmp_path)
+
+    review = tmp_path / ".claude" / "skills" / "probelauf-review" / "SKILL.md"
+    assert review in written
+    assert review.read_text().startswith("---\nname: probelauf-review\n")
+    review.write_text("outdated")
+    assert init_skills(tmp_path) == written
+    assert review.read_text().startswith("---\nname: probelauf-review\n")
+    assert other.read_text() == "mine"
+
+
+def test_init_skills_refuses_a_file(tmp_path: Path) -> None:
+    (tmp_path / "f").write_text("")
+    with pytest.raises(ConfigError, match="is not a directory"):
+        init_skills(tmp_path / "f")

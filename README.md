@@ -47,7 +47,7 @@ uv add git+https://github.com/Paraaa/probelauf   # or: pip install git+https://g
 uv run probelauf init      # creates .probelauf/ with adapter templates to fill in
 ```
 
-Two small adapters connect your system: one resets and reads your data, one talks to your agent. [Integrating your own system](https://paraaa.github.io/probelauf/concepts/11-integrating) walks through them. Or let a coding agent write them: the Claude Code skill in [`skills/probelauf-integrate`](https://github.com/Paraaa/probelauf/blob/main/skills/probelauf-integrate/SKILL.md) surveys your code, writes the adapters and first tests, and checks them. The [tutorial](https://paraaa.github.io/probelauf/tutorial/) does both on example systems.
+Two small adapters connect your system: one resets and reads your data, one talks to your agent. [Integrating your own system](https://paraaa.github.io/probelauf/concepts/11-integrating) walks through them. Or let a coding agent write them: the Claude Code skill in [`skills/probelauf-integrate`](https://github.com/Paraaa/probelauf/blob/main/skills/probelauf-integrate/SKILL.md) surveys your code, writes the adapters and first tests, and checks them; `probelauf init --skills` installs it. The [tutorial](https://paraaa.github.io/probelauf/tutorial/) does both on example systems.
 
 ## Commands
 

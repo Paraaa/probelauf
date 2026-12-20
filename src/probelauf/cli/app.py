@@ -45,7 +45,7 @@ from probelauf.optimizing.optimizer import Optimizer, load_optimizer
 from probelauf.project.config import Project, load_project
 from probelauf.project.constants import PROJECT_DIR
 from probelauf.project.exceptions import StoreError
-from probelauf.project.init import init_example, init_project
+from probelauf.project.init import init_example, init_project, init_skills
 from probelauf.project.settings import DrafterEndpoint, find_env_file
 from probelauf.project.store import (
     Result,
@@ -183,10 +183,27 @@ def init_command(
             help="Copy a bundled example system to learn on, e.g. invoicing (see the tutorial).",
         ),
     ] = None,
+    skills: Annotated[
+        bool,
+        typer.Option(
+            "--skills",
+            help="Also copy the Claude Code skills into .claude/skills/. In an existing "
+            "project, only copy (or update) them.",
+        ),
+    ] = False,
     fmt: FormatOption = OutputFormat.text,
 ) -> None:
     """Create .probelauf/ with a config, an example scenario and adapter templates."""
     state = _state(ctx)
+    if skills and example is None and (path / PROJECT_DIR).is_dir():
+        report = InitReport(
+            root=path.resolve(),
+            files=[],
+            skills=init_skills(path),
+            next_steps=["ask Claude Code to review your drafts or to integrate your system"],
+        )
+        _print(state, fmt, report, render.init_view(report))
+        return
     if example is not None:
         written = init_example(example, path)
         report = InitReport(
@@ -207,6 +224,8 @@ def init_command(
                 "probelauf draft, with PROBELAUF_DRAFTER_* in .env, drafts from .probelauf/traces/",
             ],
         )
+    if skills:
+        report = report.model_copy(update={"skills": init_skills(path)})
     _print(state, fmt, report, render.init_view(report))
 
 

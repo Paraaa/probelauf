@@ -17,13 +17,16 @@ class InitReport(Model):
         root (Path): The project's ``.probelauf/`` folder, or for an example the folder it
             was copied into.
         example (str | None): The bundled example that was copied, if any.
-        files (list[Path]): The files written.
+        files (list[Path]): The project or example files written; empty if only the skills
+            were installed into an existing project.
+        skills (list[Path]): The skill files written to ``.claude/skills/``, with ``--skills``.
         next_steps (list[str]): What to do next, in order.
     """
 
     root: Path
     example: str | None = None
     files: list[Path]
+    skills: list[Path] = []
     next_steps: list[str]
 
 
