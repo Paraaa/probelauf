@@ -7,69 +7,74 @@ This page explains how Probelauf fits together. To get it running on your agent 
 
 ## In short
 
-You change something about your agent: the system prompt, a tool description, the model. Trying a few questions by hand tells you little, because the agent answers differently every time and the case that breaks is rarely the one you try. Asking another model whether the answers were good swaps one unreliable judge for another.
+A tool-using agent is more than a model. Every answer depends on what goes into the model and on the tools it can call:
+
+```mermaid
+flowchart TB
+  user(["user message"])
+  subgraph agent ["Your agent"]
+    direction LR
+    prompt["system prompt"]
+    tooldesc["tool descriptions"]
+    model["model and its settings"]
+    prompt ~~~ tooldesc ~~~ model
+  end
+  mcp["<b>MCP server</b><br/>your tools"]
+  data[("your data")]
+  reply(["reply"])
+  user --> agent
+  agent <-->|"tool calls and results"| mcp
+  mcp <--> data
+  agent --> reply
+  classDef yours fill:#fff1ea,stroke:#e0561f,stroke-width:2px,color:#172033
+  classDef probe fill:#eef3ff,stroke:#4a6fd6,stroke-width:1.5px,color:#172033
+  classDef you fill:#ffffff,stroke:#172033,stroke-width:1.5px,stroke-dasharray:5 4,color:#172033
+  linkStyle default stroke:#7c8799,stroke-width:1.5px
+  linkStyle 0,1 stroke-width:0
+  class prompt,tooldesc,model,mcp,data yours
+  style agent fill:#fff8f4,stroke:#e0561f,stroke-width:2px,color:#172033
+```
+
+Each orange box is something you can change: the wording of the system prompt, a tool description, the model and its temperature, the tools on your MCP server, the data behind them. They depend on each other. A sentence added to the prompt can make the model call a tool it shouldn't. A new model reads the same tool description differently. Trying a few questions by hand tells you little, because the agent answers differently every time and the case that breaks is rarely the one you try. Asking another model whether the answers were good swaps one unreliable judge for another.
 
 Probelauf tests the change instead:
 
 - It keeps **real situations** from your users' conversations as tests. An LLM drafts them, and a person checks and approves each one.
 - It knows the **right outcome** because it runs the correct tool calls against your own system, not because a model says so.
 - It runs every test **several times** with the old and the new version of your agent, and tells you test by test what the change broke or fixed.
-- It can **improve your prompt** on these tests: a model rewrites the system prompt and the tool descriptions, and Probelauf keeps a proposal only if it passes more tests, including tests it never saw.
+- It can **improve your prompt** on these tests, see [below](#improving-the-prompt).
 
-Whether to ship stays your call, now with evidence. Probelauf is built for **tool-using LLM agents**: agents that answer users by calling tools, such as an MCP server in front of a database.
+Whether to ship stays your call, now with evidence.
 
 ::: info Two example systems
 The concept pages use a small online shop as their example: customers, orders, an email outbox. The tutorial uses the invoicing system that comes with Probelauf.
 :::
 
-## The big picture
-
-In the middle is what you already have: **your agent** calls **your tools** on an MCP server, and they read and write **your data**. Probelauf doesn't change that path. It connects through two small adapters that you write: one sets up your data before each test and reads it afterwards, the other sends your agent a message and returns its reply and tool calls.
-
-```mermaid
-flowchart TB
-  subgraph create ["Probelauf turns conversations into tests"]
-    direction LR
-    traces["<b>your traces</b><br/>real conversations"]
-    drafter["<b>drafter</b><br/>writes a test and works out the right outcome"]
-    review["<b>you review</b><br/>keep or drop each test"]
-    benchmark["<b>benchmark</b><br/>the approved tests, frozen"]
-    traces --> drafter --> review --> benchmark
-  end
-  subgraph yours ["Your system"]
-    direction LR
-    agent["<b>your agent</b><br/>answers by calling tools"]
-    mcp["<b>MCP server</b><br/>your tools"]
-    db["<b>your data</b><br/>what the tools read and change"]
-    agent <--> mcp <--> db
-  end
-  subgraph grade ["Probelauf compares and improves"]
-    direction LR
-    checks["<b>checks</b><br/>did the agent do the right thing?"]
-    compare["<b>compare</b><br/>what a change broke or fixed"]
-    optimizer["<b>optimizer</b><br/>proposes a better prompt for your agent"]
-    checks --> compare
-    checks --> optimizer
-  end
-  create ==>|"set up the data, send the message"| yours
-  yours ==>|"reply, tool calls, data afterwards"| grade
-  classDef sys fill:#fff1ea,stroke:#e0561f,stroke-width:2px,color:#172033
-  classDef probe fill:#eef3ff,stroke:#4a6fd6,stroke-width:1.5px,color:#172033
-  classDef you fill:#ffffff,stroke:#172033,stroke-width:1.5px,stroke-dasharray:5 4,color:#172033
-  class agent,mcp,db,traces sys
-  class drafter,benchmark,checks,compare,optimizer probe
-  class review you
-  style yours fill:#fff8f4,stroke:#e0561f,stroke-width:2px,color:#172033
-  style create fill:#f6f8ff,stroke:#4a6fd6,color:#172033
-  style grade fill:#f6f8ff,stroke:#4a6fd6,color:#172033
-  linkStyle default stroke:#7c8799,stroke-width:1.5px
-```
-
-Orange is yours, blue is Probelauf, the dashed box is your decision. The drafter and the optimizer, and the model that reads facts out of replies, run on your installed Claude Code by default. Any LLM behind an OpenAI-compatible endpoint works instead, see [Project setup](09-project-setup.md#models-and-api-keys).
-
 ## An example
 
-Take a shop assistant with tools for orders and emails. In Probelauf, one test is called a **scenario**: a YAML file that sets up the data, sends one message and says what must be true afterwards.
+You change your agent and want to know what that does. Probelauf runs the same tests with both versions and compares them:
+
+```mermaid
+flowchart LR
+  scenario["<b>scenario</b><br/>Jane's orders, a frozen date, one question"]
+  base["<b>baseline</b><br/>the current prompt"]
+  cand["<b>candidate</b><br/>the shorter prompt"]
+  rb["passes 3 of 3"]
+  rc["passes 0 of 3, names ORD-12 too"]
+  report["<b>compare</b><br/>broke: this scenario"]
+  scenario --> base & cand
+  base -->|"3 runs"| rb
+  cand -->|"3 runs"| rc
+  rb & rc --> report
+  classDef yours fill:#fff1ea,stroke:#e0561f,stroke-width:2px,color:#172033
+  classDef probe fill:#eef3ff,stroke:#4a6fd6,stroke-width:1.5px,color:#172033
+  classDef you fill:#ffffff,stroke:#172033,stroke-width:1.5px,stroke-dasharray:5 4,color:#172033
+  linkStyle default stroke:#7c8799,stroke-width:1.5px
+  class base,cand yours
+  class scenario,report probe
+```
+
+Here is what that looks like in detail. Take a shop assistant with tools for orders and emails. In Probelauf, one test is called a **scenario**: a YAML file that sets up the data, sends one message and says what must be true afterwards.
 
 ```yaml
 id: unshipped-orders-last-week-001
@@ -132,43 +137,61 @@ probelauf compare baseline@v1 candidate@v1
 
 The shorter prompt lost two rules. Without the one about periods, the agent now reports ORD-12 as well, every time. Without the one about emails, it sent an email nobody asked for in one of three attempts, which is never acceptable. The change isn't safe.
 
-## How it works
-
-For every scenario, and every repeat of it, Probelauf does the same four steps:
-
-1. **Reset** your system to the scenario's start state: load the fixtures, freeze the clock.
-2. **Send** the user message to your agent and record its reply and every tool call.
-3. **Snapshot** the system again and diff it against the start state.
-4. **Check** the outcome against the expected one, in plain code.
-
-Each check looks at one kind of evidence:
-
-| Evidence | Check | Example |
-|---|---|---|
-| the **reply** | `answer_facts` | the reply names ORD-18 and nothing else |
-| the **state** afterwards | `state_unchanged`, `end_state` | no row changed, or exactly this invoice is now `paid` |
-| the **tool calls** | `tools_forbidden`, `max_steps` | no `send_email`, at most 5 calls |
-
-Only one step involves an LLM: reading the facts out of the free-text reply. It runs at temperature 0, without seeing the expected values, and code does the comparison. Everything else, including the comparison, is plain code over stored results.
-
-A **run** repeats every scenario of a benchmark k times with one agent config. A **benchmark** is a released, frozen set of scenarios such as `v1`, and only runs on the same benchmark can be compared. **Comparing** two runs sorts each scenario into *broke*, *fixed* or *noise* (it only wobbled), lists the noise that got *worse*, and shows every forbidden tool call.
-
 ## Improving the prompt
 
-Once you have a benchmark, Probelauf can look for a better prompt for you:
+Probelauf doesn't only tell you what a change broke. Once you have a benchmark, it can **find a better prompt for you**:
+
+```mermaid
+flowchart TB
+  bench["<b>benchmark</b>"]
+  train["<b>training set</b>"]
+  test["<b>test set</b><br/>the optimizer never sees it"]
+  subgraph round ["every round"]
+    direction LR
+    failed["failed attempts"]
+    propose["<b>optimizer</b><br/>proposes a new prompt"]
+    tryit["runs it on the training set, keeps it if more pass"]
+    failed --> propose --> tryit
+  end
+  final["<b>final check</b><br/>best prompt on the test set"]
+  config["<b>new config</b><br/>you decide"]
+  bench --> train & test
+  train --> round
+  round --> final
+  test --> final
+  final --> config
+  classDef yours fill:#fff1ea,stroke:#e0561f,stroke-width:2px,color:#172033
+  classDef probe fill:#eef3ff,stroke:#4a6fd6,stroke-width:1.5px,color:#172033
+  classDef you fill:#ffffff,stroke:#172033,stroke-width:1.5px,stroke-dasharray:5 4,color:#172033
+  linkStyle default stroke:#7c8799,stroke-width:1.5px
+  class bench,train,test,failed,propose,tryit,final probe
+  class config you
+  style round fill:#f6f8ff,stroke:#4a6fd6,color:#172033
+```
+
+- **It learns from failures.** A model reads the attempts that failed and rewrites the system prompt and the tool descriptions.
+- **It keeps only real gains.** A proposal stays only if more scenarios pass and none breaks.
+- **It can't overfit unnoticed.** The best proposal is judged on scenarios the optimizer never saw.
+- **You decide.** The result is a new agent config next to your old one. Compare it like any other and adopt it if you like it.
 
 ```bash
 probelauf optimize -c baseline -b v1
 ```
 
-A model reads the attempts that failed and proposes a new system prompt and new tool descriptions. Probelauf runs the proposal on part of the benchmark and keeps it only if more scenarios pass and none breaks. At the end it measures the best proposal on the scenarios the optimizer never saw, so a prompt that only fits the training scenarios doesn't fool you. The result is a new agent config next to your old one, and you decide whether to adopt it. [Optimizing prompts](14-optimizing.md) explains the loop.
+[Optimizing prompts](14-optimizing.md) explains the loop, the training and test set and the cost.
+
+## How it works
+
+- A **[scenario](02-scenario.md)** fixes the data, the clock and one user message, and says what must be true afterwards. You write it [by hand](13-writing-scenarios.md) or let the drafter propose it [from a trace](12-drafting.md).
+- For every scenario Probelauf **resets** your system, **sends** the message to your agent, **snapshots** the data afterwards and **checks** the reply, the tool calls and the data in plain code, see [Checks](05-checks.md). A model only reads facts out of the reply, without seeing the expected values.
+- Two small adapters connect Probelauf to [your system](03-environment.md) and [your agent](04-agent.md), see [Integrating your own system](11-integrating.md).
+- A **[run](06-run.md)** repeats every scenario k times with one agent config. A **[benchmark](07-benchmarks.md)** is a frozen set of scenarios, so runs on it stay comparable. **[Comparing](08-comparing-runs.md)** two runs shows what broke, what got fixed and what only wobbled.
+- The drafter, the optimizer and the model that reads facts run on your installed Claude Code by default. Any LLM behind an OpenAI-compatible endpoint works instead, see [Models and API keys](09-project-setup.md#models-and-api-keys).
 
 ## Where to go next
 
 - Want it running on your agent: the [Quickstart](quickstart.md).
 - Want to learn it on an example first: the [Tutorial](../tutorial/index.md).
 - New to the idea: read the concept pages in order, starting with [Scenario](02-scenario.md). Unsure about a term: [Glossary](glossary.md).
-- Writing the adapters by hand: [Integrating your own system](11-integrating.md). Two complete example systems are in [`examples/`](../../examples/README.md).
 - Have production traces: [Drafting from traces](12-drafting.md).
-- Want a better prompt: [Optimizing prompts](14-optimizing.md).
 - Looking for how the code is organised: [Architecture](../architecture.md).
