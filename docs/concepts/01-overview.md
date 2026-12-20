@@ -53,10 +53,6 @@ Probelauf tests the change instead:
 
 Whether to ship stays your call, now with evidence.
 
-::: info Two example systems
-The concept pages use a small online shop as their example: customers, orders, an email outbox. The tutorial uses the invoicing system that comes with Probelauf.
-:::
-
 ## An example
 
 You change your agent and want to know what that does. Probelauf runs the same tests with both versions and compares them:
