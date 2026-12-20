@@ -1,7 +1,9 @@
-"""JSON completions from an OpenAI-compatible Chat Completions endpoint."""
+"""JSON completions from an OpenAI-compatible endpoint or from the user's Claude Code."""
 
 import json
-from typing import Any, Literal, Self
+import subprocess
+import tempfile
+from typing import Any, Literal, Self, cast
 
 import openai
 from openai import OpenAI
@@ -14,6 +16,7 @@ from openai.types.chat import (
 from openai.types.chat.completion_create_params import ResponseFormat
 
 from probelauf._model import Model
+from probelauf.constants import CLAUDE_CODE_COMMAND, CLAUDE_CODE_FLAGS, CLAUDE_CODE_TIMEOUT
 from probelauf.exceptions import LlmError
 from probelauf.project.settings import ModelEndpoint
 
@@ -150,3 +153,102 @@ class JsonCompleter:
             response_format=response_format,
         )
         return response.choices[0].message.content or ""
+
+
+class ClaudeCodeCompleter:
+    """Ask the user's installed Claude Code for JSON matching a schema.
+
+    Runs ``claude -p`` headless with ``--json-schema``, without tools, MCP servers or skills,
+    in an empty temporary directory, so the model sees only the messages. Claude Code uses
+    the login of the person running Probelauf; Probelauf never reads or passes credentials.
+    """
+
+    def __init__(
+        self,
+        model: str,
+        *,
+        command: str = CLAUDE_CODE_COMMAND,
+        timeout: float = CLAUDE_CODE_TIMEOUT,
+    ) -> None:
+        """Create a completer.
+
+        Args:
+            model (str): Model alias or name for ``--model``, e.g. ``"sonnet"``.
+            command (str): The Claude Code executable.
+            timeout (float): Seconds one call may take.
+        """
+        self._model = model
+        self.command = command
+        self.timeout = timeout
+
+    @property
+    def model(self) -> str:
+        """str: ``claude-code/`` and the model, recorded wherever a model name is."""
+        return f"claude-code/{self._model}"
+
+    def complete(self, messages: list[ChatMessage], schema: dict[str, Any]) -> str:
+        """Return Claude's reply to ``messages`` as a JSON object matching ``schema``.
+
+        System messages become ``--system-prompt``; the rest is sent on standard input, as a
+        transcript if there is more than one message.
+
+        Args:
+            messages (list[ChatMessage]): Chat messages, ending with a user message.
+            schema (dict[str, Any]): JSON schema of the expected reply.
+
+        Returns:
+            str: The reply, a JSON object. Not validated against ``schema`` here.
+
+        Raises:
+            LlmError: ``claude`` is missing, times out, or reports an error, e.g. because
+                nobody is logged in or the plan's limit is reached.
+        """
+        system = "\n\n".join(m.content for m in messages if m.role == "system")
+        args = [
+            self.command,
+            *CLAUDE_CODE_FLAGS,
+            "--model",
+            self._model,
+            "--json-schema",
+            json.dumps(schema),
+        ]
+        if system:
+            args += ["--system-prompt", system]
+        with tempfile.TemporaryDirectory(prefix="probelauf-claude-") as cwd:
+            try:
+                done = subprocess.run(
+                    args,
+                    input=_transcript([m for m in messages if m.role != "system"]),
+                    capture_output=True,
+                    text=True,
+                    cwd=cwd,
+                    timeout=self.timeout,
+                    check=False,
+                )
+            except FileNotFoundError:
+                raise LlmError(
+                    f"{self.command!r} not found: install Claude Code, or choose another backend"
+                ) from None
+            except subprocess.TimeoutExpired:
+                raise LlmError(f"{self.model} took longer than {self.timeout:g} s") from None
+        return self._parse(done)
+
+    def _parse(self, done: subprocess.CompletedProcess[str]) -> str:
+        try:
+            result = cast(dict[str, Any], json.loads(done.stdout))
+        except json.JSONDecodeError:
+            detail = (done.stderr or done.stdout).strip() or f"exit code {done.returncode}"
+            raise LlmError(f"{self.model} failed: {detail}") from None
+        if done.returncode != 0 or result.get("is_error") or result.get("subtype") != "success":
+            detail = result.get("result") or result.get("subtype") or f"exit {done.returncode}"
+            raise LlmError(f"{self.model} failed: {detail}")
+        if (structured := result.get("structured_output")) is not None:
+            return json.dumps(structured)
+        return str(result.get("result", ""))
+
+
+def _transcript(messages: list[ChatMessage]) -> str:
+    """Render the non-system messages as one prompt."""
+    if len(messages) == 1:
+        return messages[0].content
+    return "\n\n".join(f"[{m.role}]\n{m.content}" for m in messages)

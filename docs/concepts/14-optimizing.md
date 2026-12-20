@@ -96,6 +96,19 @@ Its prompt tells it to write general rules: never name the ids, names or amounts
 
 It uses its own endpoint, `PROBELAUF_OPTIMIZER_MODEL`, `_BASE_URL` and `_API_KEY`, see [Environment variables](09-project-setup.md#environment-variables-and-env). Use a strong model: rewriting a prompt from failures is harder than following one.
 
+### On Claude Code
+
+If you have Claude Code installed and logged in, you can also use it as the optimizer's model, with no endpoint or API key to set up:
+
+```bash
+PROBELAUF_OPTIMIZER_BACKEND=claude-code
+PROBELAUF_OPTIMIZER_MODEL=sonnet     # optional; a Claude Code model alias or name, default sonnet
+```
+
+Probelauf then runs `claude -p` once per round, headless, with the reply's JSON schema. Claude gets no tools, MCP servers or skills and runs in an empty temporary folder, so it sees only the optimizer's prompt and never your scenarios or the test set. `run.json` and the report name the model as `claude-code/sonnet`. Only the optimizer runs on Claude Code; your agent and its model stay as they are, so the agent runs are what an optimization costs.
+
+Claude Code uses your own login; Probelauf never reads or passes credentials. With a Claude subscription, the calls count toward your plan's usage limits. A missing `claude`, a missing login or a reached limit stops the optimization with an error naming the cause.
+
 ## Your own optimizer
 
 There are two ways to bring another optimizer.

@@ -12,7 +12,7 @@ from pydantic import ValidationError
 from probelauf._model import Model
 from probelauf._text import shorten, to_json
 from probelauf.core.adapters import ToolSpec
-from probelauf.llm import ChatMessage, JsonCompleter
+from probelauf.llm import ChatMessage, ClaudeCodeCompleter, JsonCompleter
 from probelauf.optimizing.constants import (
     MAX_FAILURES_SHOWN,
     MAX_PROPOSAL_RETRIES,
@@ -139,7 +139,7 @@ class LlmOptimizer:
 
     @classmethod
     def from_settings(cls, settings: OptimizerEndpoint) -> Self:
-        """Configure from ``PROBELAUF_OPTIMIZER_*``.
+        """Configure from ``PROBELAUF_OPTIMIZER_*``, on the endpoint or on Claude Code.
 
         Args:
             settings (OptimizerEndpoint): The endpoint.
@@ -147,6 +147,8 @@ class LlmOptimizer:
         Returns:
             LlmOptimizer: The optimizer.
         """
+        if settings.backend == "claude-code":
+            return cls(ClaudeCodeCompleter(settings.model))
         return cls(JsonCompleter(settings.model, settings.client(), schema_name="prompts"))
 
     @property
