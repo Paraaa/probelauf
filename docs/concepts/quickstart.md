@@ -16,7 +16,8 @@ The question this quickstart answers: is `degraded` safe to ship? You'll let Pro
 ## What you need
 
 - [uv](https://docs.astral.sh/uv/) and Python 3.13 or newer.
-- An OpenAI-compatible model server with a model that can call tools. Locally, [LM Studio](https://lmstudio.ai/) with `google/gemma-4-e4b` works. A hosted API works too.
+- [Claude Code](https://code.claude.com/), installed and logged in. Probelauf reads facts out of the agent's replies with it.
+- An OpenAI-compatible model server for the example agent, with a model that can call tools. Locally, [LM Studio](https://lmstudio.ai/) with `google/gemma-4-e4b` works. A hosted API works too.
 
 ::: tip How long it takes
 Each run below is 30 conversations with the agent, so most of the time is spent waiting for the model. How long that takes depends mostly on your setup: a small model on your own machine can need several minutes per run, a hosted API is usually much faster.
@@ -37,17 +38,15 @@ uv run pytest           # optional: all offline tests, no model needed
 cp .env.example .env
 ```
 
-`.env` holds three endpoints. All may point to the same server:
+`.env` says which model does what:
 
-| Variables | Used for |
-|---|---|
-| `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `AGENT_MODEL` | the example agent, the thing being tested |
-| `PROBELAUF_EXTRACTOR_*` | the fact extractor, which reads facts out of the agent's replies (see [Checks](05-checks.md#answer-facts)) |
-| `PROBELAUF_DRAFTER_*` | the drafter, only for `probelauf draft` (see [Drafting](12-drafting.md)) |
+| Variables | Used for | Default |
+|---|---|---|
+| `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `AGENT_MODEL` | the example agent, the thing being tested | LM Studio on `http://127.0.0.1:1234/v1` |
+| `PROBELAUF_EXTRACTOR_*` | the fact extractor, which reads facts out of the agent's replies (see [Checks](05-checks.md#answer-facts)) | Claude Code, `haiku` |
+| `PROBELAUF_DRAFTER_*`, `PROBELAUF_OPTIMIZER_*` | drafting and optimizing, not used in this quickstart | Claude Code, `sonnet` |
 
-Every variable is listed in [Project setup](09-project-setup.md#environment-variables-and-env).
-
-The defaults point to LM Studio on `http://127.0.0.1:1234/v1`.
+Without Claude Code, set `PROBELAUF_EXTRACTOR_BACKEND=openai` and point the extractor to an endpoint, for example the same LM Studio. Every variable is listed in [Project setup](09-project-setup.md#environment-variables-and-env).
 
 ## 3. Look around
 
