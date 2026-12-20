@@ -17,9 +17,9 @@ uv add probelauf                     # or: pip install probelauf
 uv run probelauf init --skills
 ```
 
-`init` creates `.probelauf/` with a `baseline` config, an example scenario, an example trace and adapter templates. `--skills` copies the Claude Code skills into `.claude/skills/`.
+`init` creates [`.probelauf/`](09-project-setup.md), the folder that holds everything Probelauf owns in your project: [`probelauf.toml`](09-project-setup.md#probelauf-toml), a `baseline` [agent config](04-agent.md#agent-configs), an example [scenario](02-scenario.md), an example trace and adapter templates. `--skills` copies the [Claude Code skills](11-integrating.md#claude-code-skills) into `.claude/skills/`.
 
-Then tell Probelauf to use Claude Code for its own models, in a `.env` file in your project:
+Then tell Probelauf to use Claude Code for its own models, in a `.env` file in your project ([all settings](09-project-setup.md#environment-variables-and-env)):
 
 ```bash
 PROBELAUF_EXTRACTOR_BACKEND=claude-code
@@ -29,11 +29,11 @@ PROBELAUF_OPTIMIZER_BACKEND=claude-code
 
 ## 2. Connect your system
 
-Probelauf talks to your system through two adapters in `.probelauf/probelauf_adapters.py`. The environment adapter sets your data up before each test and reads it afterwards. The agent adapter sends your agent a message and returns its reply and tool calls. Let Claude Code write them. Start it in your project and ask:
+Probelauf talks to your system through two adapters in `.probelauf/probelauf_adapters.py`. The [environment adapter](03-environment.md) sets your data up before each test and reads it afterwards. The [agent adapter](04-agent.md) sends your agent a message and returns its reply and tool calls. Let Claude Code write them. Start it in your project and ask:
 
 > Integrate this system with Probelauf.
 
-The `probelauf-integrate` skill reads your code, writes both adapters, a `baseline` config with your agent's prompt and two or three scenarios, and runs them until nothing fails with an error. To write the adapters yourself, see [Integrating your own system](11-integrating.md).
+The `probelauf-integrate` skill reads your code, writes both adapters, a `baseline` config with your agent's prompt and two or three scenarios, and runs them until nothing fails with an error. A [run](06-run.md) repeats every scenario three times, because your agent doesn't answer the same way every time. To write the adapters yourself, see [Integrating your own system](11-integrating.md).
 
 ```bash
 uv run probelauf validate
@@ -48,7 +48,7 @@ Put conversations your agent had with users into `.probelauf/traces/`, one JSON 
 uv run probelauf draft
 ```
 
-Each draft waits for your review. Ask Claude Code:
+Each draft comes with the evidence behind it and waits for your review ([what to check](12-drafting.md#review)). Ask Claude Code:
 
 > Let's review the drafts.
 
@@ -56,14 +56,14 @@ The `probelauf-review` skill goes through them with you one by one, explains wha
 
 ## 4. Check a change
 
-Freeze the scenarios as a benchmark, so every run tests the same thing, and run your current agent on it:
+Freeze the scenarios as a [benchmark](07-benchmarks.md), so every run tests the same thing, and run your current agent on it:
 
 ```bash
 uv run probelauf release v1
 uv run probelauf run -c baseline -b v1
 ```
 
-Copy `.probelauf/configs/baseline.yaml` to `candidate.yaml`, change the prompt or the model, and compare:
+Copy `.probelauf/configs/baseline.yaml` to `candidate.yaml`, change the prompt or the model ([what a config holds](04-agent.md#agent-configs)), and compare:
 
 ```bash
 uv run probelauf run -c candidate -b v1
