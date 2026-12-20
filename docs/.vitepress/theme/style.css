@@ -131,3 +131,9 @@ html:not(.dark) .vp-doc .dark-only {
   color: var(--vp-c-brand-1);
   font-size: 16px;
 }
+
+/* Inline code is never hyphenated, so names like exceptions.py stay whole. */
+.vp-doc :not(pre) > code {
+  hyphens: none;
+  -webkit-hyphens: none;
+}

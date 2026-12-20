@@ -6,6 +6,38 @@ How the code in `src/probelauf/` is organised, part of [Extending Probelauf](ext
 
 Everything lives in `src/probelauf/`, grouped into one subpackage per stage of the flow. The public API is re-exported from `probelauf`, so code that uses Probelauf never imports a subpackage. Each subpackage keeps its module-level constants (limits, file names, patterns, prompts) in its own `constants.py`, and its error classes in its own `exceptions.py`. Every error derives from `ProbelaufError` in `probelauf/exceptions.py`.
 
+```mermaid
+flowchart TB
+  cli["<b>cli</b><br/>the probelauf command"]
+  subgraph stages ["one package per stage"]
+    direction LR
+    drafting["<b>drafting</b><br/>traces to drafts"]
+    running["<b>running</b><br/>run, check, extract"]
+    comparing["<b>comparing</b><br/>compare, reports"]
+    optimizing["<b>optimizing</b><br/>better prompts"]
+    drafting ~~~ running ~~~ comparing ~~~ optimizing
+  end
+  subgraph base ["shared by every stage"]
+    direction LR
+    project["<b>project</b><br/>.probelauf/ on disk"]
+    core["<b>core</b><br/>scenario, adapters, tool calls"]
+    llm["<b>llm</b><br/>Claude Code or an endpoint"]
+    project ~~~ core ~~~ llm
+  end
+  adapters["<b>your adapters</b><br/>environment and agent"]
+  cli --> stages
+  stages --> base
+  base -.->|"imported by name"| adapters
+  classDef probe fill:#5b7fe024,stroke:#5b7fe0,stroke-width:1.5px
+  classDef yours fill:#ff6b3d24,stroke:#ff6b3d,stroke-width:2px
+  classDef part fill:#8e8e9324,stroke:#8e8e93,stroke-width:1.5px
+  class cli,running,comparing,drafting,optimizing,project,core probe
+  class llm part
+  class adapters yours
+```
+
+Arrows point to what a layer uses. Within the stages, `optimizing` builds on `running` and `comparing`, and `drafting` on `running`. Every package raises errors from its own `exceptions.py`.
+
 | Module | Role |
 |---|---|
 | `_model.py` | The private base of every pydantic model: unknown fields rejected, frozen |
@@ -65,23 +97,93 @@ Everything lives in `src/probelauf/`, grouped into one subpackage per stage of t
 
 ## Flow
 
+### `probelauf run`
+
+```mermaid
+sequenceDiagram
+  participant CLI as probelauf run
+  participant Run as running/run.py
+  participant Env as your environment
+  participant Agent as your agent
+  participant Check as running/grade.py
+  participant Store as project/store.py
+  CLI->>Run: run(project, config, benchmark, k)
+  Run->>Env: setup()
+  loop every scenario, k times
+    Run->>Env: reset(scenario)
+    Run->>Env: snapshot(), before
+    Run->>Agent: send(message, mcp_servers, max_steps, history)
+    Agent-->>Run: reply and tool calls
+    Run->>Env: snapshot(), after
+    Run->>Check: the checks, the extractor for answer_facts
+    Check-->>Run: pass, fail or error
+    Run->>Store: result and transcript
+    Run-->>CLI: AttemptFinished
+  end
+  Run->>Env: teardown()
 ```
-cli ──► config (project, adapters) ──► run ──► adapters (your code)
- ▲                                      │
- │                                      ├──► grade ──► extract
- │                                      ├──► store (results, transcripts)
- └──────────── events ──────────────────┘
 
-cli ──► store (load runs) ──► compare ──► reports (output model) ──► cli: JSON or rich view
+### `probelauf compare`
 
-cli ──► pipeline ──► trace ──► cut ──► scaffold ──► draft (llm) ──► truth ──► review (drafts/)
-           │                                                          │
-           └──► run (validation against the policy config)            └──► adapters (call_tool)
+```mermaid
+flowchart LR
+  store["<b>project/store.py</b><br/>two stored runs"]
+  compare["<b>comparing/compare.py</b><br/>broke, fixed, noise"]
+  report["<b>comparing/reports.py</b><br/>CompareReport"]
+  cli["<b>cli</b><br/>JSON or a rich view"]
+  store --> compare --> report --> cli
+  classDef probe fill:#5b7fe024,stroke:#5b7fe0,stroke-width:1.5px
+  classDef yours fill:#ff6b3d24,stroke:#ff6b3d,stroke-width:2px
+  classDef part fill:#8e8e9324,stroke:#8e8e93,stroke-width:1.5px
+  class store,compare,report,cli probe
+```
 
-cli ──► optimize ──► evaluator ──► run (training set) ──► store
-           │            ▲
-           └──► optimizer (llm) ── proposes prompts ──┘
-           └──► evaluator ──► run (test set) ──► compare ──► report, configs/<out>.yaml
+### `probelauf draft`
+
+```mermaid
+flowchart TB
+  subgraph first ["from the trace"]
+    direction LR
+    traces["<b>trace source</b><br/>your conversations"]
+    scaffold["<b>cut and scaffold</b><br/>the turn to test, built from the trace"]
+    drafter["<b>drafter</b><br/>proposes reference calls"]
+    traces --> scaffold --> drafter
+  end
+  subgraph second ["to a draft"]
+    direction LR
+    truth["<b>truth</b><br/>runs the calls on your system"]
+    validate["<b>validation run</b><br/>with the policy config"]
+    review["<b>drafts/</b><br/>waits for your review"]
+    truth --> validate --> review
+  end
+  first --> second
+  classDef probe fill:#5b7fe024,stroke:#5b7fe0,stroke-width:1.5px
+  classDef yours fill:#ff6b3d24,stroke:#ff6b3d,stroke-width:2px
+  classDef part fill:#8e8e9324,stroke:#8e8e93,stroke-width:1.5px
+  class scaffold,truth,validate,review probe
+  class drafter part
+  class traces yours
+```
+
+### `probelauf optimize`
+
+```mermaid
+flowchart LR
+  config["<b>agent config</b>"]
+  evaluator["<b>Evaluator</b><br/>runs on the training set"]
+  optimizer["<b>optimizer</b><br/>proposes new prompts"]
+  test["<b>test set</b><br/>best prompt and start config"]
+  out["<b>configs/&lt;out&gt;.yaml</b><br/>and the report"]
+  config --> evaluator
+  evaluator --> optimizer
+  optimizer -->|"next round"| evaluator
+  evaluator -->|"after the last round"| test --> out
+  classDef probe fill:#5b7fe024,stroke:#5b7fe0,stroke-width:1.5px
+  classDef yours fill:#ff6b3d24,stroke:#ff6b3d,stroke-width:2px
+  classDef part fill:#8e8e9324,stroke:#8e8e93,stroke-width:1.5px
+  class evaluator,test,out probe
+  class optimizer part
+  class config yours
 ```
 
 Every command ends the same way: its stage returns an output model (`CompareReport`, `RunReport`, `ProjectValidation`, …), and the CLI prints it as JSON (`-f json`) or renders it with rich. While `run` and `draft` work, they report events to a listener, which the CLI turns into progress lines and a live bar.
