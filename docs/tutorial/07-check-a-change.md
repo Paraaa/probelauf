@@ -1,9 +1,5 @@
 # 7. Check a change
 
-::: info Measured output
-The output on this page is from a real run on 2026-12-09 with `google/gemma-4-e4b` in LM Studio, on the five scenarios of this tutorial. A small model reacts to the same prompt change differently from run to run: yours may show more or fewer failures, or other ones.
-:::
-
 This is what Probelauf is for: you change something about your agent and want to know what it broke before your users find out. The change here is a prompt edit that sounds reasonable.
 
 ## Make the agent worse
@@ -12,7 +8,7 @@ Somebody on the team finds the agent slow and asks too many questions. Create `.
 
 <<< @/../examples/invoicing/.probelauf/configs/degraded.yaml
 
-Compared to the baseline, it drops two rules (call `get_current_date` for relative dates; ask when a name is ambiguous) and adds two that sound helpful. Before you run anything, guess which of your scenarios it will break.
+Compared to the baseline, it drops two rules (call `get_current_date` for relative dates. Ask when a name is ambiguous) and adds two that sound helpful. Before you run anything, guess which of your scenarios it will break.
 
 ## Run and compare
 
@@ -44,9 +40,9 @@ Each block ends with the command that opens exactly the failed attempts:
 uv run probelauf show degraded@v1 ask-customer-clarification-001 --failed
 ```
 
-![The failed attempt: asked_which_customer expected true, got null; find_customers returned two Marks and the reply is a tool call written as text](/images/ch7-show.svg)
+![The failed attempt: asked_which_customer expected true, got null. Find_customers returned two Marks and the reply is a tool call written as text](/images/ch7-show.svg)
 
-`find_customers("Mark")` returned two customers, and the agent went on with the first one without asking. Then it tried to send a reminder, but wrote the call as text in a format the server didn't parse, to a tool that doesn't exist. The extractor found no question in that reply, so `asked_which_customer` is `null`, not `true`. That's why the data is unchanged and no forbidden call shows up: the mistake was made, only the call didn't go through. No one had to judge whether the answer was "good"; the checks and the transcript say what happened.
+`find_customers("Mark")` returned two customers, and the agent went on with the first one without asking. Then it tried to send a reminder, but wrote the call as text in a format the server didn't parse, to a tool that doesn't exist. The extractor found no question in that reply, so `asked_which_customer` is `null`, not `true`. That's why the data is unchanged and no forbidden call shows up: the mistake was made, only the call didn't go through. No one had to judge whether the answer was "good". The checks and the transcript say what happened.
 
 ## More than pass and fail
 

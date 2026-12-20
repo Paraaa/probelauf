@@ -1,6 +1,6 @@
 # Checks
 
-After the agent's turn, Probelauf grades the attempt with the **checks** the scenario defines. An attempt **passes only if every check passes**.
+After the agent's turn, Probelauf runs the **checks** the scenario defines on the attempt. An attempt **passes only if every check passes**.
 
 Checks are deterministic code. The one exception is reading facts out of the reply, where an LLM extracts what the reply says. Even there, the comparison with the expected values happens in code, and the LLM never sees them.
 
@@ -147,17 +147,16 @@ The extracted facts are stored in the check's `data` and in the transcript, so y
 
 ### Configuring the extractor
 
-The extractor reads three environment variables, from the environment or `.env` (see [Project setup](09-project-setup.md#environment-variables-and-env)):
+The extractor's model is `[models.extractor]` in `probelauf.toml`. By default it runs on your installed Claude Code with `haiku`: Claude sees only the question, the reply and the field names, never the expected values or your files. Any OpenAI-compatible endpoint works too, see [Models and API keys](09-project-setup.md#models-and-api-keys):
 
-```bash
-PROBELAUF_EXTRACTOR_BASE_URL=http://127.0.0.1:1234/v1   # any OpenAI-compatible endpoint
-PROBELAUF_EXTRACTOR_API_KEY=local
-PROBELAUF_EXTRACTOR_MODEL=my-extractor-model
+```toml
+[models.extractor]
+backend = "openai"
+model = "my-extractor-model"
+base_url = "http://127.0.0.1:1234/v1"   # e.g. LM Studio
 ```
 
-A small local model is usually enough: the task is reading facts from a short reply, not judging it.
-
-You can also extract on your installed Claude Code: `PROBELAUF_EXTRACTOR_BACKEND=claude-code`, with `PROBELAUF_EXTRACTOR_MODEL` as a Claude Code model alias (default `sonnet`; `haiku` is enough here). It works as for the optimizer, see [On Claude Code](14-optimizing.md#on-claude-code): Claude sees only the question, the reply and the field names, never the expected values or your files. It makes one `claude -p` call per attempt with `answer_facts`, each taking a few seconds and counting toward your plan's limits, so a local model is faster for large runs.
+A small model is usually enough: the task is reading facts from a short reply, not judging it. On Claude Code each attempt with `answer_facts` makes one `claude -p` call of a few seconds, so a local model is faster for large runs.
 
 It's only created if some scenario in the run uses `answer_facts`. Its model name is recorded in `run.json`.
 
@@ -166,5 +165,3 @@ It's only created if some scenario in the run uses `answer_facts`. Its model nam
 If the extractor can't be reached, or returns invalid output twice, the attempt becomes an `error` (`GradingError`), not a `fail`. A grading problem must never look like an agent mistake.
 
 A scenario with `answer_facts` and no configured extractor is an error too, never a silent skip.
-
-The code behind this page: [Architecture](../architecture.md#checks).

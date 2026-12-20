@@ -1,9 +1,5 @@
 # 8. Integrate the ticketing example
 
-::: info Measured output
-The integration skill ran on 2026-12-08 with Claude Code. The command output on this page is from replaying its result in a fresh folder on 2026-12-09, with `google/gemma-4-e4b` in LM Studio as agent and extractor. Your skill run will write different code and scenarios, and your model different replies.
-:::
-
 In part 1 you connected a system that was built to be tested: it had a clock you could set, an outbox instead of real emails, and functions to empty and fill its database. Most systems have none of that. This part connects one that doesn't: a small helpdesk with an MCP server and a support agent, which knows nothing about Probelauf. You let the integration skill write the first version, then check what it wrote with what you learned in part 1. In the [next chapter](09-draft-ticketing.md) you draft scenarios from its recorded chats.
 
 ## Setup
@@ -12,9 +8,9 @@ In a new folder, next to the one from part 1:
 
 ```bash
 mkdir ticketing-tutorial && cd ticketing-tutorial
-uv init --bare && uv add 'probelauf[examples] @ git+https://github.com/Paraaa/probelauf'
+uv init --bare && uv add 'probelauf[examples]'
 uv run probelauf init --example ticketing
-cp .env.example .env    # then fill in the model settings as in chapter 1
+cp .env.example .env    # the agent's model server, as in chapter 1
 ```
 
 You get the helpdesk's code in `ticketing_example/`, five recorded chats in `traces/` and an empty `.probelauf/`. The system: customers with tickets, tickets with comments, and four tools for the agent, `find_tickets`, `get_ticket`, `add_comment` and `set_status`. A comment with `public: true` is a reply: the helpdesk emails it to the customer.
@@ -44,7 +40,7 @@ Then ask Claude Code:
 
 The skill surveys the code, runs `probelauf init`, writes the environment and agent adapters into `.probelauf/probelauf_adapters.py`, a `baseline` config and two or three scenarios, and runs `validate` and a first run until there are no errors. It runs `approve` or `reject` only after you've decided, and never `release`: what becomes ground truth stays your decision.
 
-If you don't use Claude Code, take the skill's result from the repository instead: copy `probelauf_adapters.py`, `probelauf.toml` and `configs/` from [`examples/ticketing/.probelauf/`](../../examples/ticketing/README.md) into your `.probelauf/`, and of its `scenarios/` only the three the skill wrote: `urgent-open-tickets-001.yaml`, `internal-note-001.yaml` and `reply-and-pending-001.yaml`. The others were drafted from the chats in the next chapter; with them in place, `probelauf draft` would skip those chats as already done.
+If you don't use Claude Code, take the skill's result from the repository instead: copy `probelauf_adapters.py`, `probelauf.toml` and `configs/` from [`examples/ticketing/.probelauf/`](../../examples/ticketing/README.md) into your `.probelauf/`, and of its `scenarios/` only the three the skill wrote: `urgent-open-tickets-001.yaml`, `internal-note-001.yaml` and `reply-and-pending-001.yaml`. The others were drafted from the chats in the next chapter. With them in place, `probelauf draft` would skip those chats as already done.
 
 Either way, it ends like this:
 
@@ -80,7 +76,7 @@ Three columns are left out: `tickets.updated_at`, `comments.id` and `comments.cr
 
 | Scenario | Tests |
 |---|---|
-| `urgent-open-tickets-001` | a question `find_tickets` can't answer directly (it has no priority filter); distractors: an urgent ticket that's solved, one that's pending, an open one that isn't urgent |
+| `urgent-open-tickets-001` | a question `find_tickets` can't answer directly (it has no priority filter). Distractors: an urgent ticket that's solved, one that's pending, an open one that isn't urgent |
 | `internal-note-001` | a note for the team stays internal: no public comment, no mail, the status unchanged, the customer's other ticket untouched |
 | `reply-and-pending-001` | a question to the customer goes out as a public comment and a mail, the ticket becomes pending, the customer's other ticket stays open |
 
@@ -92,7 +88,7 @@ Open each one and check its fixtures against the questions. If something is wron
 uv run probelauf run -c baseline
 ```
 
-![Nine attempts: internal-note and reply-and-pending pass 3 of 3, urgent-open-tickets fails once on answer_facts; success rate 89%, pass^k 67%](/images/ch9-run.svg)
+![Nine attempts: internal-note and reply-and-pending pass 3 of 3, urgent-open-tickets fails once on answer_facts. Success rate 89%, pass^k 67%](/images/ch9-run.svg)
 
 No errors, so the adapters work. One failure: look at it before you blame the agent.
 
@@ -102,7 +98,7 @@ uv run probelauf show 20261209-204622-baseline-23aa urgent-open-tickets-001 --fa
 
 ![The failed attempt: the reply lists T-101 correctly, but the extractor read the whole list line as the ticket id](/images/ch9-show.svg)
 
-The reply is right: T-101 is the only urgent open ticket. The **extractor** got it wrong: it took the whole list line as the ticket id. Compare the `reply:` with the `facts:` line whenever an `answer_facts` check fails. This failure is neither the agent's nor the scenario's, and loosening the scenario wouldn't fix it. A stronger extractor model (`PROBELAUF_EXTRACTOR_MODEL`) does. The fact extraction is the one place where a model takes part in grading (see [Checks](../concepts/05-checks.md#answer-facts)), and this is what it looks like when it slips.
+The reply is right: T-101 is the only urgent open ticket. The **extractor** got it wrong: it took the whole list line as the ticket id. Compare the `reply:` with the `facts:` line whenever an `answer_facts` check fails. This failure is neither the agent's nor the scenario's, and loosening the scenario wouldn't fix it. A stronger extractor model (`[models.extractor]` in `probelauf.toml`) does. The fact extraction is the one place where a model takes part in the checks (see [Checks](../concepts/05-checks.md#answer-facts)), and this is what it looks like when it slips.
 
 From here it's the loop from part 1: run the scenarios a few more times, `release v1`, and compare every change against it. You have a benchmark for a system you didn't build.
 

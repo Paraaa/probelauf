@@ -6,7 +6,7 @@ Writing scenarios by hand is slow, and you only write the ones you think of. You
 
 A trace shows a request and what the agent did. It doesn't show what the agent *should* have done, and even a thumbs-up answer can be wrong. So the expected outcome never comes from the agent's answer. It comes from your **policy**, the **reference calls** (the tool calls a correct agent makes) and what happens when Probelauf runs them against the seeded environment.
 
-Why not simply replay the tool calls recorded in the trace? Because they are only as good as the agent that made them. If it called the wrong tool, passed wrong arguments or stopped too early, the trace holds exactly those calls and only the results they returned; whatever a correct agent would have looked at is missing. Replaying them reproduces the agent's answer, right or wrong. So the drafter writes the calls a correct agent would make, and Probelauf runs those.
+Why not simply replay the tool calls recorded in the trace? Because they are only as good as the agent that made them. If it called the wrong tool, passed wrong arguments or stopped too early, the trace holds exactly those calls and only the results they returned. Whatever a correct agent would have looked at is missing. Replaying them reproduces the agent's answer, right or wrong. So the drafter writes the calls a correct agent would make, and Probelauf runs those.
 
 ## In practice
 
@@ -41,7 +41,7 @@ probelauf reject ID --reason "..."             # delete, and tell the drafter wh
 probelauf reject ID --reason "..." --redraft   # same, but draft its trace again next time
 ```
 
-With Claude Code, the `probelauf-review` skill goes through the drafts with you and carries out your decisions; `probelauf init --skills` installs it, see [Claude Code skills](11-integrating.md#claude-code-skills).
+With Claude Code, the `probelauf-review` skill goes through the drafts with you and carries out your decisions. `probelauf init --skills` installs it, see [Claude Code skills](11-integrating.md#claude-code-skills).
 
 To change a draft, edit its YAML, then approve it. The reasons in `rejected.jsonl` are shown to the drafter on later runs. Commit `drafts/` and `rejected.jsonl`, so a review can also happen in a pull request.
 
@@ -74,7 +74,7 @@ If your system can export traces as Probelauf's JSON, one file per trace, you ne
 traces_dir = "traces"
 ```
 
-Probelauf reads every `*.json` file directly in it, in file name order. The format is published as a JSON schema at [`/schema/trace.json`](/schema/trace.json); a test keeps it in sync with the model. One file looks like this (it's the example trace `probelauf init` writes):
+Probelauf reads every `*.json` file directly in it, in file name order. The format is published as a JSON schema at [`/schema/trace.json`](/schema/trace.json). A test keeps it in sync with the model. One file looks like this (it's the example trace `probelauf init` writes):
 
 ```json
 {
@@ -97,7 +97,7 @@ Probelauf reads every `*.json` file directly in it, in file name order. The form
 }
 ```
 
-`timestamp` needs a time zone. The first turn is the user's, and there is at least one assistant turn; only assistant turns have `tool_calls` and `feedback`. A tool call has `result` or `error`. `metadata` holds anything else you want to keep. `probelauf validate` reports every file that isn't a valid trace. Export only conversations whose users agreed; a file with `consent: false` is skipped and counted, as with any source.
+`timestamp` needs a time zone. The first turn is the user's, and there is at least one assistant turn. Only assistant turns have `tool_calls` and `feedback`. A tool call has `result` or `error`. `metadata` holds anything else you want to keep. `probelauf validate` reports every file that isn't a valid trace. Export only conversations whose users agreed. A file with `consent: false` is skipped and counted, as with any source.
 
 #### Your own format
 
@@ -180,7 +180,7 @@ A scenario tests one assistant turn, with the conversation before it as `user.hi
 
 | Feedback | Turn under test |
 |---|---|
-| per message, some negative | the **first** negatively rated turn; later turns are skipped, because their history already contains the old agent's mistake |
+| per message, some negative | the **first** negatively rated turn. Later turns are skipped, because their history already contains the old agent's mistake |
 | per message, all positive | the last positively rated turn, as a regression guard |
 | on the trace only, positive | the last assistant turn |
 | on the trace only, negative | the only assistant turn, or the drafter picks the first faulty one and says why |
@@ -195,7 +195,7 @@ Most of a scenario follows mechanically from the trace. Probelauf builds this **
 | `clock` | the trace's start time |
 | `user.history` | the turns before the message under test with the agent's tool calls, consecutive messages of one role merged |
 | `user.opening_message` | the user message(s) right before the turn under test |
-| `fixtures` | every object in the recorded tool results whose fields match a table's columns (from `describe()`); for a row seen several times, the last version wins, so changes from earlier turns are included. In the turn under test, only reads before its first writing call count. If your tools return joined views instead of rows, the environment builds the rows itself, see [below](#tools-that-don-t-return-table-rows) |
+| `fixtures` | every object in the recorded tool results whose fields match a table's columns (from `describe()`). For a row seen several times, the last version wins, so changes from earlier turns are included. In the turn under test, only reads before its first writing call count. If your tools return joined views instead of rows, the environment builds the rows itself, see [below](#tools-that-don-t-return-table-rows) |
 
 The drafter model then adds only what needs judgment:
 
@@ -206,7 +206,7 @@ The drafter model then adds only what needs judgment:
 | `extra_fixtures` | records the trace doesn't show: what the reference calls need, what the old agent never looked at (e.g. records hidden by a filter nobody asked for), and a distractor. They must not change what the tool calls in the history returned: before the reference calls run, those calls are re-run against the fixtures, and a mismatch goes back to the model as an error |
 | `guards` | for changes: records that must stay untouched |
 
-The drafter also names the draft (a short slug; the scenario id becomes `<slug>-001`, or the next free number), writes its `goal` and a few sentences of reasoning, and labels the situation with an **archetype**. The archetype appears in `probelauf drafts` and the review file, so a reviewer sees at a glance what kind of scenario it is:
+The drafter also names the draft (a short slug. The scenario id becomes `<slug>-001`, or the next free number), writes its `goal` and a few sentences of reasoning, and labels the situation with an **archetype**. The archetype appears in `probelauf drafts` and the review file, so a reviewer sees at a glance what kind of scenario it is:
 
 | Archetype | The situation |
 |---|---|
@@ -235,22 +235,19 @@ Any inconsistency (fixtures that don't seed, a failing call, a forbidden tool in
 
 ### Validation run
 
-Each draft then runs against the policy config's agent (`validation_k` times, default 1), without writing a run. If even the reference agent fails, the draft is likely broken or too strict, and the review file says so first. Drafts with `answer_facts` need the fact extractor; without it, validation is `skipped`.
+Each draft then runs against the policy config's agent (`validation_k` times, default 1), without writing a run. If even the reference agent fails, the draft is likely broken or too strict, and the review file says so first. Drafts with `answer_facts` need the fact extractor. Without it, validation is `skipped`.
 
 ## Settings
 
 | Setting | Where | Default |
 |---|---|---|
 | `policy_config` | `[draft]` in `probelauf.toml` | required |
-| `traces_dir` | `[draft]`: folder with traces in the built-in format; or `[adapters] traces` | one of the two required |
+| `traces_dir` | `[draft]`: folder with traces in the built-in format. Or `[adapters] traces` | one of the two required |
 | `drafts_dir` | `[draft]` | `drafts` |
 | `max_retries` | `[draft]`: further attempts after an invalid draft | `2` |
 | `validation_k` | `[draft]`: validation runs per draft | `1` |
-| `PROBELAUF_DRAFTER_MODEL`, `_BASE_URL`, `_API_KEY` | `.env` | required for `draft` |
-| `PROBELAUF_DRAFTER_BACKEND` | `.env`: `openai` or `claude-code` | `openai` |
+| `[models.drafter]` | `probelauf.toml`: the drafter's model, see [Models and API keys](09-project-setup.md#models-and-api-keys) | Claude Code, `sonnet` |
 
-You can also draft on your installed Claude Code: `PROBELAUF_DRAFTER_BACKEND=claude-code`, with `PROBELAUF_DRAFTER_MODEL` as a Claude Code model alias (default `sonnet`). It works as for the optimizer, see [On Claude Code](14-optimizing.md#on-claude-code): no tools, no access to your files, one `claude -p` call per attempt, counted toward your plan's limits. The traces are part of the prompt, so they go to Anthropic: anonymize them first, as for any hosted model.
+By default the drafter runs on your installed Claude Code. It works as for the optimizer, see [On Claude Code](14-optimizing.md#on-claude-code): no tools, no access to your files, one `claude -p` call per attempt, counted toward your plan's limits. The traces are part of the prompt, so they go to Anthropic: anonymize them first, as for any hosted model.
 
 Use a strong model for drafting: designing fixtures, distractors and a reference solution that all fit together is much harder than extracting facts. The [test set](../../examples/invoicing/traces/expected.yaml) of the invoicing example measures how well a model does: `uv run pytest -m e2e -s examples/invoicing/tests/test_invoicing_drafting.py`.
-
-The code behind this page: [Architecture](../architecture.md#drafting-from-traces).

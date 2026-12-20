@@ -11,9 +11,7 @@ from invoicing_example.agent import AgentSettings
 from invoicing_example.probelauf_adapter import InvoicingEnvironment
 from probelauf import (
     Extractor,
-    ExtractorEndpoint,
     LlmOptimizer,
-    OptimizerEndpoint,
     apply_prompts,
     find_env_file,
     load_agent_config,
@@ -60,22 +58,19 @@ def test_the_agent_accepts_the_configs_the_optimizer_writes(env: InvoicingEnviro
 
 @pytest.mark.e2e
 def test_e2e_optimize_the_degraded_config(tmp_path: Path) -> None:
-    settings = OptimizerEndpoint.find(find_env_file(EXAMPLE_DIR))
-    if settings is None:
-        pytest.skip("set PROBELAUF_OPTIMIZER_MODEL to run an optimization")
     shutil.copytree(
         EXAMPLE_DIR / ".probelauf",
         tmp_path / ".probelauf",
         ignore=shutil.ignore_patterns("runs", "optimizations"),
     )
     project = load_project(tmp_path)
-    extractor = Extractor.from_settings(ExtractorEndpoint.load(find_env_file(EXAMPLE_DIR)))
+    extractor = Extractor.from_settings(project.models.extractor, find_env_file(EXAMPLE_DIR))
 
     report = optimize(
         project,
         "degraded",
         "v3",
-        LlmOptimizer.from_settings(settings),
+        LlmOptimizer.from_settings(project.models.optimizer, find_env_file(EXAMPLE_DIR)),
         rounds=2,
         k=1,
         extractor=extractor,

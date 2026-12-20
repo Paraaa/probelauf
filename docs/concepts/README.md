@@ -1,10 +1,10 @@
 # Probelauf documentation
 
-Probelauf turns real conversations with your agent into tests. You change the prompt, the tools or the model, run the tests, and see what broke. New here? Start with the [quickstart](quickstart.md) to see it work, read the [overview](01-overview.md) for how it fits together, then look up each concept when you need it. How the code is organised is in [Architecture](../architecture.md), the reasons behind the design in [Decisions](../decisions.md).
+Probelauf turns real conversations with your agent into tests. You change the prompt, the tools or the model, run the tests, and see what broke. New here? Read the [overview](01-overview.md) for how it fits together, start on your own agent with the [quickstart](quickstart.md) or learn it on an example with the [tutorial](../tutorial/index.md), then look up each concept when you need it. To plug in your own code or work on Probelauf itself, see [Extending Probelauf](../extending.md).
 
 | Page | The question it answers |
 |---|---|
-| [Quickstart](quickstart.md) | How do I see it catch a regression, using the bundled example? |
+| [Quickstart](quickstart.md) | How do I get Probelauf running on my own agent, fast? |
 | [Overview](01-overview.md) | What does Probelauf do, how does the loop work, and what are the parts? |
 | [Tutorial](../tutorial/index.md) | How do I learn every part of Probelauf, step by step? |
 | [Glossary](glossary.md) | What does this term mean? |
@@ -34,3 +34,4 @@ Probelauf turns real conversations with your agent into tests. You change the pr
 | [Writing good scenarios](13-writing-scenarios.md) | What makes a scenario catch real mistakes? |
 | [Optimizing prompts](14-optimizing.md) | How do you let a model improve the prompts, without fooling yourself? |
 
+For a language model, the whole documentation is also available as plain Markdown: [`llms.txt`](https://paraaa.github.io/probelauf/llms.txt) lists every page, [`llms-full.txt`](https://paraaa.github.io/probelauf/llms-full.txt) holds all of them in one file.

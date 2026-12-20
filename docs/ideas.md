@@ -1,10 +1,10 @@
 # Ideas
 
 ::: warning Not built
-Nothing on this page exists in Probelauf yet. These are ideas for later versions, kept for contributors; none of them is decided.
+Nothing on this page exists in Probelauf yet. These are ideas for later versions, kept for contributors. None of them is decided.
 :::
 
-Ideas beyond v1. The plan for v1 is in [TASKS.md](../TASKS.md); nothing here is decided. When an idea is accepted, move it into `TASKS.md` and record the decision in [decisions.md](decisions.md).
+Ideas beyond v1. The plan for v1 is in [TASKS.md](../TASKS.md). Nothing here is decided. When an idea is accepted, move it into `TASKS.md` and record the decision in [decisions.md](decisions.md).
 
 ## Variant generator: mutating traces and scenarios
 
@@ -17,7 +17,7 @@ There are two kinds of mutation, and they behave differently:
 | Mutated | Deterministic? | Expected outcome |
 |---|---|---|
 | **World**: fixtures, clock, injected tool errors | yes, in code | recomputed by running `reference_calls` again |
-| **Request**: paraphrase, typos, language, missing detail | only with templates, otherwise an LLM | unchanged, unless a detail is missing; then the agent should ask |
+| **Request**: paraphrase, typos, language, missing detail | only with templates, otherwise an LLM | unchanged, unless a detail is missing. Then the agent should ask |
 
 Examples of world mutators: boundary values, a distractor just outside a filter, an empty result, a duplicate entity (expected: ask), an injected tool error (expected: report), a policy edge (expected: refuse or escalate). All variants of one template share `origin.template_id`. A first version is done when one template yields five or more valid variants with correct, differing expectations.
 
@@ -34,7 +34,7 @@ Use the in-house benchmark as the metric for automatic changes to the agent's in
 
 The loop:
 
-1. The software changes; the prompt or tool descriptions no longer fit.
+1. The software changes. The prompt or tool descriptions no longer fit.
 2. An optimizer proposes changes to the LLM interface.
 3. Probelauf runs the candidate against the benchmark and compares it with the baseline (an automated decision needs the [gate](#gate-and-ci)).
 4. A person approves the change.
@@ -47,7 +47,7 @@ Prior work: DSPy and GEPA optimize prompts against a metric. What Probelauf adds
 
 Open points:
 
-- **Several candidates per round.** The built-in optimizer proposes one candidate per round and keeps it only if it beats the best. GEPA keeps a Pareto front of candidates that are best on different scenarios and combines them; with k repeats per candidate that is expensive, but it finds more.
+- **Several candidates per round.** The built-in optimizer proposes one candidate per round and keeps it only if it beats the best. GEPA keeps a Pareto front of candidates that are best on different scenarios and combines them. With k repeats per candidate that is expensive, but it finds more.
 - **Noise in the acceptance rule.** A candidate is kept if its success rate on the training set is higher. With small k, a lucky roll can win. A rule that needs the gain to exceed the noise (e.g. a bootstrap over repeats) would keep fewer lucky candidates.
 - **Tool schemas and names.** They touch the software itself, so they stay out of scope.
 
@@ -58,8 +58,8 @@ Open points:
 A side effect worth building on its own, before any optimizer: when the software changes, run every scenario's `reference_calls` against the new environment and sort the scenarios into
 
 - **still valid**: same end state and facts,
-- **needs new expectation**: calls succeed, but the state diff changed; review and re-approve,
-- **broken**: a tool was renamed or removed, or a call fails; fix the reference calls.
+- **needs new expectation**: calls succeed, but the state diff changed. Review and re-approve,
+- **broken**: a tool was renamed or removed, or a call fails. Fix the reference calls.
 
 This keeps the benchmark maintained alongside the software, not only the agent. It falls out of ground truth by execution almost for free.
 
@@ -95,7 +95,7 @@ A model run doesn't belong on every push. Stage the checks by cost:
 
 | When | What | Model cost |
 |---|---|---|
-| every push | `probelauf validate`; later also run every scenario's `reference_calls` against the changed environment (see [Benchmark migration](#benchmark-migration)) | none |
+| every push | `probelauf validate`. Later also run every scenario's `reference_calls` against the changed environment (see [Benchmark migration](#benchmark-migration)) | none |
 | on demand: PR label or manual trigger | `probelauf run` + gate, limited to affected scenarios with `--only` | bounded |
 | nightly or before a release | full run with a larger k | full, but planned |
 
@@ -104,7 +104,7 @@ Much of what a software change breaks (a renamed tool, a changed schema, an expe
 For the runs that do cost money:
 
 - **Budget limits** per run (cost or tokens). Hitting the limit aborts as an `error`, never as an agent failure.
-- **A local model** for quick iterations during development; the real model only for the run that is meant to be approved.
+- **A local model** for quick iterations during development. The real model only for the run that is meant to be approved.
 - **No caching of agent replies.** It would be cheap, but nothing would be tested any more.
 
 ## What makes a good benchmark?
@@ -116,7 +116,7 @@ Properties of a good benchmark, each with a way to check it:
 | Property | Question | How to check |
 |---|---|---|
 | **Correct** | Is the expected outcome right? | ground truth by execution, human review |
-| **Reliable** | Does a scenario give the same verdict for the same config? | pass rate across k runs and repeated baseline runs; flag flaky scenarios |
+| **Reliable** | Does a scenario give the same verdict for the same config? | pass rate across k runs and repeated baseline runs. Flag flaky scenarios |
 | **Discriminative** | Does it separate good configs from bad ones? | scenarios every config passes or every config fails carry no information |
 | **Sensitive** | Does it catch a real regression? | benchmark mutation testing, see below |
 | **Covering** | Is every tool, policy rule and archetype tested? | coverage report (see [Coverage](#coverage)) |
@@ -137,7 +137,7 @@ Properties of a good benchmark, each with a way to check it:
 
 Every scenario a floor agent passes is suspect and goes to review. Some are fine (a scenario that expects a refusal is passed by *always refuses*), which is exactly why the list of passes per floor agent is useful: it shows which scenarios only test one direction. The floor agents ship with Probelauf as ready-made configs, so every project gets this check without writing an agent.
 
-This is not hypothetical: Zhu et al. [[ABC]](https://arxiv.org/abs/2507.02825) report that an agent that does nothing reaches 38 % on τ-bench airline, because tasks where the correct outcome is "deny and change nothing" leave the database unchanged. Probelauf's `state_unchanged` scenarios are exposed to the same flaw; `answer_facts` or a required refusal must make inaction fail.
+This is not hypothetical: Zhu et al. [[ABC]](https://arxiv.org/abs/2507.02825) report that an agent that does nothing reaches 38 % on τ-bench airline, because tasks where the correct outcome is "deny and change nothing" leave the database unchanged. Probelauf's `state_unchanged` scenarios are exposed to the same flaw. `answer_facts` or a required refusal must make inaction fail.
 
 **Flaky scenarios.** A scenario whose pass rate varies in the baseline itself (for example between 1/3 and 2/3) makes comparisons noisy. Flag it in reports, and allow quarantining it: it still runs and is reported, but doesn't count until it is fixed.
 
@@ -152,7 +152,7 @@ Turn the direction around: not "which scenarios do we have?" but "which tools, a
 - **Tools:** from `describe()` and the scenarios' `reference_calls` and `tools_forbidden`. "`refund_invoice` is never called and never forbidden in any scenario."
 - **Arguments and branches:** which optional arguments are never used, which error results never occur.
 - **Policy rules:** once rules have ids (see [Policies and guards](#policies-and-guards)), which rules no scenario covers.
-- **Archetypes:** read-only, mutation, cross-system, refusal; per tool.
+- **Archetypes:** read-only, mutation, cross-system, refusal. Per tool.
 
 All of this is computed without a model. The gaps become input for drafting: the drafter or the tool graph proposes scenarios for uncovered tools and rules.
 
@@ -173,9 +173,9 @@ Ideas:
 Drafting in v1 drafts every rated trace it hasn't seen yet. With real volume, these become useful, roughly in this order:
 
 - **Sampler:** quotas (all negative feedback, a share of positive, a random sample without feedback), explicit signals (escalation, abandonment, a reopened ticket), and a reason per selected trace in the run summary.
-- **Trace labeler:** intent, outcome, failure type, agent at fault; calibrated against hand labels. Feeds clustering.
-- **Positive-trace verifier:** recompute claims from thumbs-up answers; hidden failures become a sampling signal, not ground truth.
-- **Embedding service:** local, cached; enables repeated-question detection in the sampler.
+- **Trace labeler:** intent, outcome, failure type, agent at fault. Calibrated against hand labels. Feeds clustering.
+- **Positive-trace verifier:** recompute claims from thumbs-up answers. Hidden failures become a sampling signal, not ground truth.
+- **Embedding service:** local, cached. Enables repeated-question detection in the sampler.
 - **Clustering and coverage map:** clusters by intent × failure type, production frequency, existing scenarios per cluster. Introduces `categories`.
 - **Selection planner:** target count per cluster, risk weight (money, account access, deletion, legal), budget cap.
 - **Deduplication and diversity:** multi-axis signature (request, tool chain, archetype, fixtures).
@@ -199,11 +199,11 @@ Each step would be a small class with a clear input and output (traces, anonymiz
 
 ## User simulator
 
-Scenarios test one turn: the history up to the cut is given, and only the turn under test is graded. Errors that compound over several turns (a wrong assumption in turn 2 that ruins turn 5) stay invisible. A user simulator would play the user for a whole conversation, driven by the scenario's goal; its config becomes a run axis like the agent config. Grading stays on the end state.
+Scenarios test one turn: the history up to the cut is given, and only the turn under test is graded. Errors that compound over several turns (a wrong assumption in turn 2 that ruins turn 5) stay invisible. A user simulator would play the user for a whole conversation, driven by the scenario's goal. Its config becomes a run axis like the agent config. Grading stays on the end state.
 
 ## Ready-made trace sources
 
-Shipped `TraceSource` adapters for common formats: the OpenTelemetry GenAI semantic conventions, and exports from Langfuse and LangSmith. Probelauf reads its own trace JSON format from a directory, and anything else needs a `TraceSource` in Python; adapters for these formats would remove that step.
+Shipped `TraceSource` adapters for common formats: the OpenTelemetry GenAI semantic conventions, and exports from Langfuse and LangSmith. Probelauf reads its own trace JSON format from a directory, and anything else needs a `TraceSource` in Python. Adapters for these formats would remove that step.
 
 ## Model changes the config hash can't see
 
@@ -211,7 +211,7 @@ The config hash only covers the config file. An agent that reads its model from 
 
 ## Claude Code skills
 
-The integration skill (`skills/probelauf-integrate/`) and the review skill (`skills/probelauf-review/`) exist; `probelauf init --skills` installs them. More skills that let a coding agent do the maintenance work alongside the developer, each following the feature it uses:
+The integration skill (`skills/probelauf-integrate/`) and the review skill (`skills/probelauf-review/`) exist. `probelauf init --skills` installs them. More skills that let a coding agent do the maintenance work alongside the developer, each following the feature it uses:
 
 - **Write scenarios:** turn a described case into a scenario YAML with fixtures and reference calls, and check it.
 - **Explain a comparison:** read a comparison and the transcripts of broke scenarios, and say what changed and why.
@@ -265,20 +265,20 @@ Open points: whether generated scenarios are committed as YAML (reviewable, rele
 
 ## Prior work and comparison
 
-Where the ideas come from, and how Probelauf compares to existing tools. Sources were checked on 2026-11-11 against the abstract or project page, not always the full paper; read the original before quoting numbers.
+Where the ideas come from, and how Probelauf compares to existing tools. Sources were checked on 2026-11-11 against the abstract or project page, not always the full paper. Read the original before quoting numbers.
 
 ### Ideas and their sources
 
 | Idea | Prior work | What Probelauf takes or does differently |
 |---|---|---|
-| Grading the end state, pass^k (core) | τ-bench [[TAU]](https://arxiv.org/abs/2406.12045), τ²-bench [[TAU2]](https://arxiv.org/abs/2506.07982), AppWorld [[APPW]](https://arxiv.org/abs/2407.18901), MCPMark [[MCPM]](https://arxiv.org/abs/2509.24002), MCP-Universe [[MCPU]](https://arxiv.org/abs/2508.14704) | Same method, but for your own system instead of a fixed benchmark; comparison per scenario instead of one score |
+| Grading the end state, pass^k (core) | τ-bench [[TAU]](https://arxiv.org/abs/2406.12045), τ²-bench [[TAU2]](https://arxiv.org/abs/2506.07982), AppWorld [[APPW]](https://arxiv.org/abs/2407.18901), MCPMark [[MCPM]](https://arxiv.org/abs/2509.24002), MCP-Universe [[MCPU]](https://arxiv.org/abs/2508.14704) | Same method, but for your own system instead of a fixed benchmark. Comparison per scenario instead of one score |
 | Scenarios from traces | Snorkel AI, "From agent traces to agent simulations" [[SNORK]](https://ai.engineer/talks/from-agent-traces-to-agent-simulations-rustem-feyzkhanov-snorkel-ai) | Ground truth by executing reference calls, human approval of each scenario |
-| Mutations | Mutation testing [[MUT]](https://doi.org/10.1109/C-M.1978.218136); compositional task generation in τ²-bench [[TAU2]](https://arxiv.org/abs/2506.07982) | Fixtures mutated in code, expectations recomputed by execution |
-| Optimization | DSPy [[DSPY]](https://arxiv.org/abs/2310.03714), GEPA [[GEPA]](https://arxiv.org/abs/2507.19457) | Deterministic metric on end state; the per-scenario comparison as acceptance criterion |
-| Cost as a metric | "AI Agents That Matter" [[AATM]](https://arxiv.org/abs/2407.01502): cost-controlled evaluation, joint optimization of accuracy and cost; GEPA keeps a Pareto front [[GEPA]](https://arxiv.org/abs/2507.19457) | Cost recorded per run and shown in comparisons |
-| Benchmark quality | Agentic Benchmark Checklist [[ABC]](https://arxiv.org/abs/2507.02825); "AI Agents That Matter" on shortcuts [[AATM]](https://arxiv.org/abs/2407.01502) | Measured per project: `probelauf audit` |
+| Mutations | Mutation testing [[MUT]](https://doi.org/10.1109/C-M.1978.218136). Compositional task generation in τ²-bench [[TAU2]](https://arxiv.org/abs/2506.07982) | Fixtures mutated in code, expectations recomputed by execution |
+| Optimization | DSPy [[DSPY]](https://arxiv.org/abs/2310.03714), GEPA [[GEPA]](https://arxiv.org/abs/2507.19457) | Deterministic metric on end state. The per-scenario comparison as acceptance criterion |
+| Cost as a metric | "AI Agents That Matter" [[AATM]](https://arxiv.org/abs/2407.01502): cost-controlled evaluation, joint optimization of accuracy and cost. GEPA keeps a Pareto front [[GEPA]](https://arxiv.org/abs/2507.19457) | Cost recorded per run and shown in comparisons |
+| Benchmark quality | Agentic Benchmark Checklist [[ABC]](https://arxiv.org/abs/2507.02825). "AI Agents That Matter" on shortcuts [[AATM]](https://arxiv.org/abs/2407.01502) | Measured per project: `probelauf audit` |
 | Floor agents | do-nothing agent on τ-bench [[ABC]](https://arxiv.org/abs/2507.02825) | Shipped as ready-made configs |
-| Benchmark mutation testing | Mutation testing [[MUT]](https://doi.org/10.1109/C-M.1978.218136); for test suites of code benchmarks: SWE-Mutation [[SWEM]](https://aclanthology.org/2026.findings-acl.1976.pdf), STING [[STING]](https://arxiv.org/abs/2604.01518), SWE-ABS [[SWEABS]](https://arxiv.org/abs/2603.00520) | Mutates the agent config, not the code; kill rate of the comparison |
+| Benchmark mutation testing | Mutation testing [[MUT]](https://doi.org/10.1109/C-M.1978.218136). For test suites of code benchmarks: SWE-Mutation [[SWEM]](https://aclanthology.org/2026.findings-acl.1976.pdf), STING [[STING]](https://arxiv.org/abs/2604.01518), SWE-ABS [[SWEABS]](https://arxiv.org/abs/2603.00520) | Mutates the agent config, not the code. Kill rate of the comparison |
 | Flaky scenarios | Flaky tests in software engineering [[FLAKY]](https://doi.org/10.1145/2635868.2635920) | Quarantine as for flaky tests |
 | Over-refusal | XSTest [[XST]](https://arxiv.org/abs/2308.01263), OR-Bench [[ORB]](https://arxiv.org/abs/2405.20947) | Over-refusal scenarios per policy rule, next to violations |
 | Prompt injection | AgentDojo [[ADOJO]](https://arxiv.org/abs/2406.13352) | Injection as a fixture mutator in your own environment |
@@ -298,7 +298,7 @@ Where the ideas come from, and how Probelauf compares to existing tools. Sources
 
 The tool columns are a summary based on general knowledge of the tools as of mid-2026, not on a systematic test. Check them against the current docs before publishing the table.
 
-The gap Probelauf fills: the research benchmarks have the right method but test fixed domains; the frameworks and platforms test your system but mostly with LLM judges and aggregate scores. Probelauf combines the benchmarks' method with the frameworks' "bring your own system".
+The gap Probelauf fills: the research benchmarks have the right method but test fixed domains. The frameworks and platforms test your system but mostly with LLM judges and aggregate scores. Probelauf combines the benchmarks' method with the frameworks' "bring your own system".
 
 ### References
 
@@ -306,37 +306,37 @@ The sources are listed in [References](references.md).
 
 ## Optional side project: a paper
 
-**Optional, for fun, not on the roadmap.** Tracked here so the thought isn't lost; nothing in v1 depends on it, and no feature should be built for the paper's sake.
+**Optional, for fun, not on the roadmap.** Tracked here so the thought isn't lost. Nothing in v1 depends on it, and no feature should be built for the paper's sake.
 
-A first draft was removed from the repository on 2026-12-09 (see [Decisions](decisions.md#documentation)); its last version is `docs/paper/probelauf.tex` in commit `962ee63`. It was a system description with a small case study: one system, one 4B model, ten scenarios, no comparison with an alternative. That is a technical report, not a main-track conference paper.
+A first draft was removed from the repository on 2026-12-09 (see [Decisions](decisions.md#documentation)). Its last version is `docs/paper/probelauf.tex` in commit `962ee63`. It was a system description with a small case study: one system, one 4B model, ten scenarios, no comparison with an alternative. That is a technical report, not a main-track conference paper.
 
 **Two routes:**
 
 1. **Software paper.** The contribution is the tool itself. There is precedent: pymoo was published as a software paper in a journal [[PYMOO]](https://doi.org/10.1109/ACCESS.2020.2990567). Fitting venues: tool and demo tracks of software-engineering conferences, workshops on agents or evaluation, the Journal of Open Source Software, or simply arXiv. Needs: a stable release (v1), documentation, ideally more than one example system.
 2. **Research paper.** The contribution is an answer to a question, with Probelauf as the instrument. Candidates, strongest first:
-   - **How good are agent benchmarks?** Apply floor agents and benchmark mutation testing (see [What makes a good benchmark?](#what-makes-a-good-benchmark)) to existing benchmarks such as τ-bench and τ²-bench, and report kill rates. Builds on [[ABC]](https://arxiv.org/abs/2507.02825); most of the tooling is v1 work anyway.
-   - **Optimizing tool-using agents.** Probelauf is not an optimizer; it is the metric and the environment. So the question is not "Probelauf vs. GEPA", but one of:
+   - **How good are agent benchmarks?** Apply floor agents and benchmark mutation testing (see [What makes a good benchmark?](#what-makes-a-good-benchmark)) to existing benchmarks such as τ-bench and τ²-bench, and report kill rates. Builds on [[ABC]](https://arxiv.org/abs/2507.02825). Most of the tooling is v1 work anyway.
+   - **Optimizing tool-using agents.** Probelauf is not an optimizer. It is the metric and the environment. So the question is not "Probelauf vs. GEPA", but one of:
      - *Does the metric matter?* The same optimizer (e.g. GEPA [[GEPA]](https://arxiv.org/abs/2507.19457)) once with the end state as reward, once with an LLM judge, evaluated on held-out scenarios. Hypothesis: optimizing against a judge learns to sound right rather than act right. The sharpest of these questions, since it tests Probelauf's core premise.
      - *Which optimizer works best?* GEPA, MIPROv2, TextGrad and a hand-written baseline on several systems, all with the same deterministic metric.
      - *What to optimize?* System prompt only, tool descriptions only, or both. Optimizing the MCP interface itself seems less studied than prompts (not systematically checked).
 
      All need held-out splits, cost as a second axis (see [multi-objective optimization](#optimizing-prompts-and-mcp-tools-against-the-benchmark), [[AATM]](https://arxiv.org/abs/2407.01502)), and several systems and models.
-   - **Constrained multi-objective optimization of the agent interface.** Optimize system prompt *and* tool descriptions together for several objectives (pass rate, cost, steps, latency), subject to hard constraints (no broke safety scenario, no forbidden tool call), graded by end state. Probelauf brings what makes this problem interesting: real objectives, hard constraints, expensive evaluations (a benchmark run with k repeats per candidate) and noisy objectives (the agent is nondeterministic; k gives a variance estimate). A possible setup: pymoo [[PYMOO]](https://doi.org/10.1109/ACCESS.2020.2990567) for NSGA-II and constraint handling, an LLM as mutation operator that rewrites prompt and descriptions, Probelauf as the evaluation function.
+   - **Constrained multi-objective optimization of the agent interface.** Optimize system prompt *and* tool descriptions together for several objectives (pass rate, cost, steps, latency), subject to hard constraints (no broke safety scenario, no forbidden tool call), graded by end state. Probelauf brings what makes this problem interesting: real objectives, hard constraints, expensive evaluations (a benchmark run with k repeats per candidate) and noisy objectives (the agent is nondeterministic. K gives a variance estimate). A possible setup: pymoo [[PYMOO]](https://doi.org/10.1109/ACCESS.2020.2990567) for NSGA-II and constraint handling, an LLM as mutation operator that rewrites prompt and descriptions, Probelauf as the evaluation function.
 
      Related work, checked on 2026-11-11 (abstracts only):
 
      | Work | What it does | Difference to the idea |
      |---|---|---|
      | MOPrompt [[MOPR]](https://arxiv.org/abs/2508.01541) | NSGA-II over prompts, accuracy vs. prompt tokens, LLM as operator | classification tasks, no agents, no constraints |
-     | MO-CAPO [[MOCAPO]](https://arxiv.org/abs/2605.18869) | Pareto front of performance vs. inference cost, budget allocation by racing | prompts only; no tool agents or end state |
-     | CAPO (constraint-aware) [[CAPOC]](https://arxiv.org/abs/2608.16068) | system prompts for tool-using agents under constraints: tool use, safety, over-refusal, format | **closest match.** Constraints by adaptive weighting, not a Pareto front; system prompt only, not tool descriptions; grading method not stated in the abstract |
-     | Trace-Free+ [[TFREE]](https://arxiv.org/abs/2602.20426) | trains a model to rewrite tool descriptions; StableToolBench, RestBench | single objective (success); a trained rewriter, not a search |
-     | MCP descriptions are smelly [[SMELLY]](https://arxiv.org/abs/2602.14878) | 856 MCP tools; augmented descriptions: +5.85 pp task success, but +67 % steps and regressions in 16.67 % of cases | **empirical evidence that tool descriptions are a multi-objective problem**; no optimizer |
-     | VeRO [[VERO]](https://arxiv.org/abs/2602.22480) | harness for comparing agent optimizers, versioned and budget-controlled | optimizes agent code; close to "Probelauf as a testbed for optimizers" |
+     | MO-CAPO [[MOCAPO]](https://arxiv.org/abs/2605.18869) | Pareto front of performance vs. inference cost, budget allocation by racing | prompts only. No tool agents or end state |
+     | CAPO (constraint-aware) [[CAPOC]](https://arxiv.org/abs/2608.16068) | system prompts for tool-using agents under constraints: tool use, safety, over-refusal, format | **closest match.** Constraints by adaptive weighting, not a Pareto front. System prompt only, not tool descriptions. Grading method not stated in the abstract |
+     | Trace-Free+ [[TFREE]](https://arxiv.org/abs/2602.20426) | trains a model to rewrite tool descriptions. StableToolBench, RestBench | single objective (success). A trained rewriter, not a search |
+     | MCP descriptions are smelly [[SMELLY]](https://arxiv.org/abs/2602.14878) | 856 MCP tools. Augmented descriptions: +5.85 pp task success, but +67 % steps and regressions in 16.67 % of cases | **empirical evidence that tool descriptions are a multi-objective problem**. No optimizer |
+     | VeRO [[VERO]](https://arxiv.org/abs/2602.22480) | harness for comparing agent optimizers, versioned and budget-controlled | optimizes agent code. Close to "Probelauf as a testbed for optimizers" |
      | ParetoPO [[PARPO]](https://icml.cc/virtual/2026/spotlight/84886) | Pareto-optimal tool-integrated agents, accuracy vs. tool-use efficiency | trains the model (RL), doesn't optimize prompts |
-     | Cost-aware multi-objective bandits [[COSTB]](https://arxiv.org/abs/2608.04333) | theory for evaluating LLM configurations with noisy vector outcomes and costs | evaluation budget, not search; useful for the noise question |
+     | Cost-aware multi-objective bandits [[COSTB]](https://arxiv.org/abs/2608.04333) | theory for evaluating LLM configurations with noisy vector outcomes and costs | evaluation budget, not search. Useful for the noise question |
 
-     **What remains open**, as far as these searches show: joint optimization of system prompt and tool descriptions; a true Pareto front with hard safety constraints for tool-using agents; a deterministic end-state metric on the user's own system as the objective. This is narrower than first assumed, and CAPO (constraint-aware) should be read in full before claiming a gap. Note the name clash: there is also an earlier CAPO (cost-aware, racing) that MO-CAPO builds on.
+     **What remains open**, as far as these searches show: joint optimization of system prompt and tool descriptions. A true Pareto front with hard safety constraints for tool-using agents. A deterministic end-state metric on the user's own system as the objective. This is narrower than first assumed, and CAPO (constraint-aware) should be read in full before claiming a gap. Note the name clash: there is also an earlier CAPO (cost-aware, racing) that MO-CAPO builds on.
    - **Deterministic verdict vs. LLM-judge verdict.** Judge the same changes both ways and measure verdict stability on identical code and recall of real regressions.
    - **Drafting from traces.** Acceptance rate in review, errors found by reviewers, compared with hand-written scenarios and with scenarios written entirely by an LLM.
 

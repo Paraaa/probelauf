@@ -1,124 +1,81 @@
 # Quickstart
 
-The fastest way to understand Probelauf is to watch it catch a regression. You don't need a system of your own for that: the repository ships one to test, and you only run commands. You run its agent in two variants and see the comparison catch the worse one.
-
-## The example you'll test
-
-The [invoicing example](../../examples/invoicing/README.md) is a small accounts receivable system, the kind of thing a support team asks an AI assistant about:
-
-- **The system:** an MCP server over a SQLite database with customers and invoices. It has six tools: find customers by name, get one customer, list a customer's invoices, get today's date, mark an invoice paid, and send a payment reminder. Reminders don't send email; they land in an `outbox` table, so a test can see exactly what the agent would have sent.
-- **The agent:** a support assistant that staff chat with, e.g. *"Did Mark Weber pay all his invoices from the past three months?"* or *"Please send Mark a payment reminder."* It answers by calling the tools. Its behaviour comes from a config file with the system prompt.
-- **Two configs:** `baseline` is a reasonable prompt: check the date range, ask when a name matches several customers. `degraded` is what a well-meant "make it more efficient" edit could look like: don't ask follow-up questions, report every unpaid invoice whatever period was asked about.
-- **The benchmark:** `v1`, a frozen set of ten tests. Probelauf calls each test a **scenario**. Each one fixes the database and "today", sends one message, and says what must be true afterwards: which invoices the reply names, whether the agent asked back, which rows changed, and which tools it must not call.
-
-The question this quickstart answers: is `degraded` safe to ship? You'll let Probelauf find out instead of trying a few messages by hand.
+This page gets Probelauf running on your own agent in as few steps as possible. To learn it properly, step by step on a ready-made example, follow the [tutorial](../tutorial/index.md).
 
 ## What you need
 
-- [uv](https://docs.astral.sh/uv/) and Python 3.13 or newer.
-- [Claude Code](https://code.claude.com/), installed and logged in. Probelauf reads facts out of the agent's replies with it.
-- An OpenAI-compatible model server for the example agent, with a model that can call tools. Locally, [LM Studio](https://lmstudio.ai/) with `google/gemma-4-e4b` works. A hosted API works too.
-
-::: tip How long it takes
-Each run below is 30 conversations with the agent, so most of the time is spent waiting for the model. How long that takes depends mostly on your setup: a small model on your own machine can need several minutes per run, a hosted API is usually much faster.
-:::
+- Python 3.13 or newer, and [uv](https://docs.astral.sh/uv/) or pip.
+- Your agent and the tools it calls, for example an MCP server in front of a database.
+- [Claude Code](https://code.claude.com/), installed and logged in. Probelauf uses it to draft tests, to read facts out of your agent's replies and to improve your prompt, and its skills can connect your system for you. Any LLM behind an OpenAI-compatible endpoint works instead, see [Project setup](09-project-setup.md#models-and-api-keys).
 
 ## 1. Install
 
+In your agent's project:
+
 ```bash
-git clone https://github.com/Paraaa/probelauf.git
-cd probelauf
-uv sync                 # installs the core, the examples and the dev tools
-uv run pytest           # optional: all offline tests, no model needed
+uv add probelauf                     # or: pip install probelauf
+uv run probelauf init --skills
 ```
 
-## 2. Point it at your model
+`init` creates [`.probelauf/`](09-project-setup.md), the folder that holds everything Probelauf owns in your project: [`probelauf.toml`](09-project-setup.md#probelauf-toml), a `baseline` [agent config](04-agent.md#agent-configs), empty folders for [scenarios](02-scenario.md) and traces, and the adapters to fill in. `--skills` copies the [Claude Code skills](11-integrating.md#claude-code-skills) into `.claude/skills/`.
+
+Probelauf's own models run on your installed Claude Code. `probelauf.toml` names them under `[models]`, where you can also pick any OpenAI-compatible LLM instead, see [Models and API keys](09-project-setup.md#models-and-api-keys).
+
+## 2. Connect your system
+
+Probelauf talks to your system through two adapters in `.probelauf/probelauf_adapters.py`. The [environment adapter](03-environment.md) sets your data up before each test and reads it afterwards. The [agent adapter](04-agent.md) sends your agent a message and returns its reply and tool calls. Let Claude Code write them. Start it in your project and ask:
+
+> Integrate this system with Probelauf.
+
+The `probelauf-integrate` skill reads your code, writes both adapters, a `baseline` config with your agent's prompt and two or three scenarios, and runs them until nothing fails with an error. A [run](06-run.md) repeats every scenario three times, because your agent doesn't answer the same way every time. To write the adapters yourself, see [Integrating your own system](11-integrating.md).
 
 ```bash
-cp .env.example .env
-```
-
-`.env` says which model does what:
-
-| Variables | Used for | Default |
-|---|---|---|
-| `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `AGENT_MODEL` | the example agent, the thing being tested | LM Studio on `http://127.0.0.1:1234/v1` |
-| `PROBELAUF_EXTRACTOR_*` | the fact extractor, which reads facts out of the agent's replies (see [Checks](05-checks.md#answer-facts)) | Claude Code, `haiku` |
-| `PROBELAUF_DRAFTER_*`, `PROBELAUF_OPTIMIZER_*` | drafting and optimizing, not used in this quickstart | Claude Code, `sonnet` |
-
-Without Claude Code, set `PROBELAUF_EXTRACTOR_BACKEND=openai` and point the extractor to an endpoint, for example the same LM Studio. Every variable is listed in [Project setup](09-project-setup.md#environment-variables-and-env).
-
-## 3. Look around
-
-```bash
-cd examples/invoicing
 uv run probelauf validate
+uv run probelauf run -c baseline
 ```
 
-Every command finds the project by looking for `.probelauf/` upwards from the current directory, like git. What's in there:
+## 3. Turn real conversations into tests
 
-```
-.probelauf/
-├── probelauf.toml          which adapters connect Probelauf to the example
-├── scenarios/              the test cases, one YAML file each
-├── configs/                baseline.yaml and degraded.yaml, the two agent variants
-└── benchmarks/v1.json      a released, frozen set of ten scenarios
-```
-
-Open `scenarios/payment-check-distractor-001.yaml`. It asks whether Mark Weber paid his invoices from the past three months. One open invoice sits just *outside* that window: an agent that ignores the date range reports it and fails.
-
-## 4. Run the baseline
+Put conversations your agent had with users into `.probelauf/traces/`, one JSON file each in [Probelauf's trace format](12-drafting.md#the-built-in-format), and draft scenarios from them:
 
 ```bash
-uv run probelauf run -c baseline -b v1 -k 3
+uv run probelauf draft
 ```
 
-Probelauf starts the example's MCP server once, then runs each of the ten scenarios three times. Before every attempt it resets the database to the scenario's start data (its **fixtures**) and freezes the clock. You get one line per attempt and a summary at the end:
+Each draft comes with the evidence behind it and waits for your review ([what to check](12-drafting.md#review)). Ask Claude Code:
 
-![Thirty attempts of the baseline on benchmark v1, then the run summary](/images/quickstart-run.svg)
+> Let's review the drafts.
 
-## 5. Run the change and compare
+The `probelauf-review` skill goes through them with you one by one, explains what each one tests and approves or rejects it once you've decided. Without Claude Code, use `probelauf drafts`, `approve` and `reject`, see [Drafting from traces](12-drafting.md#review).
+
+## 4. Check a change
+
+Freeze the scenarios as a [benchmark](07-benchmarks.md), so every run tests the same thing, and run your current agent on it:
 
 ```bash
-uv run probelauf run -c degraded -b v1 -k 3
-uv run probelauf compare baseline@v1 degraded@v1
+uv run probelauf release v1
+uv run probelauf run -c baseline -b v1
 ```
 
-`baseline@v1` means "the newest complete run of config `baseline` on benchmark `v1`". `compare` puts the two runs side by side, scenario by scenario. Measured on 2026-12-10 with `google/gemma-4-e4b` in LM Studio:
-
-![The comparison: success rate 100% to 97%, one forbidden send_reminder call in ambiguous-customer-001, pass^k 100% to 90%, ambiguous-customer-001 worse from 3 of 3 to 2 of 3, every attempt 27% slower](/images/quickstart-compare.svg)
-
-Read it from the top:
-
-- **A forbidden call.** In one of three attempts, the degraded agent picked one of the two customers named "Mark" without asking and sent him a payment reminder. The report lists that first, in its own box: a reminder nobody asked for is never acceptable.
-- **The success rate** dropped by 3 points, **pass^k**, the share of scenarios that pass in every repeat, from 100% to 90%: one of ten scenarios is no longer reliable. The degraded prompt is also 27% slower per attempt.
-- **Worse:** `ambiguous-customer-001` passed 3 of 3 before and 2 of 3 now. That's not a clean break, but a partial regression right after a prompt edit that dropped "ask when a name matches several customers".
-- **Broke** would be a scenario that passed every repeat before and fails every repeat now. None this time. On other runs, `payment-check-distractor-001` breaks too, because the degraded prompt reports the invoice outside the date window.
-
-Your numbers will differ, even with the same model: a small model reacts to the same prompt change differently from run to run. What matters is that the report shows what got worse and why.
-
-## 6. See what went wrong
+Copy `.probelauf/configs/baseline.yaml` to `candidate.yaml`, change the prompt or the model ([what a config holds](04-agent.md#agent-configs)), and compare:
 
 ```bash
-uv run probelauf show degraded@v1 ambiguous-customer-001 --failed
+uv run probelauf run -c candidate -b v1
+uv run probelauf compare baseline@v1 candidate@v1
 ```
 
-![The failed attempt: find_customers returned two Marks, the agent sent a reminder for Mark Weber's invoice INV-1043, so answer_facts, state_unchanged and tools_forbidden fail; the state diff shows the new outbox row](/images/quickstart-show.svg)
+The report lists, scenario by scenario, what the change broke, what it fixed and every tool call the agent should never have made. [Comparing runs](08-comparing-runs.md) explains how to read it.
 
-This prints the failed attempts: each check with its reason, every tool call with its arguments and result, the reply, the facts the extractor read from it, and the diff of the database. Here the outbox gained a reminder row, which is why `state_unchanged` fails too.
+## 5. Let Probelauf improve the prompt
 
-## What just happened
+```bash
+uv run probelauf optimize -c baseline -b v1
+```
 
-You tested a **prompt change** without trusting anyone's opinion of the answers:
+A model reads the failed attempts and rewrites the system prompt and the tool descriptions. Probelauf keeps a proposal only if more scenarios pass, checks it on scenarios the model never saw, and writes the best one to `.probelauf/configs/baseline-optimized.yaml`. Compare it like any other config and adopt it if you like it. See [Optimizing prompts](14-optimizing.md).
 
-1. **Scenarios** fixed the world (fixtures, clock) and said what must be true afterwards.
-2. A **run** repeated every scenario k times, because the agent is nondeterministic.
-3. **Checks** graded each attempt from the reply's facts, the database and the tool calls.
-4. **Compare** sorted each scenario into *broke*, *fixed* or *noise*, listed what got worse, and showed the forbidden calls.
+## Next
 
-## Next steps
-
-- Learn every step yourself: the [tutorial](../tutorial/index.md) builds the adapter, writes and drafts scenarios, releases a benchmark and checks a change.
-- Understand the parts: [Overview](01-overview.md), then the concept pages from [Scenario](02-scenario.md) on.
-- Test your own agent: run `uv run probelauf init` in its repository, then follow [Integrating your own system](11-integrating.md).
-- Look up a term: [Glossary](glossary.md).
+- [Tutorial](../tutorial/index.md): every step on a ready-made invoicing system, from the first scenario to an optimized prompt.
+- [Overview](01-overview.md): how the parts fit together.
+- [CLI](10-cli.md): every command and option.

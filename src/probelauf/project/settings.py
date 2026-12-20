@@ -1,23 +1,28 @@
-"""Model endpoint settings, read from environment variables and a ``.env`` file.
+"""Model settings: which model does each of Probelauf's own jobs, from ``probelauf.toml``.
 
-Each endpoint has its own prefix: ``PROBELAUF_EXTRACTOR_`` for the fact extractor,
-``PROBELAUF_DRAFTER_`` for the scenario drafter and ``PROBELAUF_OPTIMIZER_`` for the optimizer,
-each with ``MODEL``, ``BASE_URL`` and ``API_KEY``. Each can instead use the
-user's Claude Code: ``<prefix>BACKEND=claude-code``. A variable in the environment wins
-over the same one in ``.env``; an empty value counts as unset. The ``.env`` file is only read,
-never loaded into ``os.environ``, so the system under test reads its own settings.
+Three roles use a model: the fact extractor, the scenario drafter and the optimizer. Each has a
+``[models.<role>]`` table in ``probelauf.toml``. By default every role runs on the user's
+installed Claude Code. An OpenAI-compatible endpoint works instead (``backend = "openai"``).
+Only API keys stay out of the project file: ``api_key_env`` names an environment variable,
+read from the environment or the nearest ``.env`` file. The ``.env`` file is only read, never
+loaded into ``os.environ``, so the system under test reads its own settings.
 """
 
+import os
 from pathlib import Path
-from typing import Any, ClassVar, Literal, Self, cast
+from typing import Literal, Self
 
+from dotenv import dotenv_values
 from openai import OpenAI
-from pydantic import HttpUrl, SecretStr, ValidationError, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import HttpUrl, model_validator
 
-from probelauf.constants import CLAUDE_CODE_DEFAULT_MODEL
+from probelauf._model import Model
+from probelauf.constants import CLAUDE_CODE_DEFAULT_MODEL, CLAUDE_CODE_EXTRACTOR_MODEL
 from probelauf.project.constants import ENV_FILE
 from probelauf.project.exceptions import ConfigError
+
+Backend = Literal["claude-code", "openai"]
+"""Where a model runs: the user's installed Claude Code, or an OpenAI-compatible endpoint."""
 
 
 def find_env_file(directory: Path) -> Path | None:
@@ -36,143 +41,90 @@ def find_env_file(directory: Path) -> Path | None:
     return None
 
 
-class ModelEndpoint(BaseSettings):
-    """An OpenAI-compatible model endpoint: ``<prefix>MODEL``, ``_BASE_URL`` and ``_API_KEY``.
-
-    A pydantic-settings model rather than a :class:`~probelauf._model.Model`, because its
-    values come from the environment. Subclasses set ``env_prefix`` and :attr:`purpose`.
+class ModelSettings(Model):
+    """The model of one role, a ``[models.<role>]`` table in ``probelauf.toml``.
 
     Attributes:
-        purpose (str): What the endpoint is for, named in errors, e.g. ``"drafting"``.
-        model (str): Model name.
-        base_url (HttpUrl | None): Endpoint URL. ``None`` uses the OpenAI default.
-        api_key (SecretStr | None): API key. Any value works for local servers.
+        backend (Backend): ``"claude-code"`` (default) runs the user's ``claude`` headless,
+            ``"openai"`` calls an OpenAI-compatible endpoint.
+        model (str | None): Model name. For ``claude-code`` an alias such as ``"haiku"``,
+            default :data:`~probelauf.constants.CLAUDE_CODE_DEFAULT_MODEL`. Required for
+            ``openai``.
+        base_url (HttpUrl | None): Endpoint for ``openai``. ``None`` uses OpenAI's.
+        api_key_env (str | None): Name of the environment variable that holds the API key,
+            for ``openai``. ``None`` sends a placeholder, which local servers accept.
     """
 
-    model_config = SettingsConfigDict(extra="ignore", frozen=True, env_ignore_empty=True)
-
-    purpose: ClassVar[str] = "this endpoint"
-
-    model: str
+    backend: Backend = "claude-code"
+    model: str | None = None
     base_url: HttpUrl | None = None
-    api_key: SecretStr | None = None
+    api_key_env: str | None = None
 
-    @classmethod
-    def env_var(cls, field: str) -> str:
-        """Return the environment variable of a field.
+    @model_validator(mode="after")
+    def _openai_needs_a_model(self) -> Self:
+        """Require a model name for an endpoint."""
+        if self.backend == "openai" and not self.model:
+            raise ValueError('backend = "openai" needs a model')
+        return self
+
+    @property
+    def model_name(self) -> str:
+        """str: The model to ask, with the Claude Code default filled in."""
+        return self.model or CLAUDE_CODE_DEFAULT_MODEL
+
+    def api_key(self, env_file: Path | None) -> str | None:
+        """Read the API key from the variable named by :attr:`api_key_env`.
 
         Args:
-            field (str): Field name, e.g. ``"model"``.
+            env_file (Path | None): ``.env`` file to read if the variable isn't in the
+                environment, see :func:`find_env_file`.
 
         Returns:
-            str: The variable, e.g. ``"PROBELAUF_DRAFTER_MODEL"``.
-        """
-        return f"{cls.model_config.get('env_prefix', '')}{field}".upper()
-
-    @classmethod
-    def find(cls, env_file: Path | None) -> Self | None:
-        """Read the settings, or return ``None`` if the model isn't set.
-
-        Args:
-            env_file (Path | None): ``.env`` file to read besides the environment, see
-                :func:`find_env_file`.
-
-        Returns:
-            Self | None: The settings, ``None`` if ``<prefix>MODEL`` is unset or empty.
+            str | None: The key, ``None`` if no variable is named.
 
         Raises:
-            ConfigError: A setting is invalid. The message names the variable.
+            ConfigError: The named variable is set neither in the environment nor in the file.
         """
-        try:
-            return cls(_env_file=env_file)
-        except ValidationError as e:
-            invalid = [err for err in e.errors() if err["type"] != "missing"]
-            if not invalid:
-                return None
-            err = invalid[0]
-            raise ConfigError(f"{cls.env_var(str(err['loc'][0]))}: {err['msg']}") from None
-
-    @classmethod
-    def load(cls, env_file: Path | None) -> Self:
-        """Read the settings; the model must be set.
-
-        Args:
-            env_file (Path | None): ``.env`` file to read besides the environment, see
-                :func:`find_env_file`.
-
-        Returns:
-            Self: The settings.
-
-        Raises:
-            ConfigError: ``<prefix>MODEL`` is unset, or a setting is invalid. The message
-                names the variable.
-        """
-        settings = cls.find(env_file)
-        if settings is None:
+        if self.api_key_env is None:
+            return None
+        value = os.environ.get(self.api_key_env)
+        if not value and env_file is not None:
+            value = dotenv_values(env_file).get(self.api_key_env)
+        if not value:
             raise ConfigError(
-                f"{cls.purpose} needs a model: set {cls.env_var('model')} "
-                f"(and {cls.env_var('base_url')}, {cls.env_var('api_key')} if needed) "
-                "in the environment or in .env"
+                f"{self.api_key_env} is not set: put the API key in the environment or in .env"
             )
-        return settings
+        return value
 
-    def client(self) -> OpenAI:
-        """Create an API client for this endpoint.
+    def client(self, env_file: Path | None) -> OpenAI:
+        """Create an API client for an ``openai`` backend.
+
+        Args:
+            env_file (Path | None): Where to look for the API key, see :meth:`api_key`.
 
         Returns:
             OpenAI: The client. Without an API key it sends a placeholder, for local servers.
+
+        Raises:
+            ConfigError: The named API key variable isn't set.
         """
         return OpenAI(
             base_url=str(self.base_url) if self.base_url else None,
-            api_key=self.api_key.get_secret_value() if self.api_key else "unused",
+            api_key=self.api_key(env_file) or "unused",
         )
 
 
-Backend = Literal["openai", "claude-code"]
-"""Where a model runs: an OpenAI-compatible endpoint, or the user's installed Claude Code."""
-
-
-class BackendEndpoint(ModelEndpoint):
-    """An endpoint that can also run on the user's Claude Code: ``<prefix>BACKEND``.
+class ModelsSettings(Model):
+    """The ``[models]`` section of ``probelauf.toml``: one :class:`ModelSettings` per role.
 
     Attributes:
-        backend (Backend): ``"openai"`` (default) for an OpenAI-compatible endpoint, or
-            ``"claude-code"`` to run the user's ``claude`` headless. With ``claude-code``,
-            ``MODEL`` is a Claude Code model alias or name and defaults to
-            :data:`~probelauf.constants.CLAUDE_CODE_DEFAULT_MODEL`; ``BASE_URL`` and
-            ``API_KEY`` are ignored.
+        extractor (ModelSettings): Reads facts out of the agent's replies. Without a
+            ``[models.extractor]`` table, Claude Code with
+            :data:`~probelauf.constants.CLAUDE_CODE_EXTRACTOR_MODEL`.
+        drafter (ModelSettings): Drafts scenarios from traces.
+        optimizer (ModelSettings): Proposes new prompts.
     """
 
-    backend: Backend = "openai"
-
-    @model_validator(mode="before")
-    @classmethod
-    def _default_claude_model(cls, data: Any) -> Any:
-        """Use the default model for ``claude-code`` when none is set."""
-        if isinstance(data, dict) and data.get("backend") == "claude-code":
-            return {"model": CLAUDE_CODE_DEFAULT_MODEL} | cast(dict[str, Any], data)
-        return data
-
-
-class ExtractorEndpoint(BackendEndpoint):
-    """The fact extractor, from ``PROBELAUF_EXTRACTOR_*``. Needed for ``answer_facts``."""
-
-    model_config = SettingsConfigDict(env_prefix="PROBELAUF_EXTRACTOR_")
-
-    purpose: ClassVar[str] = "fact extraction (scenarios with answer_facts)"
-
-
-class DrafterEndpoint(BackendEndpoint):
-    """The scenario drafter, from ``PROBELAUF_DRAFTER_*``. Needed for ``probelauf draft``."""
-
-    model_config = SettingsConfigDict(env_prefix="PROBELAUF_DRAFTER_")
-
-    purpose: ClassVar[str] = "drafting"
-
-
-class OptimizerEndpoint(BackendEndpoint):
-    """The built-in optimizer, from ``PROBELAUF_OPTIMIZER_*``. Needed for ``probelauf optimize``."""
-
-    model_config = SettingsConfigDict(env_prefix="PROBELAUF_OPTIMIZER_")
-
-    purpose: ClassVar[str] = "optimizing prompts"
+    extractor: ModelSettings = ModelSettings(model=CLAUDE_CODE_EXTRACTOR_MODEL)
+    drafter: ModelSettings = ModelSettings()
+    optimizer: ModelSettings = ModelSettings()

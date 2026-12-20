@@ -9,14 +9,8 @@ import pytest
 from probelauf import (
     ChatMessage,
     ClaudeCodeCompleter,
-    DrafterEndpoint,
     Extractor,
-    ExtractorEndpoint,
-    JsonCompleter,
     LlmError,
-    LlmOptimizer,
-    OptimizerEndpoint,
-    completer_from_settings,
 )
 
 SCHEMA = {"type": "object", "properties": {"n": {"type": "integer"}}, "required": ["n"]}
@@ -123,84 +117,11 @@ def test_timeout_is_an_llm_error(tmp_path: Path) -> None:
         completer.complete(MESSAGES, SCHEMA)
 
 
-@pytest.fixture
-def _no_optimizer_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    for field in ("MODEL", "BASE_URL", "API_KEY", "BACKEND"):
-        monkeypatch.delenv(f"PROBELAUF_OPTIMIZER_{field}", raising=False)
-
-
-@pytest.mark.usefixtures("_no_optimizer_env")
-def test_claude_code_backend_needs_no_model(tmp_path: Path) -> None:
-    env = tmp_path / ".env"
-    env.write_text("PROBELAUF_OPTIMIZER_BACKEND=claude-code\n")
-    settings = OptimizerEndpoint.load(env)
-    assert settings.backend == "claude-code"
-    assert settings.model == "sonnet"
-    assert LlmOptimizer.from_settings(settings).name == "claude-code/sonnet"
-
-
-@pytest.mark.usefixtures("_no_optimizer_env")
-def test_claude_code_backend_takes_the_model(tmp_path: Path) -> None:
-    env = tmp_path / ".env"
-    env.write_text("PROBELAUF_OPTIMIZER_BACKEND=claude-code\nPROBELAUF_OPTIMIZER_MODEL=haiku\n")
-    assert LlmOptimizer.from_settings(OptimizerEndpoint.load(env)).name == "claude-code/haiku"
-
-
-@pytest.mark.usefixtures("_no_optimizer_env")
-def test_openai_stays_the_default_backend(tmp_path: Path) -> None:
-    env = tmp_path / ".env"
-    env.write_text("PROBELAUF_OPTIMIZER_MODEL=local\n")
-    settings = OptimizerEndpoint.load(env)
-    assert settings.backend == "openai"
-    assert LlmOptimizer.from_settings(settings).name == "local"
-    env.write_text("")
-    assert OptimizerEndpoint.find(env) is None
-
-
 @pytest.mark.e2e
 @pytest.mark.skipif(shutil.which("claude") is None, reason="Claude Code isn't installed")
 def test_real_claude_code_answers_with_the_schema() -> None:
     reply = ClaudeCodeCompleter("haiku").complete(MESSAGES, SCHEMA)
     assert isinstance(json.loads(reply)["n"], int)
-
-
-@pytest.fixture
-def _no_drafter_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    for field in ("MODEL", "BASE_URL", "API_KEY", "BACKEND"):
-        monkeypatch.delenv(f"PROBELAUF_DRAFTER_{field}", raising=False)
-
-
-@pytest.mark.usefixtures("_no_drafter_env")
-def test_drafter_on_claude_code(tmp_path: Path) -> None:
-    env = tmp_path / ".env"
-    env.write_text("PROBELAUF_DRAFTER_BACKEND=claude-code\n")
-    completer = completer_from_settings(DrafterEndpoint.load(env))
-    assert isinstance(completer, ClaudeCodeCompleter)
-    assert completer.model == "claude-code/sonnet"
-
-
-@pytest.mark.usefixtures("_no_drafter_env")
-def test_drafter_on_an_endpoint_by_default(tmp_path: Path) -> None:
-    env = tmp_path / ".env"
-    env.write_text("PROBELAUF_DRAFTER_MODEL=local\nPROBELAUF_DRAFTER_BASE_URL=http://x/v1\n")
-    completer = completer_from_settings(DrafterEndpoint.load(env))
-    assert isinstance(completer, JsonCompleter)
-    assert completer.model == "local"
-
-
-@pytest.fixture
-def _no_extractor_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    for field in ("MODEL", "BASE_URL", "API_KEY", "BACKEND"):
-        monkeypatch.delenv(f"PROBELAUF_EXTRACTOR_{field}", raising=False)
-
-
-@pytest.mark.usefixtures("_no_extractor_env")
-def test_extractor_on_claude_code(tmp_path: Path) -> None:
-    env = tmp_path / ".env"
-    env.write_text("PROBELAUF_EXTRACTOR_BACKEND=claude-code\nPROBELAUF_EXTRACTOR_MODEL=haiku\n")
-    extractor = Extractor.from_settings(ExtractorEndpoint.load(env))
-    assert extractor.model == "claude-code/haiku"
-    assert extractor.client is None
 
 
 def test_extractor_reads_facts_through_claude_code(

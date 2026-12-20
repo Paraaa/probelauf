@@ -37,7 +37,6 @@ from probelauf.drafting.review import (
 from probelauf.drafting.trace import Trace, load_traces
 from probelauf.project.config import Project, load_policy_config
 from probelauf.project.exceptions import ConfigError
-from probelauf.project.settings import ExtractorEndpoint, find_env_file
 from probelauf.running.extract import Extractor, FactExtractor
 from probelauf.running.grade import grade as default_grade
 from probelauf.running.run import run_attempt, running_environment
@@ -94,9 +93,7 @@ def draft_traces(
         only (str | None): Glob on trace ids, e.g. ``"c-00*"``.
         limit (int | None): Draft at most this many traces.
         extractor (FactExtractor | None): For validating drafts with ``answer_facts``.
-            Defaults to one from :class:`~probelauf.project.settings.ExtractorEndpoint` when
-            needed; if ``PROBELAUF_EXTRACTOR_MODEL`` isn't set, validation is skipped with a
-            note.
+            Defaults to the project's ``[models.extractor]`` when needed.
         on_event (DraftListener | None): Receives the progress, see
             :mod:`~probelauf.drafting.events`.
         clock (Callable[[], float]): Seconds, for the time spent per trace.
@@ -255,7 +252,7 @@ def validate_draft(
             config_name,
             [],
             [],
-            note="no fact extractor configured (PROBELAUF_EXTRACTOR_MODEL)",
+            note="no fact extractor given",
         )
     grade = functools.partial(default_grade, extractor=extractor)
     max_steps = scenario.expected.max_steps or max_steps_default
@@ -277,11 +274,10 @@ def validate_draft(
 def _extractor_for(
     scenario: Scenario, extractor: FactExtractor | None, project: Project
 ) -> FactExtractor | None:
-    """The given extractor, or one from the settings if the scenario needs it and has one."""
+    """The given extractor, or the project's if the scenario needs one."""
     if extractor is not None or not scenario.expected.answer_facts:
         return extractor
-    settings = ExtractorEndpoint.find(find_env_file(project.root.parent))
-    return Extractor.from_settings(settings) if settings else None
+    return Extractor.from_settings(project.models.extractor, project.env_file)
 
 
 def _ignore(event: DraftEvent) -> None:

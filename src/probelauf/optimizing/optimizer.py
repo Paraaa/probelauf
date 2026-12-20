@@ -5,6 +5,7 @@ the training set, and the earlier rounds. :func:`~probelauf.optimizing.optimize.
 measures each proposal and decides whether it's kept. An optimizer never sees the test set.
 """
 
+from pathlib import Path
 from typing import Any, Protocol, Self, runtime_checkable
 
 from pydantic import ValidationError
@@ -25,7 +26,7 @@ from probelauf.optimizing.exceptions import ProposalError
 from probelauf.optimizing.prompts import Prompts
 from probelauf.project.config import Project, import_factory
 from probelauf.project.exceptions import ConfigError
-from probelauf.project.settings import OptimizerEndpoint, find_env_file
+from probelauf.project.settings import ModelSettings
 
 
 class RoundResult(Model):
@@ -138,16 +139,20 @@ class LlmOptimizer:
         self._model = model
 
     @classmethod
-    def from_settings(cls, settings: OptimizerEndpoint) -> Self:
-        """Configure from ``PROBELAUF_OPTIMIZER_*``, on the endpoint or on Claude Code.
+    def from_settings(cls, settings: ModelSettings, env_file: Path | None = None) -> Self:
+        """Configure from ``[models.optimizer]`` in ``probelauf.toml``.
 
         Args:
-            settings (OptimizerEndpoint): The endpoint.
+            settings (ModelSettings): Usually ``project.models.optimizer``.
+            env_file (Path | None): Where to look for the API key of an ``openai`` backend.
 
         Returns:
             LlmOptimizer: The optimizer.
+
+        Raises:
+            ConfigError: The named API key variable isn't set.
         """
-        return cls(completer_from_settings(settings, schema_name="prompts"))
+        return cls(completer_from_settings(settings, env_file, schema_name="prompts"))
 
     @property
     def name(self) -> str:
@@ -302,17 +307,15 @@ def load_optimizer(project: Project) -> Optimizer:
 
     Returns:
         Optimizer: What the factory returns, or an :class:`LlmOptimizer` on
-        ``PROBELAUF_OPTIMIZER_*``.
+        ``[models.optimizer]``.
 
     Raises:
-        ConfigError: The factory can't be imported or returns no :class:`Optimizer`, or
-            ``PROBELAUF_OPTIMIZER_MODEL`` isn't set for the built-in one.
+        ConfigError: The factory can't be imported or returns no :class:`Optimizer`, or the
+            API key the built-in one needs isn't set.
     """
     spec = project.optimize.optimizer
     if spec is None:
-        return LlmOptimizer.from_settings(
-            OptimizerEndpoint.load(find_env_file(project.root.parent))
-        )
+        return LlmOptimizer.from_settings(project.models.optimizer, project.env_file)
     optimizer = import_factory(spec, project.root)()
     if not isinstance(optimizer, Optimizer):
         raise ConfigError(f"{spec} returned {type(optimizer).__name__}, which is no Optimizer")

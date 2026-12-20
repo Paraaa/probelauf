@@ -43,7 +43,7 @@ The same `ToolCall` appears in the scenario history, in traces and in stored tra
 
 `AgentTurn.steps` is `len(tool_calls)`. Probelauf counts steps as tool calls, so the count doesn't depend on how your agent is built inside.
 
-**Usage** is optional. Return `Usage(input_tokens=..., output_tokens=..., model_calls=..., model="...")` summed over the turn's model calls, and every attempt records it. `compare` then shows tokens per attempt next to the pass rate, so "same pass rate, but twice the tokens" becomes visible. Set `cost` if your adapter knows it; otherwise Probelauf computes it from a price for `model` in [`[pricing]`](09-project-setup.md#probelauf-toml). The invoicing agent adds up `response.usage` of every chat completion.
+**Usage** is optional. Return `Usage(input_tokens=..., output_tokens=..., model_calls=..., model="...")` summed over the turn's model calls, and every attempt records it. `compare` then shows tokens per attempt next to the pass rate, so "same pass rate, but twice the tokens" becomes visible. Set `cost` if your adapter knows it. Otherwise Probelauf computes it from a price for `model` in [`[pricing]`](09-project-setup.md#probelauf-toml). The invoicing agent adds up `response.usage` of every chat completion.
 
 Rules for `send`:
 
@@ -82,7 +82,7 @@ The bundled examples read the model from `AGENT_MODEL` in `.env` when a config s
 
 ## Keep the agent independent of Probelauf
 
-The agent itself shouldn't import Probelauf; only the adapter does. That way the agent is the same code you deploy, and Probelauf can't accidentally change its behaviour.
+The agent itself shouldn't import Probelauf. Only the adapter does. That way the agent is the same code you deploy, and Probelauf can't accidentally change its behaviour.
 
 ```
 your agent (production code)  ◄──  agent adapter (small, imports probelauf)  ◄──  Probelauf

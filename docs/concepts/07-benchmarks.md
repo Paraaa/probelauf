@@ -55,8 +55,8 @@ After the bump, `v1` can no longer be loaded. `probelauf validate` reports it as
 Retiring `v1` is a deliberate design choice. A benchmark should always measure the system as it is now. Outdated scenarios describe behaviour the current system no longer has, so running them yields insights that no longer hold. Probelauf could keep old scenario versions around, but it doesn't, for three reasons:
 
 - **A bumped scenario replaces an outdated one.** You change a released scenario because it no longer describes correct behaviour: the policy changed, the expected state was wrong, or the system now works differently. A run on `v1` would measure your agent against a standard you've already rejected. A pass there means nothing, and a fail may not be a regression.
-- **Old results don't carry over anyway.** Results are only compared within one benchmark, so a `v1` baseline can't be compared with a `v2` candidate. When a scenario changes, you need a fresh baseline on `v2` regardless; keeping `v1` alive wouldn't save that run.
-- **One version per scenario keeps the project simple.** A manifest pins scenarios by hash but holds no copy of them; `.probelauf/scenarios/` holds exactly one version of each. Keeping `v1` loadable would mean archiving every old version next to the current one, and every run would have to pick the right copy. Agents, prompts and environments change fast, so old versions would pile up while being run less and less.
+- **Old results don't carry over anyway.** Results are only compared within one benchmark, so a `v1` baseline can't be compared with a `v2` candidate. When a scenario changes, you need a fresh baseline on `v2` regardless. Keeping `v1` alive wouldn't save that run.
+- **One version per scenario keeps the project simple.** A manifest pins scenarios by hash but holds no copy of them. `.probelauf/scenarios/` holds exactly one version of each. Keeping `v1` loadable would mean archiving every old version next to the current one, and every run would have to pick the right copy. Agents, prompts and environments change fast, so old versions would pile up while being run less and less.
 
 Nothing is lost: the `v1` manifest stays committed, its runs stay in `.probelauf/runs/`, and git history has the scenario files as they were at release. To reproduce an old result, check out that commit.
 :::
@@ -98,5 +98,3 @@ The axes only help if each one changes for its own reason. A config's hash comes
 ## Draft runs
 
 A run without `--benchmark` runs the current scenarios and is recorded as benchmark `draft`. Use draft runs while writing scenarios. They can't be compared, because the scenarios behind them may have changed in between.
-
-The code behind this page: [Architecture](../architecture.md#benchmarks-and-versioning).

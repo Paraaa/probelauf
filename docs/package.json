@@ -8,6 +8,9 @@
     "preview": "vitepress preview"
   },
   "devDependencies": {
-    "vitepress": "^1.6.4"
+    "@iconify-json/lucide": "^1.2.168",
+    "mermaid": "^11.17.2",
+    "vitepress": "^1.6.4",
+    "vitepress-plugin-llms": "^1.15.0"
   }
 }

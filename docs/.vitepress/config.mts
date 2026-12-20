@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { defineConfig } from 'vitepress'
+import llmstxt from 'vitepress-plugin-llms'
 import { repoLinks } from './repo-links'
 import { readingMinutes } from './reading-time'
 
@@ -12,6 +13,12 @@ const repoUrl = process.env.DOCS_REPO_URL
 const base = process.env.DOCS_BASE ?? '/'
 
 export default defineConfig({
+  // llms.txt and llms-full.txt: the documentation as plain Markdown for language models.
+  // Ideas are left out, since nothing on that page is decided.
+  vite: {
+    plugins: [llmstxt({ domain: 'https://paraaa.github.io', ignoreFiles: ['ideas.md'] })],
+  },
+
   title: 'Probelauf',
   description: 'Test your agent before your users do.',
   lang: 'en-US',
@@ -44,21 +51,22 @@ export default defineConfig({
     logo: { light: '/brand/probelauf-logo.svg', dark: '/brand/probelauf-logo-dark.svg', alt: 'Probelauf' },
     siteTitle: false,
     nav: [
+      { text: 'Overview', link: '/concepts/01-overview' },
       { text: 'Quickstart', link: '/concepts/quickstart' },
       { text: 'Tutorial', link: '/tutorial/' },
-      { text: 'Guide', link: '/concepts/01-overview' },
       {
         text: 'Reference',
         items: [
+          { text: 'All concept pages', link: '/concepts/' },
           { text: 'CLI', link: '/concepts/10-cli' },
           { text: 'Glossary', link: '/concepts/glossary' },
           { text: 'Errors', link: '/concepts/errors' },
-          { text: 'All pages', link: '/concepts/' },
         ],
       },
       {
-        text: 'Design',
+        text: 'Extending',
         items: [
+          { text: 'Extending Probelauf', link: '/extending' },
           { text: 'Architecture', link: '/architecture' },
           { text: 'Decisions', link: '/decisions' },
           { text: 'Ideas', link: '/ideas' },
@@ -79,7 +87,7 @@ export default defineConfig({
         collapsed: false,
         items: [
           { text: 'Introduction', link: '/tutorial/' },
-          { text: '1. Setup', link: '/tutorial/01-setup' },
+          { text: '1. Set up the example environment', link: '/tutorial/01-setup' },
           { text: '2. Connect the system', link: '/tutorial/02-connect' },
           { text: '3. A first scenario', link: '/tutorial/03-first-scenario' },
           { text: '4. Repeats and noise', link: '/tutorial/04-repeats-and-noise' },
@@ -134,8 +142,9 @@ export default defineConfig({
         ],
       },
       {
-        text: 'Design',
+        text: 'Extending Probelauf',
         items: [
+          { text: 'Overview', link: '/extending' },
           { text: 'Architecture', link: '/architecture' },
           { text: 'Decisions', link: '/decisions' },
           { text: 'Ideas', link: '/ideas' },

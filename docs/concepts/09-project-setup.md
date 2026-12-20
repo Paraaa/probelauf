@@ -5,16 +5,16 @@ A **Probelauf project** is a `.probelauf/` folder at the root of the system you 
 ```
 your-system/
 ├── src/ ...                      your system and agent (no Probelauf imports in the agent)
-├── .env                          model endpoints and keys (gitignored)
+├── .env                          API keys, if a model needs one (gitignored)
 └── .probelauf/
-    ├── probelauf.toml            adapters and run settings
+    ├── probelauf.toml            adapters, run settings and models
     ├── scenarios/                scenario YAML files              (commit)
     ├── configs/                  agent config YAML files          (commit)
     ├── benchmarks/               released benchmark manifests     (commit)
     └── runs/                     run results                      (gitignored)
 ```
 
-`probelauf init [PATH]` creates the folder with a `probelauf.toml`, a `baseline` config, an example scenario, an example trace in `traces/`, adapter templates in `probelauf_adapters.py` and a `.gitignore` for `runs/`. It refuses to overwrite an existing `.probelauf/`. `probelauf init --example invoicing` (or `ticketing`) instead copies a bundled example system to learn on, see the [tutorial](../tutorial/index.md). `--skills` adds the Claude Code skills to `.claude/skills/`, also in an existing project, see [Claude Code skills](11-integrating.md#claude-code-skills).
+`probelauf init [PATH]` creates the folder with a `probelauf.toml`, a `baseline` config, empty `scenarios/` and `traces/` folders, the adapters to fill in in `probelauf_adapters.py` and a `.gitignore` for `runs/`. It refuses to overwrite an existing `.probelauf/`. `probelauf init --example invoicing` (or `ticketing`) instead copies a bundled example system to learn on, see the [tutorial](../tutorial/index.md). `--skills` adds the Claude Code skills to `.claude/skills/`, also in an existing project, see [Claude Code skills](11-integrating.md#claude-code-skills).
 
 Add this to your `.gitignore` as well:
 
@@ -50,6 +50,10 @@ policy_config = "baseline"
 test_share = 0.3              # expected share of the test set (default 0.3)
 rounds = 5                    # candidates per optimization (default 5)
 
+[models.extractor]            # optional, see Models below
+backend = "claude-code"
+model = "haiku"
+
 [pricing."gpt-5.1"]           # optional, per model the agent reports in its usage
 input = 1.25                  # per million input tokens
 output = 10.0                 # per million output tokens
@@ -65,6 +69,7 @@ output = 10.0                 # per million output tokens
 | `run.max_steps_default` | Tool call budget for scenarios that don't set `expected.max_steps`. |
 | `run.scenarios_dir`, `run.configs_dir` | Relative to `.probelauf/`. |
 | `optimize.*` | Optional. Settings for optimizing prompts: `test_share`, `rounds`, the config keys `system_prompt_field` and `tool_descriptions_field`, and `optimizer` (a factory for your own), see [Optimizing prompts](14-optimizing.md). |
+| `models.*` | Optional. Which model reads facts (`extractor`), drafts scenarios (`drafter`) and proposes prompts (`optimizer`), see [Models and API keys](#models-and-api-keys). |
 | `pricing."<model>"` | Optional. Price per million `input` and `output` tokens of a model. An attempt whose agent reports [usage](04-agent.md) for that model without a cost gets its cost computed from it. One currency for all models. |
 
 `benchmarks/`, `runs/` and `optimizations/` are always inside `.probelauf/`. Unknown keys are rejected.
@@ -79,27 +84,32 @@ output = 10.0                 # per million output tokens
 
 Each file in `configs/` is one agent variant, named after the file: `configs/baseline.yaml` is config `baseline`. Names may contain letters, digits, `.`, `_` and `-`. The content is passed to your agent factory as a dict, and its hash is recorded with every run (see [Agent](04-agent.md)).
 
-## Environment variables and `.env`
+## Models and API keys
 
-Probelauf reads its model endpoints from environment variables and from the nearest `.env` file, searched from the project root (the folder that contains `.probelauf/`) upwards. A variable set in the environment wins over the same one in `.env`, and an empty value counts as unset. Each endpoint is validated when it's needed: a missing model or an invalid URL stops the command with one line that names the variable.
+Probelauf uses a model for three jobs of its own: the **extractor** reads facts out of the agent's replies, the **drafter** turns traces into scenarios, and the **optimizer** proposes better prompts. Each has a table under `[models]` in `probelauf.toml`, so everyone working on the project uses the same models.
 
-| Variable | Used by |
+By default all three run on your installed [Claude Code](https://code.claude.com/), the extractor with `haiku`, the other two with `sonnet`. Without a `[models]` section, that's what you get. Probelauf starts `claude -p` without tools in an empty folder, so Claude sees only what each job sends it, see [On Claude Code](14-optimizing.md#on-claude-code). The calls count toward your plan's limits.
+
+Any LLM behind an OpenAI-compatible endpoint works instead, including local servers such as LM Studio or Ollama:
+
+```toml
+[models.drafter]
+backend = "openai"
+model = "gpt-5.1"
+base_url = "https://api.openai.com/v1"   # default: OpenAI's
+api_key_env = "OPENAI_API_KEY"           # the variable that holds the key
+```
+
+| Key | Meaning |
 |---|---|
-| `PROBELAUF_EXTRACTOR_BACKEND` | fact extraction: `openai` (default) or `claude-code`, as for the optimizer |
-| `PROBELAUF_EXTRACTOR_MODEL` | fact extraction: model name. Required for scenarios with `answer_facts`, unless the backend is `claude-code` (then a Claude Code model alias, default `sonnet`). |
-| `PROBELAUF_EXTRACTOR_BASE_URL` | fact extraction: OpenAI-compatible endpoint, e.g. `http://127.0.0.1:1234/v1` |
-| `PROBELAUF_EXTRACTOR_API_KEY` | fact extraction: API key (any value for local servers) |
-| `PROBELAUF_DRAFTER_BACKEND` | drafting: `openai` (default) or `claude-code`, as for the optimizer |
-| `PROBELAUF_DRAFTER_MODEL` | drafting: model name. Required for `probelauf draft`, unless the backend is `claude-code` (then a Claude Code model alias, default `sonnet`). |
-| `PROBELAUF_DRAFTER_BASE_URL` | drafting: OpenAI-compatible endpoint |
-| `PROBELAUF_DRAFTER_API_KEY` | drafting: API key |
-| `PROBELAUF_OPTIMIZER_BACKEND` | optimizing: `openai` (default) for an OpenAI-compatible endpoint, or `claude-code` to use your installed Claude Code, see [The built-in optimizer](14-optimizing.md#on-claude-code) |
-| `PROBELAUF_OPTIMIZER_MODEL` | optimizing: model name. Required for `probelauf optimize` with the built-in optimizer, unless the backend is `claude-code` (then a Claude Code model alias, default `sonnet`). |
-| `PROBELAUF_OPTIMIZER_BASE_URL` | optimizing: OpenAI-compatible endpoint |
-| `PROBELAUF_OPTIMIZER_API_KEY` | optimizing: API key |
-| anything your agent or system needs | your adapters, not Probelauf itself; e.g. the agent's model endpoint and key |
+| `backend` | `"claude-code"` (default) or `"openai"` for an OpenAI-compatible endpoint. |
+| `model` | Model name. For Claude Code an alias such as `haiku`, `sonnet` or `opus`, default `sonnet`. Required for `openai`. |
+| `base_url` | The endpoint, for `openai`. |
+| `api_key_env` | The name of the environment variable that holds the API key, for `openai`. Without it, Probelauf sends a placeholder, which local servers accept. |
 
-Probelauf only reads `.env`; it doesn't load it into the process environment. Your adapters read their own settings, for example with pydantic-settings from the same `.env`, as the invoicing example's agent does with `OPENAI_BASE_URL` and `OPENAI_API_KEY`. Keeping them in one file is convenient: one file configures a whole run. Settings that change the agent's behaviour, such as the model, belong in the agent config, because only the config is hashed. The examples take the model from `AGENT_MODEL` in `.env` for convenience; see [Agent](04-agent.md#agent-configs) for when that's fine. Any OpenAI-compatible server works for the extractor, including local ones such as LM Studio or Ollama.
+The key itself never goes into `probelauf.toml`. Probelauf reads the variable from the environment or, if it isn't set there, from the nearest `.env` file, searched from the project root (the folder that contains `.probelauf/`) upwards. It only reads `.env` and doesn't load it into the process environment.
+
+Your adapters read their own settings, for example the agent's model endpoint and key with pydantic-settings from the same `.env`, as the invoicing example's agent does with `OPENAI_BASE_URL` and `OPENAI_API_KEY`. Settings that change the agent's behaviour, such as the model, belong in the agent config, because only the config is hashed. The examples take the model from `AGENT_MODEL` in `.env` for convenience. See [Agent](04-agent.md#agent-configs) for when that's fine.
 
 ## Checking a project
 
@@ -108,5 +118,3 @@ uv run probelauf validate
 ```
 
 This loads every scenario and config, imports both factories and loads every released benchmark. It reports **all** problems at once: invalid scenarios, duplicate ids, broken configs, factories that don't import. It exits `1` if there are any. Benchmarks whose scenarios have moved on are reported as warnings.
-
-The code behind this page: [Architecture](../architecture.md#project-setup).

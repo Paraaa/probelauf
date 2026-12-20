@@ -522,13 +522,10 @@ def test_a_factory_that_returns_no_optimizer_is_an_error(project: Path) -> None:
         load_optimizer(load_project(project))
 
 
-def test_the_built_in_optimizer_needs_its_endpoint(
-    project: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.delenv("PROBELAUF_OPTIMIZER_MODEL", raising=False)
-
-    with pytest.raises(ConfigError, match="PROBELAUF_OPTIMIZER_MODEL"):
-        load_optimizer(load_project(project))
+def test_the_built_in_optimizer_runs_on_the_projects_model(project: Path) -> None:
+    optimizer = load_optimizer(load_project(project))
+    assert isinstance(optimizer, LlmOptimizer)
+    assert optimizer.name == "claude-code/sonnet"
 
 
 # --- the command -------------------------------------------------------------------------

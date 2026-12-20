@@ -1,4 +1,4 @@
-# 1. Setup
+# 1. Set up the example environment
 
 ## Install
 
@@ -7,11 +7,8 @@ Create a folder for the tutorial and install Probelauf with the examples' depend
 ```bash
 mkdir invoicing-tutorial && cd invoicing-tutorial
 uv init --bare                       # or: python -m venv .venv && source .venv/bin/activate
-uv add 'probelauf[examples] @ git+https://github.com/Paraaa/probelauf'
-# or: pip install 'probelauf[examples] @ git+https://github.com/Paraaa/probelauf'
+uv add 'probelauf[examples]'        # or: pip install 'probelauf[examples]'
 ```
-
-Probelauf isn't on PyPI yet, so this installs it from GitHub. Once it is, `uv add 'probelauf[examples]'` will do.
 
 The `examples` extra adds what the example systems need beyond Probelauf itself: the MCP SDK. Probelauf alone doesn't depend on MCP.
 
@@ -66,15 +63,16 @@ The agent in `agent.py` is a plain tool loop over the OpenAI Chat Completions AP
 cp .env.example .env
 ```
 
-`.env` says which model does what:
+`.env` is for the example agent, the thing being tested. It needs a server that speaks the OpenAI Chat Completions API with a model that can call tools: `OPENAI_BASE_URL`, `OPENAI_API_KEY` and `AGENT_MODEL` point to LM Studio on `http://127.0.0.1:1234/v1` with `google/gemma-4-e4b`. Change them for another server.
 
-| Variables | Used for | Default |
+Probelauf needs models for three jobs of its own:
+
+| Job | Chapter | Default |
 |---|---|---|
-| `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `AGENT_MODEL` | the agent, the thing being tested | LM Studio on `http://127.0.0.1:1234/v1` with `google/gemma-4-e4b` |
-| `PROBELAUF_EXTRACTOR_*` | the fact extractor, which reads facts out of the agent's replies (chapter 3) | Claude Code, `haiku` |
-| `PROBELAUF_DRAFTER_*` | the drafter, which turns conversations into scenarios (chapter 5) | Claude Code, `sonnet` |
-| `PROBELAUF_OPTIMIZER_*` | the optimizer, which rewrites the agent's prompt (chapter 10) | Claude Code, `sonnet` |
+| the **extractor** reads facts out of the agent's replies | 3 | Claude Code, `haiku` |
+| the **drafter** turns conversations into scenarios | 5 | Claude Code, `sonnet` |
+| the **optimizer** rewrites the agent's prompt | 10 | Claude Code, `sonnet` |
 
-The agent needs a server that speaks the OpenAI Chat Completions API. Probelauf's own three models run on your installed Claude Code (`BACKEND=claude-code`): Probelauf starts `claude -p` without tools in an empty folder, so Claude sees only what each step sends it. If you'd rather not use Claude Code, set `BACKEND=openai` and an endpoint for each, as described in [Project setup](../concepts/09-project-setup.md#environment-variables-and-env), where every variable is listed.
+You don't have to set anything for them: they run on your installed Claude Code. Probelauf starts `claude -p` without tools in an empty folder, so Claude sees only what each job sends it. To use another model or any OpenAI-compatible endpoint, add a `[models]` section to `probelauf.toml`, see [Models and API keys](../concepts/09-project-setup.md#models-and-api-keys).
 
 **Next:** [connect the system to Probelauf](02-connect.md).

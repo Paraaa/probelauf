@@ -1,6 +1,6 @@
 # Run
 
-A **run** executes a set of scenarios **k times each** with one agent config, grades every attempt, and stores everything on disk.
+A **run** executes a set of scenarios **k times each** with one agent config, checks every attempt, and stores everything on disk.
 
 ```bash
 uv run probelauf run --config baseline --benchmark v1 -k 3
@@ -14,7 +14,7 @@ uv run probelauf run --config baseline --benchmark v1 -k 3
 | `--benchmark NAME` | Run a released benchmark. Without it, it's a **draft run** over the current scenarios. |
 | `-k N` | Repeats per scenario. Default: `k` from `probelauf.toml` (3). |
 | `--only GLOB` | Only scenarios whose id matches, e.g. `--only 'cancel-*'`. |
-| `--split train\|test` | Only the [training or test set](14-optimizing.md#training-and-test-set). Recorded in `run.json` as `split`; such a run is never picked by `config@benchmark` and is compared only with runs on the same set. |
+| `--split train\|test` | Only the [training or test set](14-optimizing.md#training-and-test-set). Recorded in `run.json` as `split`. Such a run is never picked by `config@benchmark` and is compared only with runs on the same set. |
 
 Draft runs are for writing and debugging scenarios. Only runs of a released benchmark can be compared (see [Benchmarks and versioning](07-benchmarks.md)).
 
@@ -45,7 +45,7 @@ Every attempt gets one status:
 |---|---|
 | `pass` | every check passed |
 | `fail` | at least one check failed: the agent got it wrong |
-| `error` | the environment, the agent adapter or grading raised, e.g. the model server or the extractor was unreachable |
+| `error` | the environment, the agent adapter or a check raised, e.g. the model server or the extractor was unreachable |
 
 **Errors never count as agent failures.** They're recorded and the run continues with the next attempt. The result keeps the error's type next to its message, and the type says what raised: `ResetError` or `SnapshotError` for the environment, `AgentError` for the agent adapter, `GradingError` for grading. The message names the exception behind it (`AgentError: JSONDecodeError: …`). `probelauf show` and `compare` count errors by type. An agent that crashes is an `AgentError`, not a `fail`: the adapter can't reliably tell a bug in the agent from a failing model server. When comparing runs, errors are left out of the classification. Too many of them make the comparison invalid.
 
@@ -53,7 +53,7 @@ If `env.setup()` itself fails, the run stops with a `SetupError`, and teardown s
 
 ## Progress output
 
-One line per attempt, on stderr; in a terminal a progress bar with the time left sits below the lines until the run ends. Then the run's summary:
+One line per attempt, on stderr. In a terminal a progress bar with the time left sits below the lines until the run ends. Then the run's summary:
 
 ![Six attempt lines with pass, fail and an AgentError, then the run summary: success rate 80%, pass^k 50%, 1 error](/images/concept-run.svg)
 
@@ -132,5 +132,3 @@ uv run probelauf show baseline@v1 cancel-order-001 -r 2   # one repeat
 ```
 
 `config@benchmark` means the newest **complete** run (finished, not interrupted) of that config on that benchmark. A run id works everywhere too.
-
-The code behind this page: [Architecture](../architecture.md#run).

@@ -59,18 +59,81 @@ html:not(.dark) .vp-doc .dark-only {
   color: var(--vp-c-brand-1);
 }
 
-/* The concept map on the overview page: an inline SVG that follows the theme. */
-.vp-doc .concept-map {
+
+/* Mermaid diagrams: labels keep Mermaid's own spacing, not the page's paragraph styles. */
+.vp-doc .mermaid {
   margin: 24px 0;
 }
-.vp-doc .concept-map svg {
+.vp-doc .mermaid svg {
   display: block;
-  width: 100%;
-  height: auto;
+  margin: 0 auto;
+}
+.vp-doc .mermaid p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+/* Justified body text. Some hyphenation (the site's lang is en-US) keeps the gaps between
+   words small in the narrow column. Tables, code and diagrams stay left-aligned. */
+.vp-doc p,
+.vp-doc li {
+  text-align: justify;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  /* Hyphenate only words of 12 letters or more, keeping 5 letters on each side, and let the
+     browser balance the breaks over the whole paragraph. */
+  hyphenate-limit-chars: 12 5 5;
+  text-wrap: pretty;
+}
+.vp-doc td p,
+.vp-doc td li,
+.vp-doc .mermaid p {
+  text-align: left;
+  hyphens: manual;
+}
+
+/* A larger first paragraph that says what the page is about. */
+.vp-doc p.lead {
+  font-size: 18px;
+  line-height: 30px;
   color: var(--vp-c-text-1);
 }
-.vp-doc .concept-map figcaption {
-  margin-top: 8px;
-  font-size: 14px;
+
+/* A list of links shown as cards, e.g. where to go from the overview. */
+.vp-doc ul.link-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  margin: 24px 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.vp-doc ul.link-cards li {
+  margin: 0;
+  text-align: left;
+}
+.vp-doc ul.link-cards a {
+  display: block;
+  height: 100%;
+  padding: 16px 20px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 12px;
+  background: var(--vp-c-bg-soft);
   color: var(--vp-c-text-2);
+  font-weight: 400;
+  text-decoration: none;
+  transition: border-color 0.2s;
+}
+.vp-doc ul.link-cards a:hover {
+  border-color: var(--vp-c-brand-1);
+}
+.vp-doc ul.link-cards a strong {
+  color: var(--vp-c-brand-1);
+  font-size: 16px;
+}
+
+/* Inline code is never hyphenated, so names like exceptions.py stay whole. */
+.vp-doc :not(pre) > code {
+  hyphens: none;
+  -webkit-hyphens: none;
 }

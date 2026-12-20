@@ -7,7 +7,7 @@ from fakes import FAKE_TRACES_VAR, FIXTURES_FROM_HOOK, FakeDraftModel, FakeExtra
 from typer.testing import CliRunner
 
 import probelauf.cli.app as cli
-from probelauf import load_scenario
+from probelauf import Extractor, load_scenario
 from probelauf.drafting.constants import REJECTED_FILE
 from probelauf.drafting.events import (
     AttemptRejected,
@@ -248,13 +248,13 @@ def test_drafting_needs_policy_and_drafting_environment(project: Project) -> Non
 
 def test_cli_draft_review_cycle(project: Project, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(cli, "_draft_model", lambda _: FakeDraftModel([PROPOSAL]))
-    monkeypatch.setenv("PROBELAUF_EXTRACTOR_MODEL", "")
+    monkeypatch.setattr(Extractor, "from_settings", lambda *_args: FakeExtractor())
     runner = CliRunner()
 
     drafted = runner.invoke(cli.app, ["draft", "--limit", "1", "-f", "json"])
     assert drafted.exit_code == 0, drafted.output
     summary = DraftRunSummary.model_validate_json(drafted.stdout)
-    assert summary.drafted == {"open-since-august-001": "skipped"}
+    assert summary.drafted == {"open-since-august-001": "fail"}  # the fake reads other facts
     assert "✓ open-since-august-001" in drafted.stderr  # progress on stderr
 
     listed = DraftList.model_validate_json(runner.invoke(cli.app, ["drafts", "-f", "json"]).stdout)
@@ -262,7 +262,7 @@ def test_cli_draft_review_cycle(project: Project, monkeypatch: pytest.MonkeyPatc
     assert (draft.id, draft.archetype, draft.validation) == (
         "open-since-august-001",
         "read_only",
-        "skipped",
+        "fail",
     )
     assert (draft.source_traces, draft.valid) == (["t-1"], True)
     assert draft.review_file.name == "open-since-august-001.review.md"
@@ -280,11 +280,9 @@ def test_cli_draft_review_cycle(project: Project, monkeypatch: pytest.MonkeyPatc
     assert runner.invoke(cli.app, ["drafts"]).stdout.strip() == "no drafts"
 
 
-def test_cli_draft_without_drafter_model(project: Project, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("PROBELAUF_DRAFTER_MODEL", raising=False)
+def test_cli_draft_without_claude_code(project: Project) -> None:
     result = CliRunner().invoke(cli.app, ["draft"])
-    assert result.exit_code == 1
-    assert "drafting needs a model: set PROBELAUF_DRAFTER_MODEL" in result.stderr
+    assert "not found: install Claude Code" in result.stderr
 
 
 def test_summary_accounts_for_only_and_limit(project: Project) -> None:

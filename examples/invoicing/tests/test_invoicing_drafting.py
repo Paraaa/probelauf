@@ -8,10 +8,9 @@ import pytest
 import yaml
 
 from probelauf import (
-    DrafterEndpoint,
-    JsonCompleter,
     Scenario,
     Trace,
+    completer_from_settings,
     draft_traces,
     find_env_file,
     load_project,
@@ -83,14 +82,11 @@ def _fact_values(facts: dict[str, Any]) -> set[Any]:
 
 @pytest.mark.e2e
 def test_e2e_draft_the_test_set(tmp_path: Path) -> None:
-    settings = DrafterEndpoint.find(find_env_file(EXAMPLE_DIR))
-    if settings is None:
-        pytest.skip("set PROBELAUF_DRAFTER_MODEL to run the drafting pipeline")
     shutil.copytree(
         EXAMPLE_DIR / ".probelauf", tmp_path / ".probelauf", ignore=shutil.ignore_patterns("runs")
     )
     project = load_project(tmp_path)
-    model = JsonCompleter.from_settings(settings)
+    model = completer_from_settings(project.models.drafter, find_env_file(EXAMPLE_DIR))
 
     summary = draft_traces(project, model)
 
