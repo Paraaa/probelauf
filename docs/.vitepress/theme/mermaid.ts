@@ -6,6 +6,35 @@ const BLOCKS = 'div.language-mermaid, div.mermaid[data-source]'
 let counter = 0
 let iconsRegistered = false
 
+// Colours of the site's light and dark theme. Diagrams set only the accent of their boxes
+// (`classDef`), with transparent fills, so they work on both backgrounds.
+const LIGHT = {
+  background: '#ffffff',
+  primaryColor: '#f6f6f7',
+  primaryBorderColor: '#c2c2c4',
+  primaryTextColor: '#1b1b1f',
+  secondaryColor: '#f6f6f7',
+  tertiaryColor: '#f6f6f7',
+  lineColor: '#8e8e93',
+  textColor: '#3c3c43',
+  edgeLabelBackground: '#ffffff',
+  clusterBkg: 'transparent',
+  clusterBorder: '#c2c2c4',
+}
+const DARK = {
+  background: '#1b1b1f',
+  primaryColor: '#202127',
+  primaryBorderColor: '#3c3f44',
+  primaryTextColor: '#dfdfd6',
+  secondaryColor: '#202127',
+  tertiaryColor: '#202127',
+  lineColor: '#8b8b93',
+  textColor: '#c8c8c0',
+  edgeLabelBackground: '#1b1b1f',
+  clusterBkg: 'transparent',
+  clusterBorder: '#3c3f44',
+}
+
 export async function renderMermaid(): Promise<void> {
   const blocks = Array.from(document.querySelectorAll<HTMLElement>(BLOCKS))
   if (blocks.length === 0) return
@@ -18,7 +47,12 @@ export async function renderMermaid(): Promise<void> {
     iconsRegistered = true
   }
   const dark = document.documentElement.classList.contains('dark')
-  mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default' })
+  const font = getComputedStyle(document.body).fontFamily
+  mermaid.initialize({
+    startOnLoad: false,
+    theme: 'base',
+    themeVariables: { ...(dark ? DARK : LIGHT), fontFamily: font, fontSize: '15px' },
+  })
   for (const block of blocks) {
     const source = block.dataset.source ?? block.querySelector('code')?.textContent ?? ''
     // Render in place, inside the page's styles, so that text is measured as it will be shown.

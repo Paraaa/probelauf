@@ -32,10 +32,12 @@ flowchart LR
   agent ~~~ code
   code -.-> mcp
   code -.-> api
-  classDef input fill:#fdecec,stroke:#d93636,stroke-width:2px,color:#172033
-  classDef part fill:#f4f6fa,stroke:#7c8799,stroke-width:1.5px,color:#172033
-  linkStyle default stroke:#7c8799,stroke-width:1.5px
   linkStyle 8 stroke-width:0
+  classDef input fill:#e5484d24,stroke:#e5484d,stroke-width:2px
+  classDef yours fill:#ff6b3d24,stroke:#ff6b3d,stroke-width:2px
+  classDef probe fill:#5b7fe024,stroke:#5b7fe0,stroke-width:1.5px
+  classDef you fill:transparent,stroke:#8e8e93,stroke-width:1.5px,stroke-dasharray:5 4
+  classDef part fill:#8e8e9324,stroke:#8e8e93,stroke-width:1.5px
   class user,prompt,tooldesc,model,code input
   class agent,mcp,api,data part
 ```
@@ -71,10 +73,11 @@ flowchart LR
   base -->|"3 runs"| rb
   cand -->|"3 runs"| rc
   rb & rc --> report
-  classDef yours fill:#fff1ea,stroke:#e0561f,stroke-width:2px,color:#172033
-  classDef probe fill:#eef3ff,stroke:#4a6fd6,stroke-width:1.5px,color:#172033
-  classDef you fill:#ffffff,stroke:#172033,stroke-width:1.5px,stroke-dasharray:5 4,color:#172033
-  linkStyle default stroke:#7c8799,stroke-width:1.5px
+  classDef input fill:#e5484d24,stroke:#e5484d,stroke-width:2px
+  classDef yours fill:#ff6b3d24,stroke:#ff6b3d,stroke-width:2px
+  classDef probe fill:#5b7fe024,stroke:#5b7fe0,stroke-width:1.5px
+  classDef you fill:transparent,stroke:#8e8e93,stroke-width:1.5px,stroke-dasharray:5 4
+  classDef part fill:#8e8e9324,stroke:#8e8e93,stroke-width:1.5px
   class base,cand yours
   class scenario,report probe
 ```
@@ -165,13 +168,13 @@ flowchart TB
   round --> final
   test --> final
   final --> config
-  classDef yours fill:#fff1ea,stroke:#e0561f,stroke-width:2px,color:#172033
-  classDef probe fill:#eef3ff,stroke:#4a6fd6,stroke-width:1.5px,color:#172033
-  classDef you fill:#ffffff,stroke:#172033,stroke-width:1.5px,stroke-dasharray:5 4,color:#172033
-  linkStyle default stroke:#7c8799,stroke-width:1.5px
+  classDef input fill:#e5484d24,stroke:#e5484d,stroke-width:2px
+  classDef yours fill:#ff6b3d24,stroke:#ff6b3d,stroke-width:2px
+  classDef probe fill:#5b7fe024,stroke:#5b7fe0,stroke-width:1.5px
+  classDef you fill:transparent,stroke:#8e8e93,stroke-width:1.5px,stroke-dasharray:5 4
+  classDef part fill:#8e8e9324,stroke:#8e8e93,stroke-width:1.5px
   class bench,train,test,failed,propose,tryit,final probe
   class config you
-  style round fill:#f6f8ff,stroke:#4a6fd6,color:#172033
 ```
 
 - **It learns from failures.** A model reads the attempts that failed and rewrites the system prompt and the tool descriptions.
