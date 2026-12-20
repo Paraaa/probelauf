@@ -108,7 +108,7 @@ system_prompt: |
 
 :::
 
-You run every scenario three times with each config and compare the two. `v1` is the benchmark both run on, the frozen set of scenarios explained [below](#how-it-works):
+You run every scenario three times with each config and compare the two. `v1` is the benchmark both run on, the frozen set of scenarios explained [below](#the-parts-in-detail):
 
 ```bash
 probelauf run -c baseline -b v1 -k 3
@@ -179,20 +179,16 @@ flowchart LR
 probelauf optimize -c baseline -b v1
 ```
 
-[Optimizing prompts](14-optimizing.md) explains the loop, the training and test set and the cost.
 
-## How it works
+## The parts in detail
 
-- A **[scenario](02-scenario.md)** fixes the data, the clock and one user message, and says what must be true afterwards. You write it [by hand](13-writing-scenarios.md) or let the drafter propose it [from a trace](12-drafting.md).
-- For every scenario Probelauf **resets** your system, **sends** the message to your agent, **snapshots** the data afterwards and **checks** the reply, the tool calls and the data in plain code, see [Checks](05-checks.md). A model only reads facts out of the reply, without seeing the expected values.
+Each part has its own page:
+
+- A **[scenario](02-scenario.md)** fixes the data, the clock and one user message, and says what must be true afterwards. You write it [by hand](13-writing-scenarios.md) or let the drafter propose it [from your traces](12-drafting.md).
+- **[Checks](05-checks.md)** look at the reply, the tool calls and the data afterwards, in plain code. A model only reads facts out of the reply, without seeing the expected values.
 - Two small adapters connect Probelauf to [your system](03-environment.md) and [your agent](04-agent.md), see [Integrating your own system](11-integrating.md).
-- A **[run](06-run.md)** repeats every scenario k times with one agent config. A **[benchmark](07-benchmarks.md)** is a frozen set of scenarios, so runs on it stay comparable. **[Comparing](08-comparing-runs.md)** two runs shows what broke, what got fixed and what only wobbled.
-- The drafter, the optimizer and the model that reads facts run on your installed Claude Code by default. Any LLM behind an OpenAI-compatible endpoint works instead, see [Models and API keys](09-project-setup.md#models-and-api-keys).
+- A **[run](06-run.md)** repeats every scenario several times with one agent config. A **[benchmark](07-benchmarks.md)** is a frozen set of scenarios, so runs on it stay comparable. **[Comparing runs](08-comparing-runs.md)** shows what broke, what got fixed and what only wobbled.
+- **[Optimizing prompts](14-optimizing.md)** explains the loop, the training and test set and the cost.
+- The drafter, the optimizer and the model that reads facts run on your installed Claude Code by default. Any LLM works instead, see [Models and API keys](09-project-setup.md#models-and-api-keys).
 
-## Where to go next
-
-- Want it running on your agent: the [Quickstart](quickstart.md).
-- Want to learn it on an example first: the [Tutorial](../tutorial/index.md).
-- New to the idea: read the concept pages in order, starting with [Scenario](02-scenario.md). Unsure about a term: [Glossary](glossary.md).
-- Have production traces: [Drafting from traces](12-drafting.md).
-- Want to plug in your own code or work on Probelauf: [Extending Probelauf](../extending.md).
+Unsure about a term: [Glossary](glossary.md). To plug in your own code or work on Probelauf itself: [Extending Probelauf](../extending.md).
