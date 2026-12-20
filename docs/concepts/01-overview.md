@@ -185,7 +185,7 @@ probelauf optimize -c baseline -b v1
 Each part has its own page:
 
 - A **[scenario](02-scenario.md)** fixes the data, the clock and one user message, and says what must be true afterwards. You write it [by hand](13-writing-scenarios.md) or let the drafter propose it [from your traces](12-drafting.md).
-- **[Checks](05-checks.md)** look at the reply, the tool calls and the data afterwards, in plain code. A model only reads facts out of the reply, without seeing the expected values.
+- **[Checks](05-checks.md)** compare what the agent did with the expected outcome: its reply, its tool calls and the data afterwards, in plain code. A model only reads facts out of the reply, without seeing the expected values.
 - Two small adapters connect Probelauf to [your system](03-environment.md) and [your agent](04-agent.md), see [Integrating your own system](11-integrating.md).
 - A **[run](06-run.md)** repeats every scenario several times with one agent config. A **[benchmark](07-benchmarks.md)** is a frozen set of scenarios, so runs on it stay comparable. **[Comparing runs](08-comparing-runs.md)** shows what broke, what got fixed and what only wobbled.
 - **[Optimizing prompts](14-optimizing.md)** explains the loop, the training and test set and the cost.
