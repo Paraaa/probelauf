@@ -73,13 +73,17 @@ html:not(.dark) .vp-doc .dark-only {
   line-height: 1.4;
 }
 
-/* Justified body text. Hyphenation (the site's lang is en-US) keeps the gaps between words
-   small in the narrow column. Tables, code and diagrams stay left-aligned. */
+/* Justified body text. Some hyphenation (the site's lang is en-US) keeps the gaps between
+   words small in the narrow column. Tables, code and diagrams stay left-aligned. */
 .vp-doc p,
 .vp-doc li {
   text-align: justify;
   hyphens: auto;
   -webkit-hyphens: auto;
+  /* Hyphenate only words of 12 letters or more, keeping 5 letters on each side, and let the
+     browser balance the breaks over the whole paragraph. */
+  hyphenate-limit-chars: 12 5 5;
+  text-wrap: pretty;
 }
 .vp-doc td p,
 .vp-doc td li,
