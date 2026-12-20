@@ -1,7 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { defineConfig } from 'vitepress'
-import { withMermaid } from 'vitepress-plugin-mermaid'
 import { repoLinks } from './repo-links'
 import { readingMinutes } from './reading-time'
 
@@ -12,8 +11,7 @@ const repoUrl = process.env.DOCS_REPO_URL
 // Path the site is served under: '/' locally, '/probelauf/' on GitHub Pages (set by docs.yml).
 const base = process.env.DOCS_BASE ?? '/'
 
-// withMermaid renders ```mermaid blocks, so diagrams stay text that GitHub renders, too.
-export default withMermaid(defineConfig({
+export default defineConfig({
   title: 'Probelauf',
   description: 'Test your agent before your users do.',
   lang: 'en-US',
@@ -152,4 +150,4 @@ export default withMermaid(defineConfig({
       ? { pattern: `${repoUrl}/edit/main/docs/:path`, text: 'Edit this page' }
       : undefined,
   },
-}))
+})

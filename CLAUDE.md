@@ -123,7 +123,7 @@ def seed(conn: sqlite3.Connection, fixtures: dict[str, list[dict[str, Any]]]) ->
 
 ### Docs
 
-Markdown for VitePress. Containers like `::: warning` are fine, diagrams are Mermaid blocks (rendered by `vitepress-plugin-mermaid` on the site and by GitHub). Link between pages with relative `.md` paths, and add new pages to the sidebar in `docs/.vitepress/config.mts`.
+Markdown for VitePress. Containers like `::: warning` are fine, diagrams are Mermaid blocks (drawn in the browser by `.vitepress/theme/mermaid.ts` on the site, and by GitHub). Link between pages with relative `.md` paths, and add new pages to the sidebar in `docs/.vitepress/config.mts`.
 
 No semicolons and no middle dots (`·`) in documentation text: use a full stop, a comma or "and" instead.
 
