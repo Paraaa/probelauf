@@ -51,7 +51,7 @@ Probelauf tests the change instead:
 - It runs every test **several times** with the old and the new version of your agent, and tells you test by test what the change broke or fixed.
 - It can **improve your prompt** on these tests, see [below](#improving-the-prompt).
 
-Whether to ship stays your call, now with evidence.
+Probelauf gives you the evidence. Whether the change goes live is still your decision.
 
 ## An example
 
