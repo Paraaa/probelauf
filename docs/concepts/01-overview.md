@@ -151,30 +151,22 @@ The shorter prompt lost two rules. Without the one about periods, the agent now 
 Probelauf doesn't only tell you what a change broke. Once you have a benchmark, it can **find a better prompt for you**:
 
 ```mermaid
-flowchart TB
-  bench["<b>benchmark</b>"]
-  train["<b>training set</b>"]
-  test["<b>test set</b><br/>the optimizer never sees it"]
-  subgraph round ["every round"]
-    direction LR
-    failed["failed attempts"]
-    propose["<b>optimizer</b><br/>proposes a new prompt"]
-    tryit["runs it on the training set, keeps it if more pass"]
-    failed --> propose --> tryit
-  end
-  final["<b>final check</b><br/>best prompt on the test set"]
+flowchart LR
+  prompt["<b>your prompt</b>"]
+  run["<b>run</b><br/>on the training set"]
+  opt["<b>optimizer</b><br/>reads the failures,<br/>writes a new prompt"]
+  test["<b>final check</b><br/>the best prompt on<br/>tests it never saw"]
   config["<b>new config</b><br/>you decide"]
-  bench --> train & test
-  train --> round
-  round --> final
-  test --> final
-  final --> config
-  classDef input fill:#e5484d24,stroke:#e5484d,stroke-width:2px
+  prompt --> run
+  run --> opt
+  opt -->|"next round"| run
+  run -->|"after the last round"| test
+  test --> config
   classDef yours fill:#ff6b3d24,stroke:#ff6b3d,stroke-width:2px
   classDef probe fill:#5b7fe024,stroke:#5b7fe0,stroke-width:1.5px
   classDef you fill:transparent,stroke:#8e8e93,stroke-width:1.5px,stroke-dasharray:5 4
-  classDef part fill:#8e8e9324,stroke:#8e8e93,stroke-width:1.5px
-  class bench,train,test,failed,propose,tryit,final probe
+  class prompt yours
+  class run,opt,test probe
   class config you
 ```
 
