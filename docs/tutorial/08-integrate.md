@@ -8,7 +8,7 @@ In a new folder, next to the one from part 1:
 
 ```bash
 mkdir ticketing-tutorial && cd ticketing-tutorial
-uv init --bare && uv add 'probelauf[examples] @ git+https://github.com/Paraaa/probelauf'
+uv init --bare && uv add 'probelauf[examples]'
 uv run probelauf init --example ticketing
 cp .env.example .env    # then fill in the model settings as in chapter 1
 ```

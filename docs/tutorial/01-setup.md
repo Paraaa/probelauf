@@ -1,4 +1,4 @@
-# 1. Setup
+# 1. Set up the example environment
 
 ## Install
 
@@ -7,11 +7,8 @@ Create a folder for the tutorial and install Probelauf with the examples' depend
 ```bash
 mkdir invoicing-tutorial && cd invoicing-tutorial
 uv init --bare                       # or: python -m venv .venv && source .venv/bin/activate
-uv add 'probelauf[examples] @ git+https://github.com/Paraaa/probelauf'
-# or: pip install 'probelauf[examples] @ git+https://github.com/Paraaa/probelauf'
+uv add 'probelauf[examples]'        # or: pip install 'probelauf[examples]'
 ```
-
-Probelauf isn't on PyPI yet, so this installs it from GitHub. Once it is, `uv add 'probelauf[examples]'` will do.
 
 The `examples` extra adds what the example systems need beyond Probelauf itself: the MCP SDK. Probelauf alone doesn't depend on MCP.
 

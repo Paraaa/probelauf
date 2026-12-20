@@ -4,7 +4,7 @@
 The command output in this tutorial is real. It was measured in December 2026 with `google/gemma-4-e4b` in LM Studio, also as drafter, extractor and optimizer. Today the setup runs those three on Claude Code, so your drafts and proposals will usually be better than the ones shown. Run ids, timings and the agent's wording will differ in your runs.
 :::
 
-The [quickstart](../concepts/quickstart.md) shows what Probelauf is good for. This tutorial teaches you how to use it, by doing every step yourself on a small invoicing system that comes with Probelauf.
+This tutorial teaches you how to use Probelauf, by doing every step yourself on a small invoicing system that comes with it. To get Probelauf running on your own agent right away instead, see the [quickstart](../concepts/quickstart.md).
 
 ## What you build
 
@@ -23,7 +23,7 @@ Part 3 goes back to the invoicing project of part 1 and lets a model repair the 
 
 | # | Chapter | You do | You learn |
 |---|---|---|---|
-| 1 | [Setup](01-setup.md) | install, `init --example invoicing`, `.env` | what the system under test is |
+| 1 | [Set up the example environment](01-setup.md) | install, `init --example invoicing`, `.env` | what the system under test is |
 | 2 | [Connect the system](02-connect.md) | `probelauf.toml`, the adapter, `validate` | environment, agent, reset and snapshot |
 | 3 | [A first scenario](03-first-scenario.md) | write two scenarios, `run --only`, `show` | fixtures, clock, checks, distractors |
 | 4 | [Repeats and noise](04-repeats-and-noise.md) | `run -k 5`, read success rate and pass^k | why one run proves nothing |

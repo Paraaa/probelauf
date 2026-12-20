@@ -79,7 +79,7 @@ export default defineConfig({
         collapsed: false,
         items: [
           { text: 'Introduction', link: '/tutorial/' },
-          { text: '1. Setup', link: '/tutorial/01-setup' },
+          { text: '1. Set up the example environment', link: '/tutorial/01-setup' },
           { text: '2. Connect the system', link: '/tutorial/02-connect' },
           { text: '3. A first scenario', link: '/tutorial/03-first-scenario' },
           { text: '4. Repeats and noise', link: '/tutorial/04-repeats-and-noise' },

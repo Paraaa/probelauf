@@ -3,7 +3,7 @@
 
 # Overview
 
-This page explains how Probelauf fits together. If you'd rather see it work first, start with the [quickstart](quickstart.md).
+This page explains how Probelauf fits together. To get it running on your agent right away, see the [quickstart](quickstart.md). To learn it on an example, follow the [tutorial](../tutorial/index.md).
 
 ## In short
 
@@ -19,7 +19,7 @@ Probelauf tests the change instead:
 Whether to ship stays your call, now with evidence. Probelauf is built for **tool-using LLM agents**: agents that answer users by calling tools, such as an MCP server in front of a database.
 
 ::: info Two example systems
-The concept pages use a small online shop as their example: customers, orders, an email outbox. The quickstart and the tutorial use the invoicing system that comes with Probelauf.
+The concept pages use a small online shop as their example: customers, orders, an email outbox. The tutorial uses the invoicing system that comes with Probelauf.
 :::
 
 ## The big picture
@@ -144,9 +144,10 @@ A model reads the attempts that failed and proposes a new system prompt and new 
 
 ## Where to go next
 
-- Want to see it work first: the [Quickstart](quickstart.md) runs the example and catches a regression.
+- Want it running on your agent: the [Quickstart](quickstart.md).
+- Want to learn it on an example first: the [Tutorial](../tutorial/index.md).
 - New to the idea: read the concept pages in order, starting with [Scenario](02-scenario.md). Unsure about a term: [Glossary](glossary.md).
-- Ready to try it on your system: [Integrating your own system](11-integrating.md). Two complete example systems are in [`examples/`](../../examples/README.md).
+- Writing the adapters by hand: [Integrating your own system](11-integrating.md). Two complete example systems are in [`examples/`](../../examples/README.md).
 - Have production traces: [Drafting from traces](12-drafting.md).
 - Want a better prompt: [Optimizing prompts](14-optimizing.md).
 - Looking for how the code is organised: [Architecture](../architecture.md).
