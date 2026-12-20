@@ -1,9 +1,5 @@
 # Tutorial
 
-::: info Measured output
-The command output in this tutorial is real. It was measured in December 2026 with `google/gemma-4-e4b` in LM Studio, also as drafter, extractor and optimizer. Today the setup runs those three on Claude Code, so your drafts and proposals will usually be better than the ones shown. Run ids, timings and the agent's wording will differ in your runs.
-:::
-
 This tutorial teaches you how to use Probelauf, by doing every step yourself on a small invoicing system that comes with it. To get Probelauf running on your own agent right away instead, see the [quickstart](../concepts/quickstart.md).
 
 ## What you build

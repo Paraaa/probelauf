@@ -42,8 +42,6 @@ model = "opus"
 
 The traces go to the drafter, so with real traces anonymize them first, see [Drafting from traces](../concepts/12-drafting.md#settings).
 
-The output below was drafted by gemma, a 4B model. It makes the kinds of mistakes this chapter is about more often than Claude does, but no drafter is free of them, so the review below applies to yours too.
-
 ```bash
 uv run probelauf validate --env
 ```
