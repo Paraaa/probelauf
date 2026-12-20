@@ -123,7 +123,9 @@ def seed(conn: sqlite3.Connection, fixtures: dict[str, list[dict[str, Any]]]) ->
 
 ### Docs
 
-Markdown for VitePress; containers like `::: warning` are fine. Link between pages with relative `.md` paths; new pages go into the sidebar in `docs/.vitepress/config.mts`.
+Markdown for VitePress. Containers like `::: warning` are fine, diagrams are Mermaid blocks (rendered by `vitepress-plugin-mermaid` on the site and by GitHub). Link between pages with relative `.md` paths, and add new pages to the sidebar in `docs/.vitepress/config.mts`.
+
+No semicolons and no middle dots (`·`) in documentation text: use a full stop, a comma or "and" instead.
 
 ### Commits and pull requests
 

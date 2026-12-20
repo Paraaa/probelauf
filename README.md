@@ -7,9 +7,9 @@
 
 **Test your agent before your users do.**
 
-Probelauf tests AI agents that work with tools, such as a support assistant in front of your database. It turns real conversations into tests. Change the prompt, the tools or the model, run the tests, and Probelauf shows you, test by test, what broke and what got better.
+Probelauf tests AI agents that work with tools, such as a support assistant in front of your database. It turns real conversations into tests. Change the prompt, the tools or the model, run the tests, and Probelauf shows you, test by test, what broke and what got better. Or let it find a better prompt: a model rewrites the prompt from the failed tests, and Probelauf keeps it only if more tests pass.
 
-**[Documentation](https://paraaa.github.io/probelauf/)** · [Quickstart](https://paraaa.github.io/probelauf/concepts/quickstart) · [Tutorial](https://paraaa.github.io/probelauf/tutorial/)
+**[Documentation](https://paraaa.github.io/probelauf/)** | [Quickstart](https://paraaa.github.io/probelauf/concepts/quickstart) | [Tutorial](https://paraaa.github.io/probelauf/tutorial/)
 
 ![The probelauf compare report: a red box at the top lists a forbidden send_reminder call; the success rate drops from 100% to 97%; one test got worse, from 3 of 3 to 2 of 3](https://raw.githubusercontent.com/Paraaa/probelauf/main/docs/public/images/quickstart-compare.svg)
 
@@ -21,6 +21,7 @@ Probelauf tests AI agents that work with tools, such as a support assistant in f
 2. **A known right answer.** Each test starts from fixed data and a fixed date. Probelauf works out the right result by running the correct steps against your system, not by asking a model.
 3. **Several tries.** Every test runs several times, so one lucky or unlucky answer doesn't decide.
 4. **A clear report.** `probelauf compare` shows what broke, what got worse and what got better, and every action the agent should never have taken.
+5. **A better prompt.** `probelauf optimize` lets a model rewrite the prompt and the tool descriptions from the failed tests. Probelauf keeps a proposal only if more tests pass, checks it on tests the model never saw, and writes it as a new config for you to adopt.
 
 ## Try it
 
@@ -47,7 +48,7 @@ uv add git+https://github.com/Paraaa/probelauf   # or: pip install git+https://g
 uv run probelauf init      # creates .probelauf/ with adapter templates to fill in
 ```
 
-Two small adapters connect your system: one resets and reads your data, one talks to your agent. [Integrating your own system](https://paraaa.github.io/probelauf/concepts/11-integrating) walks through them. Or let a coding agent write them: the Claude Code skill in [`skills/probelauf-integrate`](https://github.com/Paraaa/probelauf/blob/main/skills/probelauf-integrate/SKILL.md) surveys your code, writes the adapters and first tests, and checks them; `probelauf init --skills` installs it. The [tutorial](https://paraaa.github.io/probelauf/tutorial/) does both on example systems.
+Two small adapters connect your system: one resets and reads your data, one talks to your agent. [Integrating your own system](https://paraaa.github.io/probelauf/concepts/11-integrating) walks through them. Or let a coding agent write them: the Claude Code skill in [`skills/probelauf-integrate`](https://github.com/Paraaa/probelauf/blob/main/skills/probelauf-integrate/SKILL.md) surveys your code, writes the adapters and first tests, and checks them. `probelauf init --skills` installs it. The [tutorial](https://paraaa.github.io/probelauf/tutorial/) does both on example systems.
 
 ## Commands
 

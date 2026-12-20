@@ -8,7 +8,7 @@ hero:
     light: /brand/probelauf-icon.svg
     dark: /brand/probelauf-icon-dark.svg
     alt: Probelauf
-  tagline: Probelauf turns real conversations into tests. Change the prompt, the tools or the model, run the tests, and see what broke.
+  tagline: Probelauf turns real conversations into tests. Change the prompt, the tools or the model and see what broke, or let Probelauf find a better prompt for you.
   actions:
     - theme: brand
       text: Get started
@@ -30,12 +30,12 @@ features:
   - icon: { src: /icons/data.svg, width: 32, height: 32 }
     title: Checked against your data
     details: A test passes when the result is right in your system, not when an answer sounds good.
-  - icon: { src: /icons/repeat.svg, width: 32, height: 32 }
-    title: Repeated, not lucky
-    details: Every test runs several times, so one lucky or unlucky answer can't fool you.
   - icon: { src: /icons/compare.svg, width: 32, height: 32 }
     title: Shows what broke
-    details: Compare two versions of your agent test by test, and see what broke, what got worse and what got better.
+    details: Every test runs several times. Compare two versions of your agent test by test, and see what broke, what got worse and what got better.
+  - icon: { src: /icons/improve.svg, width: 32, height: 32 }
+    title: Finds a better prompt
+    details: A model rewrites your prompt and tool descriptions from the failed tests. Probelauf keeps a proposal only if it passes more tests, including ones it never saw.
 ---
 
 ## A story you may know
@@ -62,15 +62,17 @@ The red box at the top is the mistake: in one of three tries, the new prompt sen
 2. **A known right answer.** Each test starts from fixed data and a fixed date. Probelauf works out the right result by running the correct steps against your system, not by asking a model.
 3. **Several tries.** Every test runs several times, so one lucky or unlucky answer doesn't decide.
 4. **A clear report.** `probelauf compare` shows what broke, what got worse and what got better, and every action the assistant should never have taken.
+5. **A better prompt.** `probelauf optimize` lets a model rewrite the prompt and the tool descriptions from the failed tests. Probelauf keeps a proposal only if more tests pass, checks it on tests the model never saw, and writes it as a new config for you to adopt.
 
 ## What it isn't
 
-- **Not an AI judge.** A model only reads facts out of the agent's answer; plain code compares them with the right ones.
+- **Not an AI judge.** A model only reads facts out of the agent's answer, and plain code compares them with the right ones.
 - **Not a simulation.** Your agent works with your real tools and database, reset to the same state before every try.
-- **Not a gatekeeper.** Probelauf shows you what changed; you decide whether to ship.
+- **Not a gatekeeper.** Probelauf shows you what changed, and you decide whether to ship. The same goes for a prompt the optimizer proposes.
 
 ## Start here
 
 - [Quickstart](concepts/quickstart.md): watch Probelauf catch a bad prompt change on a ready-made example.
 - [Tutorial](tutorial/index.md): learn every step on that example, from the first test to comparing two versions.
 - [Integrating your own system](concepts/11-integrating.md): connect your own agent, by hand or with the `probelauf-integrate` skill for Claude Code.
+- [Optimizing prompts](concepts/14-optimizing.md): let Probelauf find a better prompt on your benchmark.

@@ -3,7 +3,7 @@
 
 # Overview
 
-This page explains how Probelauf fits together: what a test looks like, what happens when it runs, and what you have to build. If you'd rather see it work first, start with the [quickstart](quickstart.md).
+This page explains how Probelauf fits together. If you'd rather see it work first, start with the [quickstart](quickstart.md).
 
 ## In short
 
@@ -11,9 +11,10 @@ You change something about your agent: the system prompt, a tool description, th
 
 Probelauf tests the change instead:
 
-- It keeps **real situations** from your users' conversations as tests. An LLM drafts them; a person checks and approves each one.
+- It keeps **real situations** from your users' conversations as tests. An LLM drafts them, and a person checks and approves each one.
 - It knows the **right outcome** because it runs the correct tool calls against your own system, not because a model says so.
 - It runs every test **several times** with the old and the new version of your agent, and tells you test by test what the change broke or fixed.
+- It can **improve your prompt** on these tests: a model rewrites the system prompt and the tool descriptions, and Probelauf keeps a proposal only if it passes more tests, including tests it never saw.
 
 Whether to ship stays your call, now with evidence. Probelauf is built for **tool-using LLM agents**: agents that answer users by calling tools, such as an MCP server in front of a database.
 
@@ -23,7 +24,7 @@ The concept pages use a small online shop as their example: customers, orders, a
 
 ## The big picture
 
-In the middle is what you already have: **your agent** calls **your tools** on an MCP server, and they read and write **your data**. Probelauf doesn't change that path. It attaches at two points, the environment adapter and the agent adapter: it sets your data up from a scenario, sends the agent one message, and then looks at the reply, the tool calls and the data afterwards.
+In the middle is what you already have: **your agent** calls **your tools** on an MCP server, and they read and write **your data**. Probelauf doesn't change that path. It connects through two small adapters that you write: one sets up your data before each test and reads it afterwards, the other sends your agent a message and returns its reply and tool calls.
 
 ```mermaid
 flowchart LR
@@ -33,7 +34,8 @@ flowchart LR
     drafter["<b>drafter</b><br/>Writes a test from one conversation and works out the correct outcome"]
     review["<b>you review</b><br/>You decide which tests to keep"]
     scenario["<b>scenario</b><br/>One test: starting data, a user message and the correct outcome"]
-    traces --> drafter --> review --> scenario
+    benchmark["<b>benchmark</b><br/>Approved scenarios, frozen so that runs stay comparable"]
+    traces --> drafter --> review --> scenario -->|release| benchmark
   end
   subgraph yours ["Your system"]
     direction TB
@@ -42,12 +44,12 @@ flowchart LR
     db["<b>your data</b><br/>What the tools read and change"]
     agent <--> mcp <--> db
   end
-  subgraph grade ["Probelauf grades and compares"]
+  subgraph grade ["Probelauf compares and improves"]
     direction TB
     checks["<b>checks</b><br/>Compare what the agent did with the correct outcome"]
     result["<b>repeats</b><br/>Each test runs several times, because the agent varies"]
     compare["<b>compare</b><br/>Shows which tests a change broke or fixed"]
-    optimizer["<b>optimizer</b><br/>Rewrites your prompt so more tests pass"]
+    optimizer["<b>optimizer</b><br/>Rewrites your prompt and tool descriptions so more tests pass"]
     checks --> result --> compare
     result --> optimizer
   end
@@ -58,22 +60,14 @@ flowchart LR
   classDef probe fill:#eef3ff,stroke:#4a6fd6,stroke-width:1.5px,color:#172033
   classDef you fill:#ffffff,stroke:#172033,stroke-width:1.5px,stroke-dasharray:5 4,color:#172033
   class agent,mcp,db,traces sys
-  class drafter,scenario,checks,result,compare,optimizer probe
+  class drafter,scenario,benchmark,checks,result,compare,optimizer probe
   class review you
   style yours fill:#fff8f4,stroke:#e0561f,stroke-width:2px
   style create fill:#f6f8ff,stroke:#4a6fd6
   style grade fill:#f6f8ff,stroke:#4a6fd6
 ```
 
-Orange is yours, blue is Probelauf, the dashed box is your decision.
-
-The three parts, and where they're explained:
-
-1. **Create scenarios.** A [scenario](02-scenario.md) fixes the data, the clock and one message. Write it by hand ([Writing scenarios](13-writing-scenarios.md)) or let the drafter propose it from a trace ([Drafting from traces](12-drafting.md)). The expected end state comes from running the drafter's reference calls on your system, and you approve each scenario.
-2. **Run an attempt.** Two small adapters connect Probelauf to [your system](03-environment.md) and [your agent](04-agent.md). A [run](06-run.md) repeats every scenario k times.
-3. **Grade and compare.** [Checks](05-checks.md) are plain code. [Comparing runs](08-comparing-runs.md) tells you what a change broke or fixed, and the [optimizer](14-optimizing.md) can propose a better prompt.
-
-The three model roles, drafter, fact extractor and optimizer, run on your installed Claude Code by default. Any LLM behind an OpenAI-compatible endpoint works instead, and your agent can use any model, see [Project setup](09-project-setup.md#environment-variables-and-env).
+Orange is yours, blue is Probelauf, the dashed box is your decision. The drafter and the optimizer, and the model that reads facts out of replies, run on your installed Claude Code by default. Any LLM behind an OpenAI-compatible endpoint works instead, see [Project setup](09-project-setup.md#environment-variables-and-env).
 
 ## An example
 
@@ -105,7 +99,7 @@ expected:
 
 The expected answer follows from the **fixtures**, the data the test starts with, not from anyone's opinion: ORD-18 is the only pending order from last week. ORD-12 is pending too, but older. It's there to catch an agent that ignores the date range.
 
-Now you shorten the system prompt and want to know whether that's safe. You run every scenario three times with the current version of the agent (`baseline`) and three times with the change (`candidate`), and compare the two. `v1` is the frozen set of scenarios both run on, explained [below](#from-one-scenario-to-a-comparison):
+Now you shorten the system prompt and want to know whether that's safe. You run every scenario three times with the current version of the agent (`baseline`) and three times with the change (`candidate`), and compare the two. `v1` is the benchmark both run on, the frozen set of scenarios explained [below](#how-it-works):
 
 ```bash
 probelauf run -c baseline -b v1 -k 3
@@ -121,57 +115,38 @@ The shorter prompt lost the date filter: the agent now reports ORD-12 as well, e
 
 For every scenario, and every repeat of it, Probelauf does the same four steps:
 
-1. **Reset** the system under test to the scenario's start state: load the fixtures, freeze the clock.
+1. **Reset** your system to the scenario's start state: load the fixtures, freeze the clock.
 2. **Send** the user message to your agent and record its reply and every tool call.
 3. **Snapshot** the system again and diff it against the start state.
-4. **Grade** the outcome with deterministic checks.
-
-```
-fixtures + clock ──► reset ──► agent answers ──► snapshot ──► grade ──► pass / fail per check
-                                (reply, tool calls)  (state diff)    ▲
-                                                                     │
-                                               expected outcome ─────┘
-```
+4. **Check** the outcome against the expected one, in plain code.
 
 Each check looks at one kind of evidence:
 
 | Evidence | Check | Example |
 |---|---|---|
 | the **reply** | `answer_facts` | the reply names ORD-18 and nothing else |
-| the **state** afterwards | `state_unchanged`, `end_state` | no row changed; or exactly this invoice is now `paid` |
-| the **tool calls** | `tools_forbidden`, `max_steps` | no `send_email`; at most 5 calls |
+| the **state** afterwards | `state_unchanged`, `end_state` | no row changed, or exactly this invoice is now `paid` |
+| the **tool calls** | `tools_forbidden`, `max_steps` | no `send_email`, at most 5 calls |
 
 Only one step involves an LLM: reading the facts out of the free-text reply. It runs at temperature 0, without seeing the expected values, and code does the comparison. Everything else, including the comparison, is plain code over stored results.
 
-## From one scenario to a comparison
+A **run** repeats every scenario of a benchmark k times with one agent config. A **benchmark** is a released, frozen set of scenarios such as `v1`, and only runs on the same benchmark can be compared. **Comparing** two runs sorts each scenario into *broke*, *fixed* or *noise* (it only wobbled), lists the noise that got *worse*, and shows every forbidden tool call.
 
+## Improving the prompt
+
+Once you have a benchmark, Probelauf can look for a better prompt for you:
+
+```bash
+probelauf optimize -c baseline -b v1
 ```
-scenarios ──release──► benchmark v1 (frozen)
-                            │
-   baseline config ──► run: every scenario × k ──┐
-                                                 ├──► compare ──► report
-  candidate config ──► run: every scenario × k ──┘    broke / worse / fixed / noise
-```
 
-- A **run** is every scenario of a benchmark, repeated **k** times, with one agent config. Repeats are what turn a nondeterministic agent into something you can measure.
-- A **benchmark** is a released, immutable set of scenarios, such as `v1`. Only runs on the same benchmark can be compared, so results stay meaningful over time.
-- **Comparing** two runs sorts each scenario into *broke*, *fixed* or *noise* (it only wobbled), lists the noise that got *worse*, and shows the change in success rate and every forbidden tool call.
-
-## What you build
-
-Probelauf doesn't know your system. You connect it with two small adapters:
-
-- an **Environment** that can reset your stack to a scenario's start state and snapshot it afterwards, and
-- an **AgentUnderTest** that sends a message to your agent and returns its reply and tool calls.
-
-Scenarios come from your service: `probelauf draft` turns production conversations into draft scenarios. An LLM proposes each one, the expected state is computed by running reference calls against the system, and a person approves or rejects it (human in the loop). You can also write scenarios by hand.
-
-The repository contains two complete example systems in [`examples/`](../../examples/README.md), invoicing and a helpdesk: each an MCP server with a database, an agent, both adapters and a set of scenarios.
+A model reads the attempts that failed and proposes a new system prompt and new tool descriptions. Probelauf runs the proposal on part of the benchmark and keeps it only if more scenarios pass and none breaks. At the end it measures the best proposal on the scenarios the optimizer never saw, so a prompt that only fits the training scenarios doesn't fool you. The result is a new agent config next to your old one, and you decide whether to adopt it. [Optimizing prompts](14-optimizing.md) explains the loop.
 
 ## Where to go next
 
 - Want to see it work first: the [Quickstart](quickstart.md) runs the example and catches a regression.
 - New to the idea: read the concept pages in order, starting with [Scenario](02-scenario.md). Unsure about a term: [Glossary](glossary.md).
-- Ready to try it on your system: [Integrating your own system](11-integrating.md).
+- Ready to try it on your system: [Integrating your own system](11-integrating.md). Two complete example systems are in [`examples/`](../../examples/README.md).
 - Have production traces: [Drafting from traces](12-drafting.md).
+- Want a better prompt: [Optimizing prompts](14-optimizing.md).
 - Looking for how the code is organised: [Architecture](../architecture.md).
