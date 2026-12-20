@@ -23,55 +23,49 @@ The concept pages use a small online shop as their example: customers, orders, a
 
 ## The big picture
 
-The middle part is what you already have: **your agent** calls **your tools** on an MCP server, and they read and write **your system**. Probelauf adds nothing to that path. It sets the system up from a scenario, sends the agent one message, and looks at what happened.
+In the middle is what you already have: **your agent** calls **your tools** on an MCP server, and they read and write **your data**. Probelauf doesn't change that path. It attaches at two points, the environment adapter and the agent adapter: it sets your data up from a scenario, sends the agent one message, and then looks at the reply, the tool calls and the data afterwards.
 
 ```mermaid
 flowchart LR
-  subgraph create ["1 · Create scenarios"]
+  subgraph create ["Probelauf · create scenarios"]
     direction TB
-    traces["<b>production traces</b><br/>conversations with feedback"]
-    drafter["<b>drafter</b><br/>proposes reference calls,<br/>runs them on your system"]
+    traces["<b>your production traces</b><br/>conversations with feedback"]
+    drafter["<b>drafter</b><br/>turns a trace into a draft"]
     review["<b>you review</b><br/>approve, edit or reject"]
-    scenario["<b>scenario</b><br/>fixtures · clock · message<br/>expected end state"]
-    traces --> drafter -->|draft| review -->|approve| scenario
+    scenario["<b>scenario</b><br/>data · clock · message<br/>expected end state"]
+    traces --> drafter --> review --> scenario
   end
-  subgraph run ["2 · Run an attempt"]
+  subgraph yours ["Your system"]
     direction TB
     agent["<b>your agent</b><br/>prompt + tool descriptions"]
     mcp["<b>MCP server</b><br/>your tools"]
-    system["<b>your system</b><br/>database · clock · outbox"]
-    agent <-->|tool calls| mcp <-->|read · write| system
+    db["<b>your data</b><br/>database · clock · outbox"]
+    agent <-->|tool calls| mcp <-->|read · write| db
   end
-  subgraph grade ["3 · Grade and compare"]
+  subgraph grade ["Probelauf · grade and compare"]
     direction TB
-    checks["<b>checks</b><br/>reply, tool calls, end state"]
+    checks["<b>checks</b><br/>plain code"]
     result["<b>result × k</b><br/>pass · fail · error"]
     compare["<b>compare two configs</b><br/>broke · fixed · noise"]
-    optimizer["<b>optimizer</b><br/>proposes a new prompt"]
+    optimizer["<b>optimizer</b><br/>proposes a better prompt"]
     checks --> result --> compare
-    result -->|failed attempts| optimizer
+    result --> optimizer
   end
-  subgraph legend ["Legend"]
-    direction TB
-    lyours["yours"]
-    lprobe["Probelauf"]
-    lyou["your decision"]
-  end
-  create -->|seed, send the message| run
-  run -->|transcript, end state| grade
-  grade -.->|you adopt a better prompt| run
-  grade ~~~ legend
-  classDef yours fill:#fff1ea,stroke:#e0561f,stroke-width:2.5px,color:#172033
+  create ==>|"<b>environment adapter</b><br/>reset, seed the data, freeze the clock<br/><b>agent adapter</b><br/>send the message"| yours
+  yours ==>|"reply and tool calls<br/>end state snapshot"| grade
+  grade -.->|"new prompt, if you adopt it"| yours
+  classDef sys fill:#fff1ea,stroke:#e0561f,stroke-width:2.5px,color:#172033
   classDef probe fill:#eef3ff,stroke:#4a6fd6,stroke-width:1.5px,color:#172033
   classDef you fill:#ffffff,stroke:#172033,stroke-width:1.5px,stroke-dasharray:5 4,color:#172033
-  class agent,mcp,system,traces,lyours yours
-  class drafter,scenario,checks,result,compare,optimizer,lprobe probe
-  class review,lyou you
-  style create fill:transparent,stroke:#9aa3b2
-  style run fill:transparent,stroke:#9aa3b2
-  style grade fill:transparent,stroke:#9aa3b2
-  style legend fill:transparent,stroke:#9aa3b2,stroke-dasharray:3 3
+  class agent,mcp,db,traces sys
+  class drafter,scenario,checks,result,compare,optimizer probe
+  class review you
+  style yours fill:#fff8f4,stroke:#e0561f,stroke-width:2px
+  style create fill:#f6f8ff,stroke:#4a6fd6
+  style grade fill:#f6f8ff,stroke:#4a6fd6
 ```
+
+Orange is yours, blue is Probelauf, the dashed box is your decision.
 
 The three parts, and where they're explained:
 
