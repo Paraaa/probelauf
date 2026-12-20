@@ -27,33 +27,33 @@ In the middle is what you already have: **your agent** calls **your tools** on a
 
 ```mermaid
 flowchart LR
-  subgraph create ["Probelauf · create scenarios"]
+  subgraph create ["Probelauf turns conversations into tests"]
     direction TB
-    traces["<b>your production traces</b><br/>conversations with feedback"]
-    drafter["<b>drafter</b><br/>turns a trace into a draft"]
-    review["<b>you review</b><br/>approve, edit or reject"]
-    scenario["<b>scenario</b><br/>data · clock · message<br/>expected end state"]
+    traces["<b>your production traces</b><br/>Conversations your agent had with real users"]
+    drafter["<b>drafter</b><br/>Writes a test from one conversation and works out the correct outcome"]
+    review["<b>you review</b><br/>You decide which tests to keep"]
+    scenario["<b>scenario</b><br/>One test: starting data, a user message and the correct outcome"]
     traces --> drafter --> review --> scenario
   end
   subgraph yours ["Your system"]
     direction TB
-    agent["<b>your agent</b><br/>prompt + tool descriptions"]
-    mcp["<b>MCP server</b><br/>your tools"]
-    db["<b>your data</b><br/>database · clock · outbox"]
-    agent <-->|tool calls| mcp <-->|read · write| db
+    agent["<b>your agent</b><br/>Answers the user by calling tools"]
+    mcp["<b>MCP server</b><br/>Gives the agent its tools"]
+    db["<b>your data</b><br/>What the tools read and change"]
+    agent <--> mcp <--> db
   end
-  subgraph grade ["Probelauf · grade and compare"]
+  subgraph grade ["Probelauf grades and compares"]
     direction TB
-    checks["<b>checks</b><br/>plain code"]
-    result["<b>result × k</b><br/>pass · fail · error"]
-    compare["<b>compare two configs</b><br/>broke · fixed · noise"]
-    optimizer["<b>optimizer</b><br/>proposes a better prompt"]
+    checks["<b>checks</b><br/>Compare what the agent did with the correct outcome"]
+    result["<b>repeats</b><br/>Each test runs several times, because the agent varies"]
+    compare["<b>compare</b><br/>Shows which tests a change broke or fixed"]
+    optimizer["<b>optimizer</b><br/>Rewrites your prompt so more tests pass"]
     checks --> result --> compare
     result --> optimizer
   end
-  create ==>|"<b>environment adapter</b><br/>reset, seed the data, freeze the clock<br/><b>agent adapter</b><br/>send the message"| yours
-  yours ==>|"reply and tool calls<br/>end state snapshot"| grade
-  grade -.->|"new prompt, if you adopt it"| yours
+  create ==>|"sets up your data,<br/>sends the user message"| yours
+  yours ==>|"what the agent answered,<br/>called and changed"| grade
+  grade -.->|"a better prompt,<br/>if you take it"| yours
   classDef sys fill:#fff1ea,stroke:#e0561f,stroke-width:2.5px,color:#172033
   classDef probe fill:#eef3ff,stroke:#4a6fd6,stroke-width:1.5px,color:#172033
   classDef you fill:#ffffff,stroke:#172033,stroke-width:1.5px,stroke-dasharray:5 4,color:#172033
