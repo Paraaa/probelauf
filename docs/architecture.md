@@ -1,6 +1,6 @@
 # Architecture
 
-How the code in `src/probelauf/` is organised. For what the parts do, read the [concept pages](concepts/). For why they are built this way, see [Decisions](decisions.md).
+How the code in `src/probelauf/` is organised, part of [Extending Probelauf](extending.md). For what the parts do, read the [concept pages](concepts/). For why they are built this way, see [Decisions](decisions.md).
 
 ## Modules
 

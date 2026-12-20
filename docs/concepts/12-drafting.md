@@ -251,5 +251,3 @@ Each draft then runs against the policy config's agent (`validation_k` times, de
 By default the drafter runs on your installed Claude Code. It works as for the optimizer, see [On Claude Code](14-optimizing.md#on-claude-code): no tools, no access to your files, one `claude -p` call per attempt, counted toward your plan's limits. The traces are part of the prompt, so they go to Anthropic: anonymize them first, as for any hosted model.
 
 Use a strong model for drafting: designing fixtures, distractors and a reference solution that all fit together is much harder than extracting facts. The [test set](../../examples/invoicing/traces/expected.yaml) of the invoicing example measures how well a model does: `uv run pytest -m e2e -s examples/invoicing/tests/test_invoicing_drafting.py`.
-
-The code behind this page: [Architecture](../architecture.md#drafting-from-traces).

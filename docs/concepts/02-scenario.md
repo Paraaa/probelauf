@@ -162,5 +162,3 @@ ORD-12 in the anatomy example is a **distractor**: a record that's there to catc
 - Unknown fields are rejected, so a typo like `tool_forbidden` fails loudly instead of being ignored.
 - Dates in YAML stay strings (`2026-03-04` isn't turned into a date object), so fixtures reach your system exactly as written.
 - `probelauf validate` loads every scenario and reports every invalid file at once.
-
-The code behind this page: [Architecture](../architecture.md#scenario).

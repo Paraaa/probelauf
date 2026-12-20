@@ -8,6 +8,7 @@ Probelauf turns a tool-using LLM agent's service into a benchmark that you run w
 
 Where to read up:
 - [docs/concepts/](docs/concepts/README.md): how the package works. Keep these pages in sync with the code.
+- [docs/extending.md](docs/extending.md): extension points and how to work on Probelauf, the entry to the contributor side of the docs. User pages don't link to code internals.
 - [docs/architecture.md](docs/architecture.md): modules and data flow.
 - [docs/decisions.md](docs/decisions.md): design decisions and why. Record new decisions there.
 - [TASKS.md](TASKS.md): the current plan, grouped by module with checkboxes for subtasks; tasks have names, no numbers. [docs/ideas.md](docs/ideas.md): ideas not yet decided.

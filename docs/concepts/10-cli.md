@@ -139,5 +139,3 @@ uv run probelauf show <run id> my-scenario-001 --failed
 ```
 
 Use the run id printed at the end of the run: the filtered run is complete, so it's now also what `candidate@v1` refers to. Run the full benchmark again before the next `compare`, otherwise the other scenarios are `missing`.
-
-The code behind this page: [Architecture](../architecture.md#cli).

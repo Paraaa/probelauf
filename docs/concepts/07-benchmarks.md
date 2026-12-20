@@ -98,5 +98,3 @@ The axes only help if each one changes for its own reason. A config's hash comes
 ## Draft runs
 
 A run without `--benchmark` runs the current scenarios and is recorded as benchmark `draft`. Use draft runs while writing scenarios. They can't be compared, because the scenarios behind them may have changed in between.
-
-The code behind this page: [Architecture](../architecture.md#benchmarks-and-versioning).

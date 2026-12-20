@@ -132,5 +132,3 @@ uv run probelauf show baseline@v1 cancel-order-001 -r 2   # one repeat
 ```
 
 `config@benchmark` means the newest **complete** run (finished, not interrupted) of that config on that benchmark. A run id works everywhere too.
-
-The code behind this page: [Architecture](../architecture.md#run).

@@ -87,5 +87,3 @@ Then come the scenarios, in this order: `broke`, the `noise` scenarios that got 
 :::
 
 The full JSON schema is published at [`/schema/compare-report.json`](/schema/compare-report.json). A test keeps it in sync with the model. `version` is bumped on incompatible changes.
-
-The code behind this page: [Architecture](../architecture.md#comparing-runs).

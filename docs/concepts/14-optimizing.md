@@ -155,5 +155,3 @@ Each `evaluate` is a normal run in `runs/`, so `probelauf compare` works on what
 ## Cost
 
 An optimization makes `rounds + 1` runs on the training set and two on the test set, each with `k` repeats. With 16 scenarios, `k = 3` and 5 rounds that is about 230 agent turns, plus one optimizer request per round. Start with `--rounds 2 -k 1` to see whether the optimizer finds anything at all.
-
-The code behind this page: [Architecture](../architecture.md#optimizing-prompts). Why it works this way is recorded in [Decisions](../decisions.md#optimizing-prompts).

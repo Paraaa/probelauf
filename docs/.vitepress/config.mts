@@ -57,8 +57,9 @@ export default defineConfig({
         ],
       },
       {
-        text: 'Design',
+        text: 'Extending',
         items: [
+          { text: 'Extending Probelauf', link: '/extending' },
           { text: 'Architecture', link: '/architecture' },
           { text: 'Decisions', link: '/decisions' },
           { text: 'Ideas', link: '/ideas' },
@@ -134,8 +135,9 @@ export default defineConfig({
         ],
       },
       {
-        text: 'Design',
+        text: 'Extending Probelauf',
         items: [
+          { text: 'Overview', link: '/extending' },
           { text: 'Architecture', link: '/architecture' },
           { text: 'Decisions', link: '/decisions' },
           { text: 'Ideas', link: '/ideas' },

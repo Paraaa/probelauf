@@ -118,5 +118,3 @@ uv run probelauf validate
 ```
 
 This loads every scenario and config, imports both factories and loads every released benchmark. It reports **all** problems at once: invalid scenarios, duplicate ids, broken configs, factories that don't import. It exits `1` if there are any. Benchmarks whose scenarios have moved on are reported as warnings.
-
-The code behind this page: [Architecture](../architecture.md#project-setup).

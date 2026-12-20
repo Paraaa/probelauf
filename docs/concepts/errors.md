@@ -98,5 +98,3 @@ If more than 10 % of a run's attempts are errors, `compare` warns that the compa
 | Error | Meaning | Typical causes |
 |---|---|---|
 | `LlmError` | A request to a model server failed. | Server not running or wrong `base_url`, unknown model name, rejected request. Stops `draft` when the drafter fails. For the extractor it becomes an `ExtractionError`. For the optimizer, `optimize` skips the round and the report says why. |
-
-The code behind this page: [Architecture](../architecture.md#errors).

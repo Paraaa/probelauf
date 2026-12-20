@@ -194,4 +194,4 @@ probelauf optimize -c baseline -b v1
 - Want to learn it on an example first: the [Tutorial](../tutorial/index.md).
 - New to the idea: read the concept pages in order, starting with [Scenario](02-scenario.md). Unsure about a term: [Glossary](glossary.md).
 - Have production traces: [Drafting from traces](12-drafting.md).
-- Looking for how the code is organised: [Architecture](../architecture.md).
+- Want to plug in your own code or work on Probelauf: [Extending Probelauf](../extending.md).
