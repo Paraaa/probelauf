@@ -134,7 +134,13 @@ from probelauf.drafting.truth import (
     state_predicates,
 )
 from probelauf.exceptions import LlmError, ProbelaufError
-from probelauf.llm import ChatMessage, ClaudeCodeCompleter, JsonCompleter, as_openai_messages
+from probelauf.llm import (
+    ChatMessage,
+    ClaudeCodeCompleter,
+    JsonCompleter,
+    as_openai_messages,
+    completer_from_settings,
+)
 from probelauf.optimizing.evaluate import (
     AttemptFeedback,
     Evaluation,
@@ -174,6 +180,8 @@ from probelauf.project.constants import DRAFT
 from probelauf.project.exceptions import ConfigError, StoreError
 from probelauf.project.init import example_names, init_example, init_project
 from probelauf.project.settings import (
+    Backend,
+    BackendEndpoint,
     DrafterEndpoint,
     ExtractorEndpoint,
     ModelEndpoint,
@@ -250,6 +258,8 @@ __all__ = [
     "AttemptRejected",
     "AttemptReport",
     "AttemptsReport",
+    "Backend",
+    "BackendEndpoint",
     "ChatMessage",
     "Check",
     "CheckData",
@@ -397,6 +407,7 @@ __all__ = [
     "check_history_calls",
     "compare",
     "compare_report",
+    "completer_from_settings",
     "compute_ground_truth",
     "content_hash",
     "diff_snapshots",

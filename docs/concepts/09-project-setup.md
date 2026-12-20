@@ -88,7 +88,8 @@ Probelauf reads its model endpoints from environment variables and from the near
 | `PROBELAUF_EXTRACTOR_MODEL` | fact extraction: model name. Required for scenarios with `answer_facts`. |
 | `PROBELAUF_EXTRACTOR_BASE_URL` | fact extraction: OpenAI-compatible endpoint, e.g. `http://127.0.0.1:1234/v1` |
 | `PROBELAUF_EXTRACTOR_API_KEY` | fact extraction: API key (any value for local servers) |
-| `PROBELAUF_DRAFTER_MODEL` | drafting: model name. Required for `probelauf draft`. |
+| `PROBELAUF_DRAFTER_BACKEND` | drafting: `openai` (default) or `claude-code`, as for the optimizer |
+| `PROBELAUF_DRAFTER_MODEL` | drafting: model name. Required for `probelauf draft`, unless the backend is `claude-code` (then a Claude Code model alias, default `sonnet`). |
 | `PROBELAUF_DRAFTER_BASE_URL` | drafting: OpenAI-compatible endpoint |
 | `PROBELAUF_DRAFTER_API_KEY` | drafting: API key |
 | `PROBELAUF_OPTIMIZER_BACKEND` | optimizing: `openai` (default) for an OpenAI-compatible endpoint, or `claude-code` to use your installed Claude Code, see [The built-in optimizer](14-optimizing.md#on-claude-code) |

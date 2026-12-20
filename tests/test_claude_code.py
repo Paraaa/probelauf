@@ -9,9 +9,12 @@ import pytest
 from probelauf import (
     ChatMessage,
     ClaudeCodeCompleter,
+    DrafterEndpoint,
+    JsonCompleter,
     LlmError,
     LlmOptimizer,
     OptimizerEndpoint,
+    completer_from_settings,
 )
 
 SCHEMA = {"type": "object", "properties": {"n": {"type": "integer"}}, "required": ["n"]}
@@ -157,3 +160,27 @@ def test_openai_stays_the_default_backend(tmp_path: Path) -> None:
 def test_real_claude_code_answers_with_the_schema() -> None:
     reply = ClaudeCodeCompleter("haiku").complete(MESSAGES, SCHEMA)
     assert isinstance(json.loads(reply)["n"], int)
+
+
+@pytest.fixture
+def _no_drafter_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    for field in ("MODEL", "BASE_URL", "API_KEY", "BACKEND"):
+        monkeypatch.delenv(f"PROBELAUF_DRAFTER_{field}", raising=False)
+
+
+@pytest.mark.usefixtures("_no_drafter_env")
+def test_drafter_on_claude_code(tmp_path: Path) -> None:
+    env = tmp_path / ".env"
+    env.write_text("PROBELAUF_DRAFTER_BACKEND=claude-code\n")
+    completer = completer_from_settings(DrafterEndpoint.load(env))
+    assert isinstance(completer, ClaudeCodeCompleter)
+    assert completer.model == "claude-code/sonnet"
+
+
+@pytest.mark.usefixtures("_no_drafter_env")
+def test_drafter_on_an_endpoint_by_default(tmp_path: Path) -> None:
+    env = tmp_path / ".env"
+    env.write_text("PROBELAUF_DRAFTER_MODEL=local\nPROBELAUF_DRAFTER_BASE_URL=http://x/v1\n")
+    completer = completer_from_settings(DrafterEndpoint.load(env))
+    assert isinstance(completer, JsonCompleter)
+    assert completer.model == "local"
