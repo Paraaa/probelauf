@@ -246,10 +246,9 @@ Each draft then runs against the policy config's agent (`validation_k` times, de
 | `drafts_dir` | `[draft]` | `drafts` |
 | `max_retries` | `[draft]`: further attempts after an invalid draft | `2` |
 | `validation_k` | `[draft]`: validation runs per draft | `1` |
-| `PROBELAUF_DRAFTER_MODEL`, `_BASE_URL`, `_API_KEY` | `.env` | required for `draft` |
-| `PROBELAUF_DRAFTER_BACKEND` | `.env`: `openai` or `claude-code` | `openai` |
+| `[models.drafter]` | `probelauf.toml`: the drafter's model, see [Models and API keys](09-project-setup.md#models-and-api-keys) | Claude Code, `sonnet` |
 
-You can also draft on your installed Claude Code: `PROBELAUF_DRAFTER_BACKEND=claude-code`, with `PROBELAUF_DRAFTER_MODEL` as a Claude Code model alias (default `sonnet`). It works as for the optimizer, see [On Claude Code](14-optimizing.md#on-claude-code): no tools, no access to your files, one `claude -p` call per attempt, counted toward your plan's limits. The traces are part of the prompt, so they go to Anthropic: anonymize them first, as for any hosted model.
+By default the drafter runs on your installed Claude Code. It works as for the optimizer, see [On Claude Code](14-optimizing.md#on-claude-code): no tools, no access to your files, one `claude -p` call per attempt, counted toward your plan's limits. The traces are part of the prompt, so they go to Anthropic: anonymize them first, as for any hosted model.
 
 Use a strong model for drafting: designing fixtures, distractors and a reference solution that all fit together is much harder than extracting facts. The [test set](../../examples/invoicing/traces/expected.yaml) of the invoicing example measures how well a model does: `uv run pytest -m e2e -s examples/invoicing/tests/test_invoicing_drafting.py`.
 

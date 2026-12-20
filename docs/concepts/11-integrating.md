@@ -2,20 +2,20 @@
 
 What you need to build to test your own agent with Probelauf, step by step. For a complete, working reference of every step, see [`examples/`](../../examples/README.md).
 
-To start, install Probelauf in your system's repository (`uv add probelauf` or `pip install probelauf`) and run `uv run probelauf init`. It creates `.probelauf/` with `probelauf.toml`, a `baseline` config, an example scenario, an example trace and `probelauf_adapters.py`: an in-memory environment with two order tools and a fixed-reply agent, with the parts to replace marked `TODO`. `probelauf validate` and `probelauf run -c baseline` work right away, and `probelauf draft` too once a drafter model is set in `.env`, so you can try every command before writing any adapter code, then replace the templates step by step below.
+To start, install Probelauf in your system's repository (`uv add probelauf` or `pip install probelauf`) and run `uv run probelauf init`. It creates `.probelauf/` with `probelauf.toml`, a `baseline` config, an example scenario, an example trace and `probelauf_adapters.py`: an in-memory environment with two order tools and a fixed-reply agent, with the parts to replace marked `TODO`. `probelauf validate` and `probelauf run -c baseline` work right away, and `probelauf draft` too, so you can try every command before writing any adapter code, then replace the templates step by step below.
 
-::: tip Let a coding agent do it
-The repository ships a Claude Code skill, [`skills/probelauf-integrate`](../../skills/probelauf-integrate/SKILL.md), that follows these steps: it reads your system's code, writes the adapters, a baseline config and first scenarios, and runs `validate` and a draft run. Reviewing the scenarios and freezing a benchmark stay with you: it runs `approve` or `reject` only after going through a draft with you and hearing your decision, and never runs `release`.
+## Claude Code skills
 
-### Claude Code skills
+Probelauf comes with two skills for Claude Code. `probelauf init --skills` installs both into `.claude/skills/`. Then you ask Claude Code in plain words:
 
-Probelauf ships two skills for Claude Code. `probelauf init --skills` copies them into `.claude/skills/` of your project. In a project that already has `.probelauf/`, it only copies them. Run it again after upgrading Probelauf to update them: the skills are versioned with the CLI they call.
-
-| Skill | Ask Claude Code, for example | What it does |
+| You ask | Skill | What Claude Code does |
 |---|---|---|
-| [`probelauf-integrate`](../../skills/probelauf-integrate/SKILL.md) | "Integrate this system with Probelauf." | the steps on this page: adapters, a baseline config, first scenarios, `validate` and a first run |
-| [`probelauf-review`](../../skills/probelauf-review/SKILL.md) | "Let's review the drafts." | goes through `drafts/` with you one by one, explains what each scenario checks, points out doubtful expectations, edits on request, and approves or rejects once you've decided, see [Review](12-drafting.md#review) |
-:::
+| "Integrate this system with Probelauf." | [`probelauf-integrate`](../../skills/probelauf-integrate/SKILL.md) | Follows the steps on this page: reads your code, writes both adapters, a `baseline` config and two or three scenarios, and runs `validate` and a first run until nothing fails with an error. |
+| "Let's review the drafts." | [`probelauf-review`](../../skills/probelauf-review/SKILL.md) | Goes through the drafts with you one by one, explains what each scenario checks and points out doubtful expectations. It edits a draft when you ask, and approves or rejects it once you've decided, see [Review](12-drafting.md#review). |
+
+You stay in charge of what becomes a test: Claude runs `approve` or `reject` only after your decision, and never `release`.
+
+To update the skills after upgrading Probelauf, run `probelauf init --skills` again. In a project that already has `.probelauf/`, it only replaces the skills.
 
 ## Checklist
 
@@ -137,7 +137,7 @@ environment = "my_package.probelauf_adapter:make_environment"
 agent       = "my_package.probelauf_adapter:make_agent"
 ```
 
-Add `.env` and `**/.probelauf/runs/` to `.gitignore`, and set the `PROBELAUF_EXTRACTOR_*` variables if you'll use `answer_facts`. See [Project setup](09-project-setup.md).
+Add `.env` and `**/.probelauf/runs/` to `.gitignore`. Probelauf's own models run on Claude Code unless `[models]` in `probelauf.toml` says otherwise, see [Models and API keys](09-project-setup.md#models-and-api-keys).
 
 ## 5. Write scenarios
 

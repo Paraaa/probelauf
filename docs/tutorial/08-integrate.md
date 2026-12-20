@@ -10,7 +10,7 @@ In a new folder, next to the one from part 1:
 mkdir ticketing-tutorial && cd ticketing-tutorial
 uv init --bare && uv add 'probelauf[examples]'
 uv run probelauf init --example ticketing
-cp .env.example .env    # then fill in the model settings as in chapter 1
+cp .env.example .env    # the agent's model server, as in chapter 1
 ```
 
 You get the helpdesk's code in `ticketing_example/`, five recorded chats in `traces/` and an empty `.probelauf/`. The system: customers with tickets, tickets with comments, and four tools for the agent, `find_tickets`, `get_ticket`, `add_comment` and `set_status`. A comment with `public: true` is a reply: the helpdesk emails it to the customer.
@@ -98,7 +98,7 @@ uv run probelauf show 20261209-204622-baseline-23aa urgent-open-tickets-001 --fa
 
 ![The failed attempt: the reply lists T-101 correctly, but the extractor read the whole list line as the ticket id](/images/ch9-show.svg)
 
-The reply is right: T-101 is the only urgent open ticket. The **extractor** got it wrong: it took the whole list line as the ticket id. Compare the `reply:` with the `facts:` line whenever an `answer_facts` check fails. This failure is neither the agent's nor the scenario's, and loosening the scenario wouldn't fix it. A stronger extractor model (`PROBELAUF_EXTRACTOR_MODEL`) does. The fact extraction is the one place where a model takes part in grading (see [Checks](../concepts/05-checks.md#answer-facts)), and this is what it looks like when it slips.
+The reply is right: T-101 is the only urgent open ticket. The **extractor** got it wrong: it took the whole list line as the ticket id. Compare the `reply:` with the `facts:` line whenever an `answer_facts` check fails. This failure is neither the agent's nor the scenario's, and loosening the scenario wouldn't fix it. A stronger extractor model (`[models.extractor]` in `probelauf.toml`) does. The fact extraction is the one place where a model takes part in grading (see [Checks](../concepts/05-checks.md#answer-facts)), and this is what it looks like when it slips.
 
 From here it's the loop from part 1: run the scenarios a few more times, `release v1`, and compare every change against it. You have a benchmark for a system you didn't build.
 

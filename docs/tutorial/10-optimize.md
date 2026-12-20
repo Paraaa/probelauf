@@ -6,12 +6,7 @@ Go back to the invoicing project of part 1. You need the benchmark `v1` and the 
 
 ## The optimizer's model
 
-The optimizer runs on Claude Code, as set in `.env` in chapter 1:
-
-```bash
-PROBELAUF_OPTIMIZER_BACKEND=claude-code
-PROBELAUF_OPTIMIZER_MODEL=          # empty: sonnet
-```
+The optimizer runs on Claude Code with `sonnet`, as described in chapter 1. To use another model, add `[models.optimizer]` to `probelauf.toml`, see [Models and API keys](../concepts/09-project-setup.md#models-and-api-keys).
 
 It sees only the optimizer's prompt, never your scenarios or the test set, see [On Claude Code](../concepts/14-optimizing.md#on-claude-code). A stronger model proposes better prompts. The output below was measured with gemma as the optimizer. With Claude yours will differ, and the analysis field of the report will usually say what it saw.
 

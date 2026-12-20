@@ -6,7 +6,7 @@ This page gets Probelauf running on your own agent in as few steps as possible. 
 
 - Python 3.13 or newer, and [uv](https://docs.astral.sh/uv/) or pip.
 - Your agent and the tools it calls, for example an MCP server in front of a database.
-- [Claude Code](https://code.claude.com/), installed and logged in. Probelauf uses it to draft tests, to read facts out of your agent's replies and to improve your prompt, and its skills can connect your system for you. Any LLM behind an OpenAI-compatible endpoint works instead, see [Project setup](09-project-setup.md#environment-variables-and-env).
+- [Claude Code](https://code.claude.com/), installed and logged in. Probelauf uses it to draft tests, to read facts out of your agent's replies and to improve your prompt, and its skills can connect your system for you. Any LLM behind an OpenAI-compatible endpoint works instead, see [Project setup](09-project-setup.md#models-and-api-keys).
 
 ## 1. Install
 
@@ -19,13 +19,7 @@ uv run probelauf init --skills
 
 `init` creates [`.probelauf/`](09-project-setup.md), the folder that holds everything Probelauf owns in your project: [`probelauf.toml`](09-project-setup.md#probelauf-toml), a `baseline` [agent config](04-agent.md#agent-configs), an example [scenario](02-scenario.md), an example trace and adapter templates. `--skills` copies the [Claude Code skills](11-integrating.md#claude-code-skills) into `.claude/skills/`.
 
-Then tell Probelauf to use Claude Code for its own models, in a `.env` file in your project ([all settings](09-project-setup.md#environment-variables-and-env)):
-
-```bash
-PROBELAUF_EXTRACTOR_BACKEND=claude-code
-PROBELAUF_DRAFTER_BACKEND=claude-code
-PROBELAUF_OPTIMIZER_BACKEND=claude-code
-```
+Probelauf's own models run on your installed Claude Code. `probelauf.toml` names them under `[models]`, where you can also pick any OpenAI-compatible LLM instead, see [Models and API keys](09-project-setup.md#models-and-api-keys).
 
 ## 2. Connect your system
 

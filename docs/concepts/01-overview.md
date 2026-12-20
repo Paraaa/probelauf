@@ -67,7 +67,7 @@ flowchart LR
   style grade fill:#f6f8ff,stroke:#4a6fd6
 ```
 
-Orange is yours, blue is Probelauf, the dashed box is your decision. The drafter and the optimizer, and the model that reads facts out of replies, run on your installed Claude Code by default. Any LLM behind an OpenAI-compatible endpoint works instead, see [Project setup](09-project-setup.md#environment-variables-and-env).
+Orange is yours, blue is Probelauf, the dashed box is your decision. The drafter and the optimizer, and the model that reads facts out of replies, run on your installed Claude Code by default. Any LLM behind an OpenAI-compatible endpoint works instead, see [Project setup](09-project-setup.md#models-and-api-keys).
 
 ## An example
 

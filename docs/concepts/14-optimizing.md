@@ -94,18 +94,18 @@ Without other settings, `optimize` asks a model to rewrite the prompts. It reads
 
 Its prompt tells it to write general rules: never name the ids, names or amounts of the failed attempts, since the prompts are judged on scenarios it doesn't see. The failed attempts are shown without scenario ids.
 
-It uses its own endpoint, `PROBELAUF_OPTIMIZER_MODEL`, `_BASE_URL` and `_API_KEY`, see [Environment variables](09-project-setup.md#environment-variables-and-env). Use a strong model: rewriting a prompt from failures is harder than following one.
+Its model is `[models.optimizer]` in `probelauf.toml`, by default `sonnet` on Claude Code, see [Models and API keys](09-project-setup.md#models-and-api-keys). Use a strong model: rewriting a prompt from failures is harder than following one.
 
 ### On Claude Code
 
-If you have Claude Code installed and logged in, you can also use it as the optimizer's model, with no endpoint or API key to set up:
+By default the optimizer runs on your installed Claude Code, with no endpoint or API key to set up. To pick another Claude model:
 
-```bash
-PROBELAUF_OPTIMIZER_BACKEND=claude-code
-PROBELAUF_OPTIMIZER_MODEL=sonnet     # optional; a Claude Code model alias or name, default sonnet
+```toml
+[models.optimizer]
+model = "opus"       # a Claude Code model alias or name, default sonnet
 ```
 
-Probelauf then runs `claude -p` once per round, headless, with the reply's JSON schema. Claude gets no tools, MCP servers or skills and runs in an empty temporary folder, so it sees only the optimizer's prompt and never your scenarios or the test set. `run.json` and the report name the model as `claude-code/sonnet`. Only the optimizer runs on Claude Code. Your agent and its model stay as they are, so the agent runs are what an optimization costs.
+Probelauf runs `claude -p` once per round, headless, with the reply's JSON schema. Claude gets no tools, MCP servers or skills and runs in an empty temporary folder, so it sees only the optimizer's prompt and never your scenarios or the test set. `run.json` and the report name the model as `claude-code/sonnet`. Your agent and its model stay as they are, so the agent runs are most of what an optimization costs.
 
 Claude Code uses your own login. Probelauf never reads or passes credentials. With a Claude subscription, the calls count toward your plan's usage limits. A missing `claude`, a missing login or a reached limit stops the optimization with an error naming the cause.
 

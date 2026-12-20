@@ -30,7 +30,7 @@ Everything lives in `src/probelauf/`, grouped into one subpackage per stage of t
 | `project/init.py` | `probelauf init`: a new `.probelauf/` from the templates, or a copy of a bundled example |
 | `project/validate.py` | `probelauf validate`: checking a project without running it |
 | `project/store.py` | Benchmarks and runs on disk |
-| `project/settings.py` | Model endpoint settings from the environment and `.env` (pydantic-settings) |
+| `project/settings.py` | The models of extractor, drafter and optimizer from `[models]`, and API keys from the environment or `.env` |
 | `project/constants.py` | Folder and file names, the default step budget, the `draft` benchmark name |
 | `project/templates/` | The files `probelauf init` writes |
 | `project/examples/` | Copies of `examples/invoicing` and `examples/ticketing` for `init --example`, kept in sync by `scripts/sync-examples.py` |

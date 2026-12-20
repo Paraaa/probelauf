@@ -91,6 +91,6 @@ uv run python -m invoicing_example.agent "Which invoices of Mark Weber are unpai
 kill %1
 ```
 
-It prints every tool call and then the reply. If this fails, fix the model settings in `.env` first.
+It prints every tool call and then the reply. If this fails, fix the agent's model settings in `.env` first.
 
 **Next:** [write a first scenario](03-first-scenario.md).

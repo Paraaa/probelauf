@@ -23,7 +23,7 @@ Part 3 goes back to the invoicing project of part 1 and lets a model repair the 
 
 | # | Chapter | You do | You learn |
 |---|---|---|---|
-| 1 | [Set up the example environment](01-setup.md) | install, `init --example invoicing`, `.env` | what the system under test is |
+| 1 | [Set up the example environment](01-setup.md) | install, `init --example invoicing`, the agent's `.env` | what the system under test is |
 | 2 | [Connect the system](02-connect.md) | `probelauf.toml`, the adapter, `validate` | environment, agent, reset and snapshot |
 | 3 | [A first scenario](03-first-scenario.md) | write two scenarios, `run --only`, `show` | fixtures, clock, checks, distractors |
 | 4 | [Repeats and noise](04-repeats-and-noise.md) | `run -k 5`, read success rate and pass^k | why one run proves nothing |
@@ -51,6 +51,6 @@ Part 3 goes back to the invoicing project of part 1 and lets a model repair the 
 - An OpenAI-compatible model server for the example agent, with a model that can call tools. Locally, [LM Studio](https://lmstudio.ai/) with `google/gemma-4-e4b` works. A hosted API works too.
 - Time, most of it spent waiting for the agent's model. How fast it answers depends on your setup: a model on your own machine is usually much slower than a hosted API.
 
-Without Claude Code, point Probelauf's models to an OpenAI-compatible endpoint instead, for example the same LM Studio, see [Project setup](../concepts/09-project-setup.md#environment-variables-and-env).
+Without Claude Code, point Probelauf's models to an OpenAI-compatible endpoint instead, for example the same LM Studio, see [Project setup](../concepts/09-project-setup.md#models-and-api-keys).
 
 Each chapter builds on the one before. If you get stuck, the finished projects are in the repository under [`examples/invoicing/`](../../examples/invoicing/README.md) and [`examples/ticketing/`](../../examples/ticketing/README.md).
