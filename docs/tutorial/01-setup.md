@@ -66,14 +66,15 @@ The agent in `agent.py` is a plain tool loop over the OpenAI Chat Completions AP
 cp .env.example .env
 ```
 
-`.env` holds three endpoints. All of them may point to the same server:
+`.env` says which model does what:
 
-| Variables | Used for |
-|---|---|
-| `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `AGENT_MODEL` | the agent, the thing being tested |
-| `PROBELAUF_EXTRACTOR_*` | the fact extractor, which reads facts out of the agent's replies (chapter 3) |
-| `PROBELAUF_DRAFTER_*` | the drafter, which turns conversations into scenarios (chapter 5) |
+| Variables | Used for | Default |
+|---|---|---|
+| `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `AGENT_MODEL` | the agent, the thing being tested | LM Studio on `http://127.0.0.1:1234/v1` with `google/gemma-4-e4b` |
+| `PROBELAUF_EXTRACTOR_*` | the fact extractor, which reads facts out of the agent's replies (chapter 3) | Claude Code, `haiku` |
+| `PROBELAUF_DRAFTER_*` | the drafter, which turns conversations into scenarios (chapter 5) | Claude Code, `sonnet` |
+| `PROBELAUF_OPTIMIZER_*` | the optimizer, which rewrites the agent's prompt (chapter 10) | Claude Code, `sonnet` |
 
-The defaults point to LM Studio on `http://127.0.0.1:1234/v1`. Every variable is listed in [Project setup](../concepts/09-project-setup.md#environment-variables-and-env).
+The agent needs a server that speaks the OpenAI Chat Completions API. Probelauf's own three models run on your installed Claude Code (`BACKEND=claude-code`): Probelauf starts `claude -p` without tools in an empty folder, so Claude sees only what each step sends it. If you'd rather not use Claude Code, set `BACKEND=openai` and an endpoint for each, as described in [Project setup](../concepts/09-project-setup.md#environment-variables-and-env), where every variable is listed.
 
 **Next:** [connect the system to Probelauf](02-connect.md).
