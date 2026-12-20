@@ -29,7 +29,6 @@ Each run below is 30 conversations with the agent, so most of the time is spent 
 git clone https://github.com/Paraaa/probelauf.git
 cd probelauf
 uv sync                 # installs the core, the examples and the dev tools
-uv run pytest           # optional: all offline tests, no model needed
 ```
 
 ## 2. Point it at your model
