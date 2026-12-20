@@ -44,16 +44,16 @@ export default defineConfig({
     logo: { light: '/brand/probelauf-logo.svg', dark: '/brand/probelauf-logo-dark.svg', alt: 'Probelauf' },
     siteTitle: false,
     nav: [
+      { text: 'Overview', link: '/concepts/01-overview' },
       { text: 'Quickstart', link: '/concepts/quickstart' },
       { text: 'Tutorial', link: '/tutorial/' },
-      { text: 'Guide', link: '/concepts/01-overview' },
       {
         text: 'Reference',
         items: [
+          { text: 'All concept pages', link: '/concepts/' },
           { text: 'CLI', link: '/concepts/10-cli' },
           { text: 'Glossary', link: '/concepts/glossary' },
           { text: 'Errors', link: '/concepts/errors' },
-          { text: 'All pages', link: '/concepts/' },
         ],
       },
       {
