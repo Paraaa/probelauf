@@ -14,8 +14,8 @@ from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError, create_m
 
 from probelauf.core.scenario import Fact
 from probelauf.exceptions import LlmError
-from probelauf.llm import ChatMessage, JsonCompleter
-from probelauf.project.settings import ExtractorEndpoint
+from probelauf.llm import ChatMessage, ClaudeCodeCompleter, JsonCompleter
+from probelauf.project.settings import Backend, ExtractorEndpoint
 from probelauf.project.store import Check, CheckData
 from probelauf.running.constants import (
     ABS_TOLERANCE,
@@ -55,29 +55,39 @@ class FactExtractor(Protocol):
 
 
 class Extractor:
-    """Fact extractor backed by an OpenAI-compatible Chat Completions endpoint.
+    """Fact extractor backed by an OpenAI-compatible endpoint or by the user's Claude Code.
 
-    Uses ``response_format={"type": "json_schema"}``. If the server rejects that, it falls
-    back to ``{"type": "json_object"}`` with the schema in the prompt, and stays on the
-    fallback for later calls.
-
-    Attributes:
-        client (OpenAI): The API client.
+    On an endpoint it uses ``response_format={"type": "json_schema"}``. If the server rejects
+    that, it falls back to ``{"type": "json_object"}`` with the schema in the prompt, and
+    stays on the fallback for later calls. On Claude Code it runs ``claude -p``, see
+    :class:`~probelauf.llm.ClaudeCodeCompleter`.
     """
 
-    def __init__(self, model: str, client: OpenAI) -> None:
+    def __init__(
+        self, model: str, client: OpenAI | None = None, *, backend: Backend = "openai"
+    ) -> None:
         """Create an extractor.
 
         Args:
-            model (str): Model name.
-            client (OpenAI): Configured API client.
+            model (str): Model name, or a Claude Code model alias for ``claude-code``.
+            client (OpenAI | None): Configured API client. Required for ``openai``.
+            backend (Backend): Where the model runs.
+
+        Raises:
+            ValueError: ``openai`` without a client.
         """
-        self._completer = JsonCompleter(model, client, strict=True, schema_name="facts")
+        self._completer: JsonCompleter | ClaudeCodeCompleter
+        if backend == "claude-code":
+            self._completer = ClaudeCodeCompleter(model)
+        elif client is None:
+            raise ValueError("the openai backend needs a client")
+        else:
+            self._completer = JsonCompleter(model, client, strict=True, schema_name="facts")
 
     @property
-    def client(self) -> OpenAI:
-        """OpenAI: The API client."""
-        return self._completer.client
+    def client(self) -> OpenAI | None:
+        """OpenAI | None: The API client, ``None`` on Claude Code."""
+        return self._completer.client if isinstance(self._completer, JsonCompleter) else None
 
     @classmethod
     def from_settings(cls, settings: ExtractorEndpoint) -> Self:
@@ -90,6 +100,8 @@ class Extractor:
         Returns:
             Extractor: The configured extractor.
         """
+        if settings.backend == "claude-code":
+            return cls(settings.model, backend="claude-code")
         return cls(settings.model, settings.client())
 
     @property

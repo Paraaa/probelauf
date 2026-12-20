@@ -209,6 +209,7 @@ def test_from_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PROBELAUF_EXTRACTOR_BASE_URL", "http://127.0.0.1:1234/v1")
     extractor = Extractor.from_settings(ExtractorEndpoint.load(None))
     assert extractor.model == "gemma"
+    assert extractor.client is not None
     assert str(extractor.client.base_url).startswith("http://127.0.0.1:1234/v1")
     assert isinstance(extractor, FactExtractor)
 
