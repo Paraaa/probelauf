@@ -57,7 +57,7 @@ Colours mean the same everywhere: red is worse or forbidden, yellow needs attent
 
 ## Workflows
 
-The everyday loop of release, run and compare is in the [quickstart](quickstart.md#_3-check-a-change). These are the cases around it.
+The everyday loop of release, run and compare is in the [quickstart](../quickstart.md#_3-check-a-change). These are the cases around it.
 
 ### Trying out a new scenario
 

@@ -1,10 +1,10 @@
 # Probelauf documentation
 
-Every page of the documentation, with the question it answers. New here? Start with the [quickstart](quickstart.md) on your own agent, or with the [tutorial](../tutorial/index.md) on a ready-made example.
+Every page of the documentation, with the question it answers. New here? Start with the [quickstart](../quickstart.md) on your own agent, or with the [tutorial](../tutorial/index.md) on a ready-made example.
 
 | Page | The question it answers |
 |---|---|
-| [Quickstart](quickstart.md) | How do I get Probelauf running on my own agent, fast? |
+| [Quickstart](../quickstart.md) | How do I get Probelauf running on my own agent, fast? |
 | [Overview](01-overview.md) | What does Probelauf do, how does the loop work, and what are the parts? |
 | [Tutorial](../tutorial/index.md) | How do I learn every part of Probelauf, step by step? |
 

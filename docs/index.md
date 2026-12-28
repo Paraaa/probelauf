@@ -15,7 +15,7 @@ hero:
       link: /concepts/01-overview
     - theme: alt
       text: Quickstart
-      link: /concepts/quickstart
+      link: /quickstart
 
 features:
   - icon: { src: /icons/real-chats.svg, width: 32, height: 32 }
@@ -65,7 +65,7 @@ The red box at the top is the mistake: in one of three tries, the new prompt sen
 ## Start here
 
 - [Overview](concepts/01-overview.md): how Probelauf works, in one page.
-- [Quickstart](concepts/quickstart.md): get Probelauf running on your own agent.
+- [Quickstart](quickstart.md): get Probelauf running on your own agent.
 - [Tutorial](tutorial/index.md): learn every step on a ready-made example, from the first test to an improved prompt.
 - [Integrating your own system](concepts/11-integrating.md): connect your own agent, by hand or with the `probelauf-integrate` skill for Claude Code.
 - [Optimizing prompts](concepts/14-optimizing.md): let Probelauf find a better prompt on your benchmark.

@@ -26,7 +26,7 @@ To update the skills after upgrading Probelauf, run `probelauf init --skills` ag
 5. **Write scenarios**, starting with a few, each with distractors.
 6. **Validate and do draft runs** until the baseline behaves as you expect.
 
-From there it's the everyday loop of release, run and compare, see [Check a change](quickstart.md#_3-check-a-change) in the quickstart.
+From there it's the everyday loop of release, run and compare, see [Check a change](../quickstart.md#_3-check-a-change) in the quickstart.
 
 ## 1. Make your system controllable
 
@@ -160,4 +160,4 @@ When the baseline fails a scenario, read the transcript. Either the agent has a 
 
 ## Next
 
-Release the scenarios as a benchmark and check every change against it, as in [Check a change](quickstart.md#_3-check-a-change). Commit `.probelauf/benchmarks/`, the scenarios and the configs. [Comparing runs](08-comparing-runs.md) explains the report, the [CLI](10-cli.md#workflows) has recipes for the cases around it, such as changing a released scenario or a noisy one.
+Release the scenarios as a benchmark and check every change against it, as in [Check a change](../quickstart.md#_3-check-a-change). Commit `.probelauf/benchmarks/`, the scenarios and the configs. [Comparing runs](08-comparing-runs.md) explains the report, the [CLI](10-cli.md#workflows) has recipes for the cases around it, such as changing a released scenario or a noisy one.

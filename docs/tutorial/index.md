@@ -1,6 +1,6 @@
 # Tutorial
 
-This tutorial teaches you how to use Probelauf, by doing every step yourself on a small invoicing system that comes with it. To get Probelauf running on your own agent right away instead, see the [quickstart](../concepts/quickstart.md).
+This tutorial teaches you how to use Probelauf, by doing every step yourself on a small invoicing system that comes with it. To get Probelauf running on your own agent right away instead, see the [quickstart](../quickstart.md).
 
 ## What you build
 

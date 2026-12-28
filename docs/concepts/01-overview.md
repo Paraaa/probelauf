@@ -177,5 +177,5 @@ Unsure about a term: [Glossary](glossary.md). To plug in your own code or work o
 ## Next
 
 - [**Learn it on an example**<br>The tutorial: every step on a ready-made invoicing system, from the first test to an improved prompt.](../tutorial/index.md)
-- [**Run it on your agent**<br>The quickstart: install, connect your system and check a first change.](quickstart.md)
+- [**Run it on your agent**<br>The quickstart: install, connect your system and check a first change.](../quickstart.md)
 {.link-cards}

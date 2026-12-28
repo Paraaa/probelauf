@@ -52,7 +52,7 @@ export default defineConfig({
     siteTitle: false,
     nav: [
       { text: 'Overview', link: '/concepts/01-overview' },
-      { text: 'Quickstart', link: '/concepts/quickstart' },
+      { text: 'Quickstart', link: '/quickstart' },
       { text: 'Tutorial', link: '/tutorial/' },
       {
         text: 'Reference',
@@ -81,7 +81,7 @@ export default defineConfig({
         text: 'Introduction',
         items: [
           { text: 'Overview', link: '/concepts/01-overview' },
-          { text: 'Quickstart', link: '/concepts/quickstart' },
+          { text: 'Quickstart', link: '/quickstart' },
         ],
       },
       {
