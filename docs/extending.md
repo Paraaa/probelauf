@@ -44,7 +44,7 @@ uv run pytest -m e2e -s                  # end to end, with a real model (Claude
 cd docs && npm install && npm run dev    # the documentation site
 ```
 
-**How a change gets in.** Work on a branch, open a pull request, and let CI run the checks above on Python 3.13 and 3.14, `validate` in every example, the distribution check and the documentation build. Commits follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`), one concern each.
+**How a change gets in.** Work on a branch, open a pull request, and let CI run the checks above on Python 3.13 and 3.14, `validate` in every example, the distribution check and the documentation build. Commits follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`), one concern each. A change users notice gets a line under `[Unreleased]` in [the changelog](changelog.md), in the same pull request.
 
 **Code.** Full type hints, Google-style docstrings, a model (`probelauf._model.Model`) instead of a dict for structured data, errors that derive from `ProbelaufError` and name the file, field or value at fault. Behaviour is tested through the public API. Rules the rest relies on get a property test with Hypothesis.
 

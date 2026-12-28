@@ -34,6 +34,7 @@ Homepage = "https://paraaa.github.io/probelauf/"
 Documentation = "https://paraaa.github.io/probelauf/"
 Repository = "https://github.com/Paraaa/probelauf"
 Issues = "https://github.com/Paraaa/probelauf/issues"
+Changelog = "https://paraaa.github.io/probelauf/changelog"
 
 [project.optional-dependencies]
 # What the example systems copied by `probelauf init --example` need beyond the core.

@@ -130,6 +130,6 @@ No semicolons and no middle dots (`·`) in documentation text: use a full stop, 
 
 ### Commits and pull requests
 
-Conventional commits (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`), one concern per commit.
+Conventional commits (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`), one concern per commit. A change users notice gets a line under `## [Unreleased]` in `CHANGELOG.md` (Keep a Changelog, shown on the site as `docs/changelog.md`). A release turns that heading into `## [X.Y.Z] - YYYY-MM-DD`.
 
 Work happens on a branch in its own git worktree, never directly on `main`; changes reach `main` through a pull request, so CI checks them first and the site is rebuilt only when a change is merged.

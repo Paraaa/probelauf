@@ -61,6 +61,7 @@ export default defineConfig({
           { text: 'CLI', link: '/concepts/10-cli' },
           { text: 'Glossary', link: '/concepts/glossary' },
           { text: 'Errors', link: '/concepts/errors' },
+          { text: 'Changelog', link: '/changelog' },
         ],
       },
       {
@@ -139,6 +140,7 @@ export default defineConfig({
           { text: 'Glossary', link: '/concepts/glossary' },
           { text: 'Errors', link: '/concepts/errors' },
           { text: 'References', link: '/references' },
+          { text: 'Changelog', link: '/changelog' },
         ],
       },
       {
