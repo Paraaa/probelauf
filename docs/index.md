@@ -8,7 +8,7 @@ hero:
     light: /brand/probelauf-icon.svg
     dark: /brand/probelauf-icon-dark.svg
     alt: Probelauf
-  tagline: Probelauf turns real conversations into tests. Change the prompt, the tools or the model and see what broke, or let Probelauf find a better prompt for you.
+  tagline: Probelauf turns real conversations into tests. Change the prompt, the tools or the model and see what broke, or let Probelauf improve them for you.
   actions:
     - theme: brand
       text: Get started
@@ -53,8 +53,6 @@ Probelauf keeps exactly this request as a test: two customers called Mark, one m
 ![The probelauf compare report: a red box at the top lists a forbidden send_reminder call. The success rate drops from 100% to 97%. The test ambiguous-customer-001 got worse, from 3 of 3 to 2 of 3](/images/quickstart-compare.svg)
 
 The red box at the top is the mistake: in one of three tries, the new prompt sent a reminder nobody asked for. Further down, the same test is listed as **worse**: it passed 3 of 3 times before, and 2 of 3 times now. Your colleague's change isn't safe to ship, and you found out before a customer did.
-
-*A real run with `google/gemma-4-e4b` on 2026-12-10, on the invoicing example that comes with Probelauf. [Chapter 7 of the tutorial](tutorial/07-check-a-change.md) does it on your machine.*
 
 ## How it works
 
