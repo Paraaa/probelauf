@@ -34,23 +34,9 @@ uv run probelauf validate
 uv run probelauf run -c baseline
 ```
 
-## 3. Turn real conversations into tests
+## 3. Check a change
 
-Put conversations your agent had with users into `.probelauf/traces/`, one JSON file each in [Probelauf's trace format](12-drafting.md#the-built-in-format), and draft scenarios from them:
-
-```bash
-uv run probelauf draft
-```
-
-Each draft comes with the evidence behind it and waits for your review ([what to check](12-drafting.md#review)). Ask Claude Code:
-
-> Let's review the drafts.
-
-The `probelauf-review` skill goes through them with you one by one, explains what each one tests and approves or rejects it once you've decided. Without Claude Code, use `probelauf drafts`, `approve` and `reject`, see [Drafting from traces](12-drafting.md#review).
-
-## 4. Check a change
-
-Freeze the scenarios as a [benchmark](07-benchmarks.md), so every run tests the same thing, and run your current agent on it:
+The scenarios the skill wrote are enough to start. Freeze them as a [benchmark](07-benchmarks.md), so every run tests the same thing, and run your current agent on it:
 
 ```bash
 uv run probelauf release v1
@@ -66,13 +52,38 @@ uv run probelauf compare baseline@v1 candidate@v1
 
 The report lists, scenario by scenario, what the change broke, what it fixed and every tool call the agent should never have made. [Comparing runs](08-comparing-runs.md) explains how to read it.
 
+That's the loop: change something, run, compare. The next two steps make the benchmark worth more.
+
+## 4. Turn real conversations into tests
+
+If you have conversations your agent had with users, put them into `.probelauf/traces/`, one JSON file each in [Probelauf's trace format](12-drafting.md#the-built-in-format), and draft scenarios from them:
+
+```bash
+uv run probelauf draft
+```
+
+Each draft comes with the evidence behind it and waits for your review ([what to check](12-drafting.md#review)). Ask Claude Code:
+
+> Let's review the drafts.
+
+The `probelauf-review` skill goes through them with you one by one, explains what each one tests and approves or rejects it once you've decided. Without Claude Code, use `probelauf drafts`, `approve` and `reject`, see [Drafting from traces](12-drafting.md#review).
+
+A released benchmark never changes, so release the new scenarios as the next one and run your agent on it:
+
+```bash
+uv run probelauf release v2
+uv run probelauf run -c baseline -b v2
+```
+
 ## 5. Let Probelauf improve the prompt
 
 ```bash
-uv run probelauf optimize -c baseline -b v1
+uv run probelauf optimize -c baseline -b v2
 ```
 
-A model reads the failed attempts and rewrites the system prompt and the tool descriptions. Probelauf keeps a proposal only if more scenarios pass, checks it on scenarios the model never saw, and writes the best one to `.probelauf/configs/baseline-optimized.yaml`. Compare it like any other config and adopt it if you like it. See [Optimizing prompts](14-optimizing.md).
+A model reads the failed attempts and rewrites the system prompt and the tool descriptions. Probelauf keeps a proposal only if more scenarios pass, checks it on scenarios the model never saw, and writes the best one to `.probelauf/configs/baseline-optimized.yaml`. Compare it like any other config and adopt it if you like it.
+
+The optimizer learns only from what fails, so give it several scenarios for every behaviour you care about, see [How many scenarios](14-optimizing.md#how-many-scenarios).
 
 ## Next
 
