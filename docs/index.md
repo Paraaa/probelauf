@@ -14,14 +14,11 @@ hero:
       text: Get started
       link: /concepts/quickstart
     - theme: alt
-      text: How it works
-      link: /concepts/01-overview
-    - theme: alt
       text: Tutorial
       link: /tutorial/
     - theme: alt
-      text: Integrate your system
-      link: /concepts/11-integrating
+      text: How it works
+      link: /concepts/01-overview
 
 features:
   - icon: { src: /icons/real-chats.svg, width: 32, height: 32 }
