@@ -1,6 +1,6 @@
 # Probelauf documentation
 
-Probelauf turns real conversations with your agent into tests. You change the prompt, the tools or the model, run the tests, and see what broke. New here? Read the [overview](01-overview.md) for how it fits together, start on your own agent with the [quickstart](quickstart.md) or learn it on an example with the [tutorial](../tutorial/index.md), then look up each concept when you need it. To plug in your own code or work on Probelauf itself, see [Extending Probelauf](../extending.md).
+Every page of the documentation, with the question it answers. New here? Start with the [quickstart](quickstart.md) on your own agent, or with the [tutorial](../tutorial/index.md) on a ready-made example.
 
 | Page | The question it answers |
 |---|---|
