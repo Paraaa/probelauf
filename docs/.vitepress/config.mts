@@ -52,15 +52,17 @@ export default defineConfig({
     siteTitle: false,
     nav: [
       { text: 'Overview', link: '/concepts/01-overview' },
-      { text: 'Quickstart', link: '/concepts/quickstart' },
+      { text: 'Quickstart', link: '/quickstart' },
       { text: 'Tutorial', link: '/tutorial/' },
       {
         text: 'Reference',
         items: [
-          { text: 'All concept pages', link: '/concepts/' },
+          { text: 'All pages', link: '/concepts/' },
+          { text: 'Project setup', link: '/concepts/09-project-setup' },
           { text: 'CLI', link: '/concepts/10-cli' },
           { text: 'Glossary', link: '/concepts/glossary' },
           { text: 'Errors', link: '/concepts/errors' },
+          { text: 'Changelog', link: '/changelog' },
         ],
       },
       {
@@ -79,7 +81,7 @@ export default defineConfig({
         text: 'Introduction',
         items: [
           { text: 'Overview', link: '/concepts/01-overview' },
-          { text: 'Quickstart', link: '/concepts/quickstart' },
+          { text: 'Quickstart', link: '/quickstart' },
         ],
       },
       {
@@ -122,13 +124,11 @@ export default defineConfig({
         ],
       },
       {
-        text: 'Using it',
+        text: 'Guides',
         items: [
-          { text: 'Project setup', link: '/concepts/09-project-setup' },
-          { text: 'CLI', link: '/concepts/10-cli' },
           { text: 'Integrating your own system', link: '/concepts/11-integrating' },
-          { text: 'Drafting from traces', link: '/concepts/12-drafting' },
           { text: 'Writing good scenarios', link: '/concepts/13-writing-scenarios' },
+          { text: 'Drafting from traces', link: '/concepts/12-drafting' },
           { text: 'Optimizing prompts', link: '/concepts/14-optimizing' },
         ],
       },
@@ -136,9 +136,12 @@ export default defineConfig({
         text: 'Reference',
         items: [
           { text: 'All pages', link: '/concepts/' },
-          { text: 'Glossary', link: '/concepts/glossary' },
+          { text: 'Project setup', link: '/concepts/09-project-setup' },
+          { text: 'CLI', link: '/concepts/10-cli' },
           { text: 'Errors', link: '/concepts/errors' },
+          { text: 'Glossary', link: '/concepts/glossary' },
           { text: 'References', link: '/references' },
+          { text: 'Changelog', link: '/changelog' },
         ],
       },
       {

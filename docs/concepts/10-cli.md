@@ -57,6 +57,8 @@ Colours mean the same everywhere: red is worse or forbidden, yellow needs attent
 
 ## Workflows
 
+The everyday loop of release, run and compare is in the [quickstart](../quickstart.md#_3-check-a-change). These are the cases around it.
+
 ### Trying out a new scenario
 
 After writing `.probelauf/scenarios/my-scenario-001.yaml` (see [Writing scenarios](./13-writing-scenarios.md)), check that it loads and run it once:
@@ -84,15 +86,6 @@ uv run probelauf reject <id> --reason "the customer asked for open invoices only
 
 Every draft needs a person's decision: read the review file, especially the fixtures the drafter added and the facts marked *confirm by hand*. A rejection reason is shown to the drafter next time, so write it as feedback. Add `--redraft` to have the trace drafted again. Commit `drafts/` and `rejected.jsonl`, so the review can happen in a pull request. See [Drafting from traces](12-drafting.md).
 
-### Releasing a benchmark
-
-```bash
-uv run probelauf validate
-uv run probelauf release v1
-git add .probelauf/benchmarks/v1.json && git commit -m "Release benchmark v1"
-uv run probelauf run -c baseline -b v1        # the baseline everything is compared against
-```
-
 ### Changing a released scenario
 
 A release is immutable, so a fix to a released scenario means a new benchmark:
@@ -106,15 +99,6 @@ uv run probelauf run -c baseline -b v2        # new baseline; v1 results aren't 
 ```
 
 New scenarios also go in with a new release. They're ignored by older benchmarks. See [Benchmarks and versioning](07-benchmarks.md#changing-a-scenario).
-
-### Testing a config change
-
-```bash
-# create .probelauf/configs/candidate.yaml
-uv run probelauf run -c candidate -b v1
-uv run probelauf compare baseline@v1 candidate@v1
-uv run probelauf show candidate@v1 <a broke scenario> --failed
-```
 
 ### Testing an environment change
 

@@ -9,7 +9,7 @@
 
 Probelauf tests AI agents that work with tools, such as a support assistant in front of your database. It turns real conversations into tests. Change the prompt, the tools or the model, run the tests, and Probelauf shows you, test by test, what broke and what got better. Or let it find a better prompt: a model rewrites the prompt from the failed tests, and Probelauf keeps it only if more tests pass.
 
-**[Documentation](https://paraaa.github.io/probelauf/)** | [Quickstart](https://paraaa.github.io/probelauf/concepts/quickstart) | [Tutorial](https://paraaa.github.io/probelauf/tutorial/)
+**[Documentation](https://paraaa.github.io/probelauf/)** | [Quickstart](https://paraaa.github.io/probelauf/quickstart) | [Tutorial](https://paraaa.github.io/probelauf/tutorial/)
 
 ![The probelauf compare report: a red box at the top lists a forbidden send_reminder call. The success rate drops from 100% to 97%. One test got worse, from 3 of 3 to 2 of 3](https://raw.githubusercontent.com/Paraaa/probelauf/main/docs/public/images/quickstart-compare.svg)
 
@@ -32,7 +32,7 @@ uv add probelauf                 # or: pip install probelauf
 uv run probelauf init --skills   # creates .probelauf/ and copies the Claude Code skills
 ```
 
-Two small adapters connect your system: one sets up and reads your data, one talks to your agent. Ask Claude Code to "integrate this system with Probelauf", and the [`probelauf-integrate`](https://github.com/Paraaa/probelauf/blob/main/skills/probelauf-integrate/SKILL.md) skill writes them, with a first config and first tests. The [quickstart](https://paraaa.github.io/probelauf/concepts/quickstart) goes on from there to drafting tests, comparing a change and improving the prompt. To learn every step on a ready-made example, follow the [tutorial](https://paraaa.github.io/probelauf/tutorial/).
+Two small adapters connect your system: one sets up and reads your data, one talks to your agent. Ask Claude Code to "integrate this system with Probelauf", and the [`probelauf-integrate`](https://github.com/Paraaa/probelauf/blob/main/skills/probelauf-integrate/SKILL.md) skill writes them, with a first config and first tests. The [quickstart](https://paraaa.github.io/probelauf/quickstart) goes on from there to drafting tests, comparing a change and improving the prompt. To learn every step on a ready-made example, follow the [tutorial](https://paraaa.github.io/probelauf/tutorial/).
 
 ## Commands
 

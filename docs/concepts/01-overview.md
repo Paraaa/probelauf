@@ -3,10 +3,6 @@
 Probelauf turns real conversations into tests for your AI agent and shows what a change broke or fixed. This page is a short overview.
 {.lead}
 
-- [**Run it on your agent**<br>Install, connect your system and run the first tests.](quickstart.md)
-- [**Learn it on an example**<br>Every step on a ready-made invoicing system.](../tutorial/index.md)
-{.link-cards}
-
 ## In short
 
 A tool-using agent is more than a model. Every answer depends on what goes into the model and on the tools it can call:
@@ -46,14 +42,7 @@ flowchart LR
 
 Every red box is an input you can change: the user's message, the wording of the system prompt, a tool description, the model and its temperature, and the code of the MCP server and the services behind it. They depend on each other. A sentence added to the prompt can make the model call a tool it shouldn't. A new model reads the same tool description differently. Trying a few questions by hand tells you little, because the agent answers differently every time and the case that breaks is rarely the one you try. Asking another model whether the answers were good swaps one unreliable judge for another.
 
-Probelauf tests the change instead:
-
-- It keeps **real situations** from your users' conversations as tests. An LLM drafts them, and a person checks and approves each one.
-- It knows the **right outcome** because it runs the correct tool calls against your own system, not because a model says so.
-- It runs every test **several times** with the old and the new version of your agent, and tells you test by test what the change broke or fixed.
-- It can **improve your prompt** on these tests, see [below](#improving-the-prompt).
-
-Probelauf shows you what a change does. You decide whether it ships.
+Probelauf tests the change instead. It runs every test several times with the old and the new version of your agent, against your own system, and tells you test by test what the change broke or fixed. The example below shows how.
 
 ## An example
 
@@ -170,15 +159,7 @@ flowchart LR
   class config you
 ```
 
-- **It learns from failures.** A model reads the attempts that failed and rewrites the system prompt and the tool descriptions.
-- **It keeps only real gains.** A proposal stays only if more scenarios pass and none breaks.
-- **It can't overfit unnoticed.** The best proposal is judged on scenarios the optimizer never saw.
-- **You decide.** The result is a new agent config next to your old one. Compare it like any other and adopt it if you like it.
-
-```bash
-probelauf optimize -c baseline -b v1
-```
-
+A model reads the failed attempts and rewrites the prompt and the tool descriptions. A proposal stays only if more scenarios pass, and the best one is judged on scenarios the optimizer never saw. The result is a new config, and you decide whether to adopt it.
 
 ## The parts in detail
 
@@ -192,3 +173,9 @@ Each part has its own page:
 - The drafter, the optimizer and the model that reads facts run on your installed Claude Code by default. Any LLM works instead, see [Models and API keys](09-project-setup.md#models-and-api-keys).
 
 Unsure about a term: [Glossary](glossary.md). To plug in your own code or work on Probelauf itself: [Extending Probelauf](../extending.md).
+
+## Next
+
+- [**Learn it on an example**<br>The tutorial: every step on a ready-made invoicing system, from the first test to an improved prompt.](../tutorial/index.md)
+- [**Run it on your agent**<br>The quickstart: install, connect your system and check a first change.](../quickstart.md)
+{.link-cards}

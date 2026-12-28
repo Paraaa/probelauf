@@ -8,20 +8,14 @@ hero:
     light: /brand/probelauf-icon.svg
     dark: /brand/probelauf-icon-dark.svg
     alt: Probelauf
-  tagline: Probelauf turns real conversations into tests. Change the prompt, the tools or the model and see what broke, or let Probelauf find a better prompt for you.
+  tagline: Probelauf turns real conversations into tests. Change the prompt, the tools or the model and see what broke, or let Probelauf improve them for you.
   actions:
     - theme: brand
       text: Get started
-      link: /concepts/quickstart
-    - theme: alt
-      text: How it works
       link: /concepts/01-overview
     - theme: alt
-      text: Tutorial
-      link: /tutorial/
-    - theme: alt
-      text: Integrate your system
-      link: /concepts/11-integrating
+      text: Quickstart
+      link: /quickstart
 
 features:
   - icon: { src: /icons/real-chats.svg, width: 32, height: 32 }
@@ -54,8 +48,6 @@ Probelauf keeps exactly this request as a test: two customers called Mark, one m
 
 The red box at the top is the mistake: in one of three tries, the new prompt sent a reminder nobody asked for. Further down, the same test is listed as **worse**: it passed 3 of 3 times before, and 2 of 3 times now. Your colleague's change isn't safe to ship, and you found out before a customer did.
 
-*A real run with `google/gemma-4-e4b` on 2026-12-10, on the invoicing example that comes with Probelauf. [Chapter 7 of the tutorial](tutorial/07-check-a-change.md) does it on your machine.*
-
 ## How it works
 
 1. **Real situations.** `probelauf draft` turns rated conversations from your service into test cases. You review and approve each one.
@@ -72,7 +64,8 @@ The red box at the top is the mistake: in one of three tries, the new prompt sen
 
 ## Start here
 
-- [Quickstart](concepts/quickstart.md): get Probelauf running on your own agent.
+- [Overview](concepts/01-overview.md): how Probelauf works, in one page.
+- [Quickstart](quickstart.md): get Probelauf running on your own agent.
 - [Tutorial](tutorial/index.md): learn every step on a ready-made example, from the first test to an improved prompt.
 - [Integrating your own system](concepts/11-integrating.md): connect your own agent, by hand or with the `probelauf-integrate` skill for Claude Code.
 - [Optimizing prompts](concepts/14-optimizing.md): let Probelauf find a better prompt on your benchmark.
