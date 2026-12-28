@@ -3,10 +3,6 @@
 Probelauf turns real conversations into tests for your AI agent and shows what a change broke or fixed. This page is a short overview.
 {.lead}
 
-- [**Run it on your agent**<br>Install, connect your system and run the first tests.](quickstart.md)
-- [**Learn it on an example**<br>Every step on a ready-made invoicing system.](../tutorial/index.md)
-{.link-cards}
-
 ## In short
 
 A tool-using agent is more than a model. Every answer depends on what goes into the model and on the tools it can call:
@@ -177,3 +173,9 @@ Each part has its own page:
 - The drafter, the optimizer and the model that reads facts run on your installed Claude Code by default. Any LLM works instead, see [Models and API keys](09-project-setup.md#models-and-api-keys).
 
 Unsure about a term: [Glossary](glossary.md). To plug in your own code or work on Probelauf itself: [Extending Probelauf](../extending.md).
+
+## Next
+
+- [**Learn it on an example**<br>The tutorial: every step on a ready-made invoicing system, from the first test to an improved prompt.](../tutorial/index.md)
+- [**Run it on your agent**<br>The quickstart: install, connect your system and check a first change.](quickstart.md)
+{.link-cards}
