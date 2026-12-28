@@ -50,7 +50,11 @@ uv run probelauf run -c candidate -b v1
 uv run probelauf compare baseline@v1 candidate@v1
 ```
 
-The report lists, scenario by scenario, what the change broke, what it fixed and every tool call the agent should never have made. [Comparing runs](08-comparing-runs.md) explains how to read it.
+The report lists, scenario by scenario, what the change broke, what it fixed and every tool call the agent should never have made. [Comparing runs](08-comparing-runs.md) explains how to read it. To see why a scenario broke, look at its failed attempts:
+
+```bash
+uv run probelauf show candidate@v1 <scenario> --failed
+```
 
 That's the loop: change something, run, compare. The next two steps make the benchmark worth more.
 
