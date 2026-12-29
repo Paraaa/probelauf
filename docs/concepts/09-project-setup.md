@@ -107,7 +107,7 @@ api_key_env = "OPENAI_API_KEY"           # the variable that holds the key
 | `base_url` | The endpoint, for `openai`. |
 | `api_key_env` | The name of the environment variable that holds the API key, for `openai`. Without it, Probelauf sends a placeholder, which local servers accept. |
 
-The key itself never goes into `probelauf.toml`. Probelauf reads the variable from the environment or, if it isn't set there, from the nearest `.env` file, searched from the project root (the folder that contains `.probelauf/`) upwards. It only reads `.env` and doesn't load it into the process environment.
+The key itself never goes into `probelauf.toml`. Probelauf reads the variable from the environment or, if it isn't set there, from the nearest `.env` file, searched from the project root (the folder that contains `.probelauf/`) upwards. Probelauf doesn't pass the values in `.env` on to your system. If your agent needs them, it has to read the file itself.
 
 Your adapters read their own settings, for example the agent's model endpoint and key with pydantic-settings from the same `.env`, as the invoicing example's agent does with `OPENAI_BASE_URL` and `OPENAI_API_KEY`. Settings that change the agent's behaviour, such as the model, belong in the agent config, because only the config is hashed. The examples take the model from `AGENT_MODEL` in `.env` for convenience. See [Agent](04-agent.md#agent-configs) for when that's fine.
 
