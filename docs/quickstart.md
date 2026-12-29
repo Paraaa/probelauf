@@ -9,7 +9,7 @@ This page gets Probelauf running on your own agent in as few steps as possible. 
 - [Claude Code](https://code.claude.com/), installed and logged in. Probelauf uses it to draft tests, to read facts out of your agent's replies and to improve your prompt, and its skills can connect your system for you. Any LLM behind an OpenAI-compatible endpoint works instead, see [Project setup](concepts/09-project-setup.md#models-and-api-keys).
 
 ::: warning Never connect production data
-Probelauf empties your system's data before every attempt and fills in the test's own. Connect it to a local copy or a separate test database, and make sure emails and payments don't really go out.
+Probelauf resets your system before every attempt: whatever it has stored is deleted and replaced by the test's own data. Connect only a copy that exists for testing, and make sure that nothing your agent does there reaches the outside world, such as emails or payments.
 :::
 
 ## 1. Install
