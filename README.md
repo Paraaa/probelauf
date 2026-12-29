@@ -25,14 +25,14 @@ Probelauf tests AI agents that work with tools, such as a support assistant in f
 
 ## Get started
 
-In your agent's project:
+You need Python 3.13 or newer. Probelauf's own models run on your installed [Claude Code](https://code.claude.com/) by default, or on [any OpenAI-compatible endpoint](https://paraaa.github.io/probelauf/concepts/09-project-setup#models-and-api-keys). In your agent's project:
 
 ```bash
 uv add probelauf                 # or: pip install probelauf
 uv run probelauf init --skills   # creates .probelauf/ and copies the Claude Code skills
 ```
 
-Two small adapters connect your system: one sets up and reads your data, one talks to your agent. Ask Claude Code to "integrate this system with Probelauf", and the [`probelauf-integrate`](https://github.com/Paraaa/probelauf/blob/main/skills/probelauf-integrate/SKILL.md) skill writes them, with a first config and first tests. The [quickstart](https://paraaa.github.io/probelauf/quickstart) goes on from there to drafting tests, comparing a change and improving the prompt. To learn every step on a ready-made example, follow the [tutorial](https://paraaa.github.io/probelauf/tutorial/).
+Two small adapters connect your system: one sets up and reads your data, one talks to your agent. Ask Claude Code to "integrate this system with Probelauf", and the [`probelauf-integrate`](https://github.com/Paraaa/probelauf/blob/main/skills/probelauf-integrate/SKILL.md) skill writes them, with a first config and first tests. Connect only a copy of your system that exists for testing, because Probelauf deletes its data before every attempt. The [quickstart](https://paraaa.github.io/probelauf/quickstart) goes on from there to drafting tests, comparing a change and improving the prompt. To learn every step on a ready-made example, follow the [tutorial](https://paraaa.github.io/probelauf/tutorial/).
 
 ## Commands
 
@@ -47,8 +47,10 @@ Run them anywhere inside a project, i.e. below a `.probelauf/` folder. Every com
 | `probelauf show RUN [SCENARIO] [--failed]` | A run's summary, or attempts in detail: checks, tool calls, reply, data changes |
 | `probelauf release NAME` | Freezes the current scenarios as a benchmark, e.g. `v1` |
 | `probelauf compare BASELINE CANDIDATE` | What broke, got worse or got better between two runs |
+| `probelauf table RUN RUN [RUN ...]` | Several runs side by side, one column per config |
 | `probelauf draft` / `drafts` | Drafts scenarios from recorded conversations / lists them for review |
 | `probelauf approve ID` / `reject ID --reason TEXT` | Accepts a draft as a scenario / deletes it and records why |
+| `probelauf optimize -c CONFIG -b BENCHMARK` | Lets a model improve the config's prompt and tool descriptions, and writes the best one as a new config |
 
 `RUN`, `BASELINE` and `CANDIDATE` are a run id or `config@benchmark`, e.g. `baseline@v1`. The [CLI reference](https://paraaa.github.io/probelauf/concepts/10-cli) has every option.
 
@@ -56,7 +58,7 @@ Run them anywhere inside a project, i.e. below a `.probelauf/` folder. Every com
 
 ```bash
 uv sync                                       # core, examples and dev tools
-uv run pytest                                 # offline tests; no model needed
+uv run pytest                                 # offline tests, no model needed
 uv run ruff check . && uv run ruff format --check .
 uv run ty check
 ```
