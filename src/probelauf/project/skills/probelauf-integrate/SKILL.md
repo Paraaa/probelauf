@@ -39,7 +39,7 @@ Copy this checklist and tick it off:
 7. **Check:**
 
    ```bash
-   uv run probelauf validate --env      # --env only if the environment implements describe() and call_tool()
+   uv run probelauf validate --env      # --env also starts the environment and calls describe()
    uv run probelauf run -c baseline -k 1
    uv run probelauf show RUN --failed   # RUN: the id printed at the end of the run
    ```

@@ -314,7 +314,7 @@ def test_validate_env_needs_a_drafting_environment(project: Path) -> None:
 
     report = _json(ProjectValidation, "validate", "--env", exit_code=1)
 
-    assert any("--env needs describe() and call_tool()" in e for e in report.errors)
+    assert any("without describe() and call_tool()" in e for e in report.errors)
 
 
 def test_validate_env_reports_history_calls_the_fixtures_contradict(project: Path) -> None:

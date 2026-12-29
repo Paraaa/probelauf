@@ -236,8 +236,8 @@ def validate(
         bool,
         typer.Option(
             "--env",
-            help="Also start the environment and re-run the tool calls in each scenario's "
-            "history against its fixtures.",
+            help="Also start the environment, call its describe() and re-run the tool calls in "
+            "each scenario's history against its fixtures.",
         ),
     ] = False,
     fmt: FormatOption = OutputFormat.text,

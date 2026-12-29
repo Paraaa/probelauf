@@ -30,7 +30,7 @@ Colours mean the same everywhere: red is worse or forbidden, yellow needs attent
 | Command | Does |
 |---|---|
 | `init [PATH] [--example NAME] [--skills]` | Creates `.probelauf/` in `PATH` (default: the current directory) with `probelauf.toml`, a `baseline` config, empty `scenarios/` and `traces/` folders and the adapters to fill in. With `--example NAME` it copies a bundled example system instead (`invoicing` or `ticketing`), next to an empty `.probelauf/`, to follow the [tutorial](../tutorial/index.md) with. That needs the `examples` extra (`probelauf[examples]`). Refuses to overwrite existing files. `--skills` also copies the bundled Claude Code skills (`probelauf-integrate`, `probelauf-review`) into `PATH/.claude/skills/`. In an existing project it only copies them, overwriting older versions of these skills. |
-| `validate [--env]` | Checks scenarios, configs, adapter factories, the policy config and benchmarks, and warns about drafts that don't load. With `--env` it also starts the environment and re-runs the tool calls in each scenario's history against its fixtures (needs a [`DraftingEnvironment`](12-drafting.md)). Exit `1` on any error. |
+| `validate [--env]` | Checks scenarios, configs, adapter factories, the policy config and benchmarks, and warns about drafts that don't load. With `--env` it also [checks the environment](#checking-the-environment). Exit `1` on any error. |
 | `release NAME` | Freezes the current scenarios as benchmark `NAME`, recording the environment version. |
 | `run -c CONFIG [-b BENCHMARK] [-k N] [--only GLOB] [--split train\|test]` | Runs the scenarios, shows one line per attempt and the progress, then the run's summary. Without `-b` it's a draft run. `--split` runs only the [training or test set](14-optimizing.md#training-and-test-set). |
 | `runs [-c CONFIG] [-b BENCHMARK]` | Lists runs, oldest first: id, config, benchmark, environment, k, success rate, pass^k and errors. |
@@ -65,14 +65,21 @@ After writing `.probelauf/scenarios/my-scenario-001.yaml` (see [Writing scenario
 
 ```bash
 uv run probelauf validate
-uv run probelauf validate --env      # only if the scenario has a history with tool calls
+uv run probelauf validate --env      # also starts the environment and checks the history
 uv run probelauf run -c baseline --only my-scenario-001 -k 1
 uv run probelauf show baseline@draft my-scenario-001
 ```
 
-`validate --env` re-runs the tool calls in `user.history` against the scenario's fixtures and reports where a result differs from the recorded one, i.e. where the fixtures don't match the conversation.
-
 If the run fails, read the transcript. Decide whether it's an agent weakness worth keeping, or a scenario mistake to fix.
+
+### Checking the environment
+
+`validate --env` needs no model. It always starts the environment, then:
+
+- It calls `describe()`. If the environment doesn't start or `describe()` raises, that's an error in the report.
+- It re-runs the tool calls in each scenario's `user.history` with `call_tool()` and reports where a result differs from the recorded one, i.e. where the fixtures [don't match the conversation](02-scenario.md#tool-calls-in-the-history). If no scenario has such calls, it only checks that the `call_tool()` method exists.
+
+`describe()` and `call_tool()` are [optional methods](12-drafting.md#what-the-environment-must-provide). An environment without them gets a warning, or an error if a history has tool calls. If you don't need them, delete the stubs that `init` wrote: they raise, which counts as an error.
 
 ### Drafting scenarios from traces
 

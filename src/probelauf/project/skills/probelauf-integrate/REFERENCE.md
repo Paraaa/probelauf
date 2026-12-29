@@ -28,7 +28,7 @@ class Environment:
 
 `version` changes when the system's behaviour can change: hash or git sha of the system's code, not of tests or docs.
 
-Optional, for `probelauf validate --env` and drafting from traces: `describe()` (tools and tables) and `call_tool(name, args)` (`DraftingEnvironment`). The invoicing example in the Probelauf repository implements both.
+Optional, for drafting from traces and scenarios with tool calls in the history: `describe()` (tools and tables) and `call_tool(name, args)` (`DraftingEnvironment`). `probelauf validate --env` always starts the environment and calls `describe()`; without the two methods it warns, or reports an error if a history has tool calls. If you don't implement them, delete their stubs from the generated adapter: a stub that raises counts as an error. The invoicing example in the Probelauf repository implements both.
 
 Optional, for drafting when tools return joined views instead of table rows: `fixtures_from_calls(calls) -> Fixtures | None` (`FixtureBuilder`). It gets every recorded call before the turn under test and returns complete rows by table: ids taken from other calls or invented stably, foreign keys filled, no columns that aren't in the table. Return `None` to let Probelauf guess; `guess_fixtures(calls, tables)` handles tools that do return rows. The ticketing example in the Probelauf repository implements it.
 

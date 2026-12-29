@@ -14,6 +14,7 @@ from probelauf.project.config import Project, import_factory, load_agent_config
 from probelauf.project.constants import PROJECT_DIR
 from probelauf.project.exceptions import ConfigError, StoreError
 from probelauf.project.store import list_benchmarks, load_benchmark
+from probelauf.running.exceptions import SetupError
 from probelauf.running.run import running_environment
 
 
@@ -50,16 +51,16 @@ def validate_project(project: Project, *, env: bool = False) -> ProjectValidatio
 
     Args:
         project (Project): From :func:`~probelauf.project.config.load_project`.
-        env (bool): Also start the environment and re-run the tool calls in each
-            scenario's history against its fixtures, see
-            :func:`~probelauf.drafting.truth.check_history_calls`.
+        env (bool): Also start the environment, call
+            :meth:`~probelauf.core.adapters.DraftingEnvironment.describe` and re-run the tool
+            calls in each scenario's history against its fixtures, see
+            :func:`~probelauf.drafting.truth.check_history_calls`. An environment that can't
+            be created or started, or whose ``describe()`` raises, is an error. One without
+            ``describe()`` and ``call_tool()`` is a warning, or an error if a history has
+            tool calls. Without such calls, ``call_tool()`` is never called.
 
     Returns:
         ProjectValidation: The counts, errors and warnings.
-
-    Raises:
-        RunError: ``env`` is set and the environment setup failed.
-        ConfigError: ``env`` is set and the environment factory is invalid.
     """
     errors: list[str] = []
     warnings: list[str] = []
@@ -108,7 +109,9 @@ def validate_project(project: Project, *, env: bool = False) -> ProjectValidatio
             warnings.append(f"{e} (it can no longer be run)")
 
     if env:
-        errors += _check_histories(project, loaded, warnings)
+        env_errors, env_warnings = _check_environment(project, loaded)
+        errors += [e for e in env_errors if e not in errors]  # a bad factory is already listed
+        warnings += env_warnings
     return ProjectValidation(
         scenarios=len(loaded),
         configs=len(configs),
@@ -118,27 +121,49 @@ def validate_project(project: Project, *, env: bool = False) -> ProjectValidatio
     )
 
 
-def _check_histories(
-    project: Project, scenarios: list[tuple[Path, Scenario]], warnings: list[str]
-) -> list[str]:
-    """Run :func:`~probelauf.drafting.truth.check_history_calls` where the history has calls."""
-    with_calls = [(p, s) for p, s in scenarios if any(m.tool_calls for m in s.user.history)]
-    if not with_calls:
-        return []
-    environment = project.make_environment()
-    if not isinstance(environment, DraftingEnvironment):
-        return [
-            f"--env needs describe() and call_tool() (DraftingEnvironment), but "
-            f"{project.environment_factory} returned {type(environment).__name__}"
-        ]
+def _check_environment(
+    project: Project, scenarios: list[tuple[Path, Scenario]]
+) -> tuple[list[str], list[str]]:
+    """Start the environment, describe it and re-run history calls; return errors and warnings."""
     errors: list[str] = []
-    with running_environment(environment, lambda notice: warnings.append(notice.message)):
-        for path, scenario in with_calls:
-            try:
-                problems = check_history_calls(environment, scenario)
-            except Exception as e:
-                problems = [f"history can't be checked: {type(e).__name__}: {e}"]
-            errors += [f"{path}: {line}" for line in problems]
+    warnings: list[str] = []
+    with_calls = [(p, s) for p, s in scenarios if any(m.tool_calls for m in s.user.history)]
+    try:
+        environment = project.make_environment()
+        with running_environment(environment, lambda notice: warnings.append(notice.message)):
+            if isinstance(environment, DraftingEnvironment):
+                errors += _check_drafting_environment(environment, with_calls)
+            else:
+                missing = (
+                    f"{project.environment_factory} returned {type(environment).__name__} without "
+                    "describe() and call_tool() (DraftingEnvironment)"
+                )
+                if with_calls:
+                    errors.append(f"{missing}, so --env can't check the tool calls in histories")
+                else:
+                    warnings.append(f"{missing}, so --env only checked that it starts")
+    except ConfigError as e:
+        errors.append(f"{PROJECT_DIR}/probelauf.toml: {e}")
+    except SetupError as e:
+        errors.append(str(e))
+    return errors, warnings
+
+
+def _check_drafting_environment(
+    environment: DraftingEnvironment, with_calls: list[tuple[Path, Scenario]]
+) -> list[str]:
+    """Call ``describe()``, then :func:`~probelauf.drafting.truth.check_history_calls`."""
+    try:
+        environment.describe()
+    except Exception as e:
+        return [f"environment describe() failed: {type(e).__name__}: {e}"]
+    errors: list[str] = []
+    for path, scenario in with_calls:
+        try:
+            problems = check_history_calls(environment, scenario)
+        except Exception as e:
+            problems = [f"history can't be checked: {type(e).__name__}: {e}"]
+        errors += [f"{path}: {line}" for line in problems]
     return errors
 
 

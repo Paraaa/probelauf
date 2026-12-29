@@ -50,7 +50,7 @@ uv run probelauf validate --env
 ✓ ok  2 scenario(s), 1 config(s), 0 benchmark(s)
 ```
 
-With `--env`, `validate` starts the system and checks that `describe()` and `call_tool()` work.
+With `--env`, `validate` also starts the system and calls `describe()`. It uses `call_tool()` only to repeat tool calls from a scenario's conversation history. Your scenarios have none yet, so here it only checks that the method exists.
 
 ## Draft
 
