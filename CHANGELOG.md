@@ -15,7 +15,7 @@ The first release, planned as 0.1.0.
 - **`probelauf draft`** turns rated conversations into draft scenarios and works out the expected outcome by running the correct calls against your system. A person approves or rejects each draft with `drafts`, `approve` and `reject`. Conversations come in a built-in JSON format or from your own source. See [Drafting from traces](https://paraaa.github.io/probelauf/concepts/12-drafting).
 - **`probelauf optimize`** lets a model rewrite the system prompt and the tool descriptions from the failed attempts on a training set. The best proposal is checked on a test set the model never saw and written as a new config for you to adopt. See [Optimizing prompts](https://paraaa.github.io/probelauf/concepts/14-optimizing).
 - **Claude Code as the model** for Probelauf's drafter, fact extractor and optimizer, by default. Other models go in `[models]` in `probelauf.toml`.
-- **`probelauf init`** sets up a project, with `--example` for one of the two examples and `--skills` for the Claude Code skills. **`probelauf validate`** checks it.
+- **`probelauf init`** sets up a project, with `--example` for one of the two examples and `--skills` for the Claude Code skills. **`probelauf validate`** checks it, and with `--env` also starts your system and checks the adapter's `describe()`.
 - **Two examples**, an invoicing and a ticketing assistant, each with an MCP server on SQLite. Install them with `pip install 'probelauf[examples]'`.
 - **Skills for Claude Code**: `probelauf-integrate` connects your system to Probelauf, `probelauf-review` goes through the drafts with you.
 - **Output** as tables in the terminal, or as JSON with `-f json` for every command.

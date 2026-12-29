@@ -51,7 +51,7 @@ uv run ruff check . && uv run ruff format --check .
 uv run ty check                 # type check src, examples and tests
 
 # inside a project (e.g. cd examples/invoicing)
-uv run probelauf validate [--env]           # --env: re-run history tool calls against the fixtures
+uv run probelauf validate [--env]           # --env: start the environment, call describe(), re-run history tool calls
 uv run probelauf run -c baseline [-b v1] [-k 3] [--only 'invoice-*'] [--split train|test]
 uv run probelauf runs | show RUN [SCENARIO] | release v1
 uv run probelauf compare baseline@v1 candidate@v1 [-f json]
