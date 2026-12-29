@@ -30,6 +30,10 @@ From there it's the everyday loop of release, run and compare, see [Check a chan
 
 ## 1. Make your system controllable
 
+::: warning Never connect production data
+`reset()` deletes everything your system has stored, before every attempt. Connect the adapter only to a copy that exists for testing, and have it refuse anything else.
+:::
+
 This is usually the real work, and it pays off beyond Probelauf. Your local stack needs four things:
 
 - **Reset and seed:** empty the data store and load a scenario's fixtures.
@@ -137,7 +141,7 @@ environment = "my_package.probelauf_adapter:make_environment"
 agent       = "my_package.probelauf_adapter:make_agent"
 ```
 
-Add `.env` and `**/.probelauf/runs/` to `.gitignore`. Probelauf's own models run on Claude Code unless `[models]` in `probelauf.toml` says otherwise, see [Models and API keys](09-project-setup.md#models-and-api-keys).
+If you keep API keys in a `.env` file, we recommend adding it to your `.gitignore`. Probelauf's own models run on Claude Code unless `[models]` in `probelauf.toml` says otherwise, see [Models and API keys](09-project-setup.md#models-and-api-keys).
 
 ## 5. Write scenarios
 
