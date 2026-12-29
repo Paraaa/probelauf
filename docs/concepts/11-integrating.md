@@ -30,6 +30,10 @@ From there it's the everyday loop of release, run and compare, see [Check a chan
 
 ## 1. Make your system controllable
 
+::: warning Never connect production data
+`reset()` empties the data store before every attempt. Connect the adapter only to a local copy or a separate test database, and have it refuse any other address.
+:::
+
 This is usually the real work, and it pays off beyond Probelauf. Your local stack needs four things:
 
 - **Reset and seed:** empty the data store and load a scenario's fixtures.

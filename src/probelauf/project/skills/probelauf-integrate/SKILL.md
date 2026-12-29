@@ -12,6 +12,7 @@ Goal: `probelauf run -c baseline` works against the user's real system, with no 
 - **The user decides what becomes ground truth.** Run `probelauf approve` or `probelauf reject` only after going through that draft with the user and hearing their decision for it, never on your own judgment. Never run `probelauf release`: the user decides what gets frozen.
 - **Never weaken a scenario's expectations to make the agent pass.** Change a scenario only if it's wrong about the system.
 - **The agent's code doesn't import `probelauf`.** Only the adapters do, and only `from probelauf import ...`.
+- **Never touch production data.** `reset()` empties the data store before every attempt. Connect the adapters only to a local or separate test store, never to the one the user's settings point at by default without checking what it is. If you can't tell whether a store holds real data, ask before the first run. Make `reset()` refuse any other store.
 - **Test hooks need consent.** If the system can't be reset, seeded or given a frozen clock, propose the smallest hook and ask before changing the system's code.
 
 ## Workflow
