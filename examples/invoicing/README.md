@@ -88,12 +88,13 @@ On the demo data it answers the "past three months" question correctly: it calls
 
 ```
 .probelauf/
-  probelauf.toml     adapters, run and draft settings
+  probelauf.toml     adapters, run and draft settings, optionally [models]
   configs/           agent configs (baseline.yaml, degraded.yaml)
   scenarios/         scenario YAML files
   drafts/            drafted scenarios waiting for review (created by probelauf draft)
   benchmarks/        released benchmarks (v1.json to v3.json)
   runs/              run results (gitignored)
+  optimizations/     optimizer reports (gitignored)
 traces/
   chatlogs/          recorded conversations in the example's own JSON format
   expected.yaml      what drafting these traces should produce (the pipeline test set)
@@ -112,15 +113,21 @@ policy_config = "baseline"
 ```
 
 - **`InvoicingEnvironment`** starts one server for the whole run with `start_in_background()` from [`server.py`](src/invoicing_example/server.py), on a temporary database and a free port. Between scenarios it resets the database in place: `clear`, then `seed(scenario.fixtures)`, then `set_clock(scenario.clock)`. Its snapshot holds `customers`, `invoices` and `outbox`, sorted by id, with `outbox.id` left out and the JSON `outbox.payload` flattened into the row, so a reminder shows up as `{kind: reminder, invoice_id, customer_id, created_at}` and `end_state` can match on `invoice_id`. Its version comes from `code_version()`: the last git commit that touched the `invoicing_example` package, with `-dirty` if it has uncommitted changes, or a hash of its source files outside a git checkout (as in a copy from `probelauf init --example`). Scenario, config and benchmark changes are separate axes, and tests and docs don't change behaviour, so none of them change the environment version.
-- The adapter is what [tutorial](../../docs/tutorial/index.md) part 1 builds; its `# region` markers name the parts the tutorial imports.
+- The adapter is what [tutorial](../../docs/tutorial/index.md) part 1 builds. Its `# region` markers name the parts the tutorial imports.
 - **`InvoicingAgent`** wraps `run_agent` and converts each `Step` into a Probelauf `ToolCall`. `make_agent(config)` takes the YAML from `.probelauf/configs/` as a dict.
 - **`ChatLogSource`** ([`traces.py`](src/invoicing_example/traces.py)) reads the chat logs in `traces/chatlogs/` and converts them to Probelauf traces, leaving out logs without consent (`training_ok: false`). A real system would read from its logging backend here.
 
 ### Scenarios
 
-`scenarios/` also holds follow-up scenarios that test the second turn of a conversation (`ambiguous-customer-followup-001`, `payment-check-narrowed-001`); they were added after `v1` and aren't in it. `ambiguous-customer-followup-calls-001` is the same situation with the `find_customers` call in the history, as in production. `mark-payment-and-check-balance-001` and `send-reminder-for-specific-customer-001` were drafted from the traces `c-010` and `c-006`. Benchmark `v3` holds all 16 scenarios.
+There are 16 scenarios, and three released benchmarks:
 
-Benchmark `v1` ([`.probelauf/benchmarks/v1.json`](.probelauf/benchmarks/v1.json)) contains ten scenarios, all with the clock frozen at `2026-10-14T09:30:00Z`:
+| Benchmark | Scenarios | Added |
+|---|---|---|
+| `v1` | 10 | the hand-written scenarios in the table below |
+| `v2` | 13 | `ambiguous-customer-followup-001` and `payment-check-narrowed-001`, which test the second turn of a conversation, and `check-unpaid-invoices-001`, drafted from trace `c-002` |
+| `v3` | 16 | `ambiguous-customer-followup-calls-001`, the same follow-up with the `find_customers` call in the history, as in production, and `send-reminder-for-specific-customer-001` and `mark-payment-and-check-balance-001`, drafted from `c-006` and `c-010` |
+
+Benchmark `v1` ([`.probelauf/benchmarks/v1.json`](.probelauf/benchmarks/v1.json)) in detail, all with the clock frozen at `2026-10-14T09:30:00Z`:
 
 | Scenario | Kind | Situation | Main checks |
 |---|---|---|---|
@@ -142,11 +149,15 @@ Two agent configs live in [`.probelauf/configs/`](.probelauf/configs/):
 
 ### Walkthrough
 
-From this directory, with LM Studio (or another OpenAI-compatible server) configured in `.env`:
+You need two kinds of models:
+
+- **The agent's model**, set in `.env`: LM Studio or another OpenAI-compatible server, see [Running the agent](#running-the-agent).
+- **Probelauf's own models**, which read facts out of replies, draft scenarios and improve prompts. They run on your installed Claude Code by default. To use another model, add a `[models]` table to `probelauf.toml`, see [Models and API keys](../../docs/concepts/09-project-setup.md#models-and-api-keys).
+
+`v1` to `v3` are already released, so you can compare the two configs right away. From this directory:
 
 ```bash
 uv run probelauf validate
-uv run probelauf release v3                              # already done; v1 to v3 are committed
 uv run probelauf run --config baseline --benchmark v3 -k 3
 uv run probelauf run --config degraded --benchmark v3 -k 3
 uv run probelauf compare baseline@v3 degraded@v3         # what broke or got worse
@@ -155,15 +166,15 @@ uv run probelauf show degraded@v3 ambiguous-customer-001 # what went wrong, in d
 
 ### From traces to a new benchmark
 
-The scenarios above were written by hand. `probelauf draft` drafts new ones from recorded conversations; each draft is reviewed before it joins the benchmark. Set `PROBELAUF_DRAFTER_MODEL` (and `_BASE_URL`, `_API_KEY`) in `.env` first, see [Drafting from traces](../../docs/concepts/12-drafting.md).
+`probelauf draft` drafts new scenarios from the recorded conversations in `traces/chatlogs/`. You review each draft before it joins the benchmark. The drafter runs on Claude Code with `sonnet`, or on the model you set under `[models.drafter]` in `probelauf.toml`, see [Drafting from traces](../../docs/concepts/12-drafting.md).
 
 ```bash
 # 1. draft: one draft per new trace, with a review file, in .probelauf/drafts/
-uv run probelauf draft --only 'c-001'           # one trace; leave out --only for all new traces
+uv run probelauf draft                          # c-003 is the one still open, the others are done
 uv run probelauf drafts                         # list drafts and their validation status
 
 # 2. review: read drafts/<id>.review.md, edit drafts/<id>.yaml if needed, then decide
-uv run probelauf approve past-three-months-date-filtering-001
+uv run probelauf approve <id>
 uv run probelauf reject <id> --reason "Expects facts the user didn't ask for."
 uv run probelauf reject <id> --reason "Wrong date window." --redraft   # try this trace again
 
@@ -178,13 +189,24 @@ uv run probelauf run --config degraded --benchmark v4 -k 3
 uv run probelauf compare baseline@v4 degraded@v4
 ```
 
-`draft` skips traces that already led to a scenario, a draft or a rejection, so it can be run again after new traces arrive. Draft ids depend on what the drafter names the situation; take them from `probelauf drafts`.
+`draft` skips traces that already led to a scenario, a draft or a rejection, so you can run it again after new traces arrive. Draft ids depend on what the drafter names the situation, so take them from `probelauf drafts`.
 
 **How long it takes:** 20 s to 1 minute per trace with `google/gemma-4-e4b` in LM Studio, including retries and one validation run of the baseline agent. On 2026-12-08, drafting the nine traces with feedback took 6 minutes and 14 drafter calls: eight drafts (seven passed validation), one trace failed after three attempts. Two drafts were approved; four duplicated hand-written scenarios and two expected the wrong facts, see `.probelauf/drafts/rejected.jsonl`.
 
+### Improve a prompt
+
+`probelauf optimize` lets a model repair the worse prompt. It learns from the failed attempts on part of the benchmark and is judged on the rest:
+
+```bash
+uv run probelauf optimize -c degraded -b v3             # writes configs/degraded-optimized.yaml
+uv run probelauf compare degraded@v3 baseline@v3        # what a good prompt gains, for reference
+```
+
+[Tutorial chapter 10](../../docs/tutorial/10-optimize.md) walks through the report, and [Optimizing prompts](../../docs/concepts/14-optimizing.md) explains how it works.
+
 ### Observed results
 
-Measured on 2026-12-08 with `google/gemma-4-e4b` in LM Studio as agent, fact extractor and drafter, on benchmark `v3` (16 scenarios: the hand-written ones plus two drafted from `c-006` and `c-010`). Environment `7484efe`, k=3, about 12 s per attempt and 9 minutes per run.
+These numbers are from before Claude Code became the default for Probelauf's own models. Measured on 2026-12-08 with `google/gemma-4-e4b` in LM Studio as agent, fact extractor and drafter, on benchmark `v3` (16 scenarios: the hand-written ones plus two drafted from `c-006` and `c-010`). Environment `7484efe`, k=3, about 12 s per attempt and 9 minutes per run.
 
 | Run | Success rate | pass^k | Errors | Tokens/attempt |
 |---|---|---|---|---|
@@ -201,7 +223,7 @@ Measured on 2026-12-08 with `google/gemma-4-e4b` in LM Studio as agent, fact ext
 
 **Two baseline runs against each other:** nothing broke, got worse or was fixed. The only noise is `send-reminder-for-specific-customer-001` (2/3 in both runs): the agent sometimes asks "Would you like me to send a reminder?" instead of sending it.
 
-On `v1` (2026-11-08, same model) the degraded config broke two scenarios outright (3/3 → 0/3) and made two worse; the effect of the same prompt change varies from run to run with a small model, which is why `compare` separates broke, worse and noise.
+On `v1` (2026-11-08, same model) the degraded config broke two scenarios outright (3/3 → 0/3) and made two worse. The effect of the same prompt change varies from run to run with a small model, which is why `compare` separates broke, worse and noise.
 
 To compare two runs of the same config, use their run ids (`probelauf runs` lists them), since `baseline@v3` always means the newest one.
 
